@@ -4064,7 +4064,7 @@ function acctSyncSoon(){
   }catch(e){}
 }
 async function acctOff(){
-  if(localStorage.getItem('fridgeOn')!=='1'){ try{ const sb=await fridgeClient(); await sb.auth.signOut(); }catch(e){} }
+  if(localStorage.getItem('fridgeOn')!=='1'){ try{ const sb=await fridgeClient(); await sb.auth.signOut({scope:'local'}); }catch(e){} }
   ['acctOn','acct_dirty','acct_synced_at','acct_roster_sig','acct_jc_sig'].forEach(function(k){ localStorage.removeItem(k); });
   acctUI(false); acctNote('Turned off on this phone. Your data stays on this phone and in your account.');
 }
@@ -4109,7 +4109,7 @@ async function fridgeConnect(){
   }catch(e){ fridgeNote('Could not reach the fridge — check your connection',true); }
 }
 async function fridgeDisconnect(){
-  if(localStorage.getItem('acctOn')!=='1'){ try{ const sb=await fridgeClient(); await sb.auth.signOut(); }catch(e){} }
+  if(localStorage.getItem('acctOn')!=='1'){ try{ const sb=await fridgeClient(); await sb.auth.signOut({scope:'local'}); }catch(e){} }
   localStorage.removeItem('fridgeOn'); localStorage.removeItem('fridge_sent');
   fridgeUI(false); fridgeNote('Disconnected. Shifts already on the fridge stay there.');
 }
