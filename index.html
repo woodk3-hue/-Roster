@@ -4543,7 +4543,7 @@ if(t==='sick')    return {code:'SL',time:null,typeKey:'sl',link,idx,ov,guards:ov
 // ═══════════════════════════════════════════════════════════
 const CYCLE_START='2026-09-07';       // default: a Monday that starts a 4-week work cycle (changeable in Pay Settings)
 function cycleAnchorDs(){ return (S.settings&&S.settings.cycleStart)||CYCLE_START; }
-const NINE_DAY_FN_FROM='2026-12-31';  // EBA 80.2 / 93.3: nine-day fortnight starts (default; changeable in Pay Settings)
+const NINE_DAY_FN_FROM='2026-11-30';  // Nine-day fortnight started Mon 30 Nov 2026 (EBA 80.2 / 93.3 says 31 Dec 2026; QR brought it in with the 30/11 roster). Changeable in Pay Settings
 function nineDayFromDs(){ return (S.settings&&S.settings.nineDayFrom)||NINE_DAY_FN_FROM; }
 const RULE_LEAVE_TYPES=['al','lsl','sl','family','repro','lwop','mbo','cbo','ph_booked_off'];
 const RULE_LEISURE_WORKED=['blp_worked','slp_worked','ot'];
