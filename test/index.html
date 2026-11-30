@@ -4475,6 +4475,8 @@ function getEffectiveShift(dateStr){
     const result={...sh,link:effectiveLink,idx,ov:ov||null};
     if(ov&&ov.start) result.time=ov.start;
     if(ov&&ov.job){ result.code=ov.job; result.job=ov.job; }
+    // Sign-on changed and no job typed: you're not doing the rostered job, so drop it (and its job card)
+    else if(ov&&ov.start&&sh.time&&ov.start!==sh.time){ result.rosterJob=sh.job; result.job=''; }
     result.origTime=sh.time; result.origCode=sh.code;
     result.timeChanged=!!(ov&&ov.start&&ov.start!==sh.time);
     result.endTime=ov?ov.end:null;
@@ -4510,9 +4512,13 @@ if(t==='sick')    return {code:'SL',time:null,typeKey:'sl',link,idx,ov,guards:ov
     const swapSh=parseShift(getRaw(ov.swapTo,idx,dateStr));
     const displayTime=ov.start||swapSh.time||null;
     const displayEnd=ov.end||null;
+    // Sign-on changed and no job typed: the swapped link's job (and its job card) no longer applies
+    const jobGone=!ov.job&&ov.start&&swapSh.time&&ov.start!==swapSh.time;
     return {
       code:swapSh.code||'⇄',
-      job:ov.job||swapSh.job||'',
+      job:ov.job||(jobGone?'':swapSh.job)||'',
+      origTime:swapSh.time||null,
+      rosterJob:swapSh.job||'',
       time:displayTime,
       endTime:displayEnd,
       typeKey:'swap',
