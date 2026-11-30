@@ -10279,10 +10279,10 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown once after an update. Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-11-29';
+const APP_VERSION='2026-11-30';
 const WHATS_NEW=[
-  'Roster fix: loading a new roster was also changing your past weeks. Days you worked before the new roster started could show as a BLP and be paid as BLP worked (175%), and past stats and CBO counts could change. Now, when you load a new roster, the app keeps your old roster for the weeks before the new one starts (Mon 30/11 for this roster change).',
-  'Already loaded the new roster? This step is optional. Only do it if you want your older days (before 30/11) to be correct, for example to check the pay due Wed 2/12. Go to Settings › My Roster Link › Earlier roster (for past weeks), check the date says 30/11, tap Load previous roster PDF and pick your OLD roster PDF. Your new roster stays as it is. Not loaded the new roster yet? Nothing to do, just load it as normal.'
+  'Pay fix: the fortnight before 30/11 is now worked out at the old rate and 80 hours, so BLP, excess and weekend pay aren\'t overstated. Fortnights from 30/11 use your new rate.',
+  'Pay Settings: set Guaranteed Hrs to 76 and your new hourly rate (drivers 70.0042, guards 65.8021, or what your payslip shows), then tap Save Pay Settings. Settings that weren\'t used have been removed, and your leave now shows the right number of days.'
 ];
 // A note from the app's maker: shown at the top of Settings and the setup screen
 const OWNER_NOTE='Hi everyone! This app is just a little hobby project of mine. It\'s been shared around a lot, so welcome if you\'re new. I don\'t know every rule, so if something isn\'t working right or looks incorrect, please let me know. Kim Wood (my number is on the Drivers list) 😊';
@@ -10290,7 +10290,7 @@ document.querySelectorAll('.owner-note-text').forEach(function(el){ el.textConte
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='Attention! Please read this if you use the new roster from 30/11.';
+const WHATS_NEW_ATTENTION='Attention! Please check your Pay Settings for the nine-day fortnight.';
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
