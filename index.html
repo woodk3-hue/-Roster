@@ -1044,6 +1044,10 @@ details.show-more{margin:4px 0 10px;}
 #ptr.spin span{display:inline-block;animation:ptrspin .8s linear infinite;}
 @keyframes ptrspin{to{transform:rotate(360deg);}}
 .screen{overscroll-behavior-y:contain;}
+#nineday-group .nineday-past-line{display:none;}
+#nineday-group.nd-past .nineday-past-line{display:block;}
+#nineday-group.nd-past .nineday-edit{display:none;}
+.nineday-nudge{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.14);border:1px solid #f59e0b;font-size:12.5px;line-height:1.45;}
 .whats-new-attn{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.16);border:1.5px solid #f59e0b;color:var(--text);font-size:14px;font-weight:800;line-height:1.4;}
 .whats-new{margin-bottom:10px;border-color:var(--accent);}
 .lg-head{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:8px 0 4px;}
@@ -1191,7 +1195,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="form-group">
       <label class="form-label">Hourly Pay Rate ($)</label>
       <input type="number" class="form-input" id="setup-cph" step="any" min="0" placeholder="e.g. 66.504" inputmode="decimal">
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Payslip RATE CPH ÷ 100, e.g. <b>6650.40</b> → <b>66.504</b>.</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Payslip RATE CPH ÷ 100, e.g. <b>7000.42</b> → <b>70.0042</b>.</div>
     </div>
     <div class="form-group">
       <label class="form-label">Starting Leave Balances (hours, from your payslip)</label>
@@ -1848,21 +1852,12 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <div class="form-group">
         <label class="form-label">Hourly Rate (CPH)</label>
         <input type="number" class="form-input" id="set-cph" step="any" placeholder="66.504">
-        <div style="font-size:11px;color:var(--muted);margin-top:4px;">Payslip RATE CPH ÷ 100, e.g. <b>6650.40</b> → <b>66.504</b>.</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">Payslip RATE CPH ÷ 100, e.g. <b>7000.42</b> → <b>70.0042</b>.</div>
       </div>
       <div class="form-group">
-        <label class="form-label">OT Multiplier</label>
-        <input type="number" class="form-input" id="set-ot" step="0.1" placeholder="1.5">
-      </div>
-    </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label class="form-label">Guaranteed Hrs/Wk</label>
-        <input type="number" class="form-input" id="set-guar" step="0.01" placeholder="80">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Cycle Hrs/Fortnight</label>
-        <input type="number" class="form-input" id="set-cycle" step="0.01" placeholder="80.43">
+        <label class="form-label">Guaranteed Hrs per Fortnight</label>
+        <input type="number" class="form-input" id="set-guar" step="0.01" placeholder="76">
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">76 on the nine-day fortnight (80 before).</div>
       </div>
     </div>
     <div class="form-group">
@@ -1870,10 +1865,14 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <input type="date" class="form-input" id="set-cyclestart" onchange="saveDateSetting('cycleStart',this)">
       <div style="font-size:11px;color:var(--muted);margin-top:4px;">Used for cycle hours, excess time and pay fortnights.</div>
     </div>
-    <div class="form-group">
-      <label class="form-label">Nine-day fortnight starts</label>
-      <input type="date" class="form-input" id="set-ninedayfrom" onchange="saveDateSetting('nineDayFrom',this)">
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">152h cycles from this date (EBA 80.2, 93.3). Then set guaranteed hours to 76 and your new rate.</div>
+    <div id="nineday-nudge" class="nineday-nudge" style="display:none;"></div>
+    <div class="form-group" id="nineday-group">
+      <div class="nineday-past-line" style="font-size:12px;color:var(--muted);">✓ Nine-day fortnight since <b id="nineday-past-date"></b> (152h cycles). <a href="#" class="hb-link" onclick="document.getElementById('nineday-group').classList.remove('nd-past');return false;">Change</a></div>
+      <div class="nineday-edit">
+        <label class="form-label">Nine-day fortnight starts</label>
+        <input type="date" class="form-input" id="set-ninedayfrom" onchange="saveDateSetting('nineDayFrom',this)">
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">152h cycles from this date (EBA 80.2, 93.3). Then set guaranteed hours to 76 and your new rate.</div>
+      </div>
     </div>
     <div class="form-row">
       <div class="form-group">
@@ -4795,10 +4794,20 @@ function avgShiftHours(){
     const sh=parseShift(c), card=jobCardFor(sh.job);
     if(sh.time&&card&&card.off){ let a=parseTime(sh.time), e=parseTime(card.off); if(e<=a) e+=1440; n++; h+=(e-a)/60; }
   }); });
-  _avgShiftKey=key; _avgShift=n?h/n:((S.settings.cycleHrs||80.43)*2/19);
+  _avgShiftKey=key; _avgShift=n?h/n:ordHrsPerDay();
   return _avgShift;
 }
 function cycleTarget(start){ return fmtDate(start)>=nineDayFromDs()?152:160; }
+// Ordinary hours in a working day, for showing leave as days: 76h over 9 days on the nine-day fortnight, 80.43h over 10 before
+// Hourly rate and guaranteed hours for a pay fortnight. Settings hold today's figures. On the nine-day fortnight
+// the fortnightly flat rate didn't change: 76h at the new rate = 80h at the old (e.g. 7000.42 → 6650.40 CPH).
+// So once you're on 76h, a fortnight from before the change is worked out at 80h and the rate × 76/80.
+function payRatesFor(fnStart){
+  const cph=S.settings.cph||66.50, guar=S.settings.guarHrs||80;
+  if(guar<80&&fmtDate(fnStart)<nineDayFromDs()) return {cph:Math.round(cph*guar/80*1e4)/1e4,guar:80,before:true};
+  return {cph:cph,guar:guar,before:false};
+}
+function ordHrsPerDay(when){ return fmtDate(when||today())>=nineDayFromDs()?76/9:80.43/10; }
 // A shift worked on a day off (BLP/SLP): paid on its own at the leisure rate and not credited to the
 // cycle. Either marked BLP/SLP Worked, or times typed on a day that is a BLP/SLP on the roster you're
 // working that week (your own link, a week swap, or a day swapped on its own). A BLP given away in a
@@ -5567,7 +5576,6 @@ function renderDash(){
   const now=today();
   const mon=getMonday(now);
   const link=(!ROSTER||Object.keys(ROSTER).length===0)?null:getLinkForWeek(mon);
-  const hrsPerDay=(S.settings.cycleHrs||80.43)/10;
 
   document.getElementById('dash-date-sub').textContent=now.toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   document.getElementById('dash-wc-label').textContent='WC '+fmtDDMM(mon);
@@ -6472,7 +6480,7 @@ function broughtFwdCalc(ds){
     rest=g<720?'<div style="color:#fca5a5;">⚠ Only <b>'+gapWords(Math.max(g,0))+'</b> off after your '+ruleDayName(prevDs)+' shift (finishes '+escHtml(pf.endStr)+'). You need 12 hours (EBA 82.1).</div>'
       :'<div>✓ '+gapWords(g)+' off after your '+ruleDayName(prevDs)+' shift, so the 12-hour break is OK.</div>';
   }
-  const cph=(S.settings&&S.settings.cph)||0;
+  const cph=(S.settings&&S.settings.cph)?payRatesFor(parseDate(ds)).cph:0;
   const shiftH=f.end!=null?(f.end-newStart)/3600000:null;
   const money=function(h){ return cph?' (≈ '+fmt$(h*cph*1.75)+')':''; };
   const r2=function(h){ return Math.round(h*100)/100; };
@@ -8543,8 +8551,7 @@ function saveClaim(){
 function renderPay(){
   if(runLeaveAuto()) saveState();
   const cph=S.settings.cph||66.50;
-  const hrs=S.settings.cycleHrs||80.43;
-  const hpd=hrs/10;
+  const hpd=ordHrsPerDay();
   const alInput=document.getElementById('pay-al-input');
   const lslInput=document.getElementById('pay-lsl-input');
   const pcInput=document.getElementById('pay-pc-input');
@@ -8844,11 +8851,11 @@ function masterRosterHours(ds){
 }
 
 // Bumped when the pay maths changes, so saved Pay History estimates are worked out again once
-const PAY_CALC_V=8;
+const PAY_CALC_V=9;
 function calcPayProjection(offsetFortnights){
-  const cph=S.settings.cph||66.50;
   const fn=getFortnightDates(offsetFortnights||0);
   const start=fn.start, end=fn.end;
+  const rates=payRatesFor(start), cph=rates.cph;
 
   // Scan every day in the fortnight
   let blpSatHrs=0, blpSunHrs=0, blpOrdHrs=0; const missing=[];
@@ -8944,7 +8951,7 @@ function calcPayProjection(offsetFortnights){
   const altLeisGross=altLeisHrs*cph*1.75;
 
   // ── GROSS EARNINGS ──
-  const guar=S.settings.guarHrs||80;
+  const guar=rates.guar;
   const baseGross=guar*cph;                        // guaranteed ordinary hours per fortnight
   const blpGross=blpHrs*cph*1.75;                  // full 175% (BLP hours replace ordinary hours)
   const blpSatGross=blpSatHrs*cph*1.50, blpSunGross=blpSunHrs*cph*2.00, blpOrdGross=blpOrdHrs*cph;  // BLP worked on past midnight into a working day
@@ -8989,6 +8996,7 @@ function calcPayProjection(offsetFortnights){
     fnTax,mediLevy,totalTax,
     sgSuper,resc,totalSuper,
     netPay,taxableIncome,
+    cph,guar,ratesBefore:rates.before,
     fn
   };
 }
@@ -9077,8 +9085,9 @@ function renderPayProjection(){
     '<div style="width:80px;text-align:right;">Gross</div>'+
   '</div>';
 
-  const cph=S.settings.cph||66.50;
-  const guarH=S.settings.guarHrs||80, ordGross=guarH*cph;
+  const cph=p.cph||S.settings.cph||66.50;
+  const guarH=p.guar||S.settings.guarHrs||80, ordGross=guarH*cph;
+  if(p.ratesBefore) html+='<div style="font-size:11px;color:var(--muted);margin:4px 0;">Before the nine-day fortnight: 80h at $'+cph.toFixed(4)+'/h (the same fortnightly pay as 76h at today\'s rate).</div>';
   html+=payRow('Ord Time ('+guarH+'h guaranteed)',guarH.toFixed(2),'100%',fmt$(ordGross),'');
   if(p.missing&&p.missing.length){
     missingHtml='<div class="pay-missing" style=""margin:8px 0;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);font-size:12px;line-height:1.45;">'+
@@ -9943,11 +9952,17 @@ function loadSettingsUI(){
   if(rdb) rdb.style.color=(S.myRole==='driver')?'#000':'';
   if(rgb) rgb.style.background=(S.myRole==='guard')?'var(--accent)':'';
   if(rgb) rgb.style.color=(S.myRole==='guard')?'#000':'';
-  document.getElementById('set-ot').value=S.settings.otMult;
   document.getElementById('set-guar').value=S.settings.guarHrs;
-  document.getElementById('set-cycle').value=S.settings.cycleHrs;
   if(document.getElementById('set-cyclestart')) document.getElementById('set-cyclestart').value=cycleAnchorDs();
   if(document.getElementById('set-ninedayfrom')) document.getElementById('set-ninedayfrom').value=nineDayFromDs();
+  (function(){ const g=document.getElementById('nineday-group'), pd=document.getElementById('nineday-past-date'); if(!g) return;
+    const nd=nineDayFromDs(); g.classList.toggle('nd-past',nd<=fmtDate(today())); if(pd) pd.textContent=fmtDDMM(parseDate(nd))+'/'+nd.slice(0,4);
+    // On the nine-day fortnight but still on the old figures: say what to change
+    const nu=document.getElementById('nineday-nudge');
+    if(nu){ const old=nd<=fmtDate(today())&&(S.settings.guarHrs||80)>=80;
+      nu.style.display=old?'block':'none';
+      if(old) nu.innerHTML='⚠ <b>The nine-day fortnight started '+fmtDDMM(parseDate(nd))+'.</b> Set Guaranteed Hrs to <b>76</b> and your new hourly rate: drivers <b>70.0042</b> (7000.42 CPH), guards <b>65.8021</b> (6580.21 CPH), or what your payslip shows. Then tap Save Pay Settings. Fortnights before '+fmtDDMM(parseDate(nd))+' still use the old rate.'; }
+  })();
   document.getElementById('set-sat').value=S.settings.satLoad;
   document.getElementById('set-sun').value=S.settings.sunLoad;
   document.getElementById('set-blp').value=S.settings.blpRate;
@@ -10006,9 +10021,7 @@ function savePaySettings(){
   S.settings.cph=f('set-cph',66.50);
   S.settings.phRate=f('set-ph',150);
   // myRole saved via setMyRole() button
-  S.settings.otMult=f('set-ot',1.5);
   S.settings.guarHrs=f('set-guar',80);
-  S.settings.cycleHrs=f('set-cycle',80.43);
   const csEl=document.getElementById('set-cyclestart');
   if(csEl&&csEl.value) S.settings.cycleStart=fmtDate(getMonday(parseDate(csEl.value)));
   const ndEl=document.getElementById('set-ninedayfrom');
@@ -10266,10 +10279,11 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown once after an update. Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-11-29';
+const APP_VERSION='2026-11-30';
 const WHATS_NEW=[
-  'Roster fix: loading a new roster was also changing your past weeks. Days you worked before the new roster started could show as a BLP and be paid as BLP worked (175%), and past stats and CBO counts could change. Now, when you load a new roster, the app keeps your old roster for the weeks before the new one starts (Mon 30/11 for this roster change).',
-  'Already loaded the new roster? This step is optional. Only do it if you want your older days (before 30/11) to be correct, for example to check the pay due Wed 2/12. Go to Settings › My Roster Link › Earlier roster (for past weeks), check the date says 30/11, tap Load previous roster PDF and pick your OLD roster PDF. Your new roster stays as it is. Not loaded the new roster yet? Nothing to do, just load it as normal.'
+  'Pay fix: the fortnight before 30/11 is now worked out at the old rate and 80 hours, so BLP, excess and weekend pay aren\'t overstated. Fortnights from 30/11 use your new rate.',
+  'Pay Settings: set Guaranteed Hrs to 76 and your new hourly rate (drivers 70.0042, guards 65.8021, or what your payslip shows), then tap Save Pay Settings. Settings that weren\'t used have been removed, and your leave now shows the right number of days.',
+  'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
 ];
 // A note from the app's maker: shown at the top of Settings and the setup screen
 const OWNER_NOTE='Hi everyone! This app is just a little hobby project of mine. It\'s been shared around a lot, so welcome if you\'re new. I don\'t know every rule, so if something isn\'t working right or looks incorrect, please let me know. Kim Wood (my number is on the Drivers list) 😊';
@@ -10277,7 +10291,7 @@ document.querySelectorAll('.owner-note-text').forEach(function(el){ el.textConte
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='Attention! Please read this if you use the new roster from 30/11.';
+const WHATS_NEW_ATTENTION='Attention! Please check your Pay Settings for the nine-day fortnight.';
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
