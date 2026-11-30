@@ -4902,7 +4902,7 @@ function onAltChange(auto){
   box.style.display=kind?'block':'none';
   document.getElementById('sm-alt-orig-row').style.display=(kind==='brought'||kind==='deferred')?'':'none';
   if(!kind) return;
-  const c=altCredit(kind,document.getElementById('sm-alt-orig').value,document.getElementById('sm-start').value);
+  const c=altCredit(kind,timeVal('sm-alt-orig'),timeVal('sm-start'));
   const cr=document.getElementById('sm-alt-credit');
   if(auto!==false&&c!=null) cr.value=(Math.round(c*100)/100);
   const leis=shiftModalDate&&dayIsLeisureRoster(shiftModalDate);
@@ -6705,7 +6705,7 @@ function closeApptModal(){
 function saveAppt(){
   const title=document.getElementById('appt-title').value.trim();
   const date=document.getElementById('appt-date').value;
-  const time=document.getElementById('appt-time').value;
+  const time=timeVal('appt-time');
   const notes=document.getElementById('appt-notes').value.trim();
   if(!title){ toast('Enter a title'); return; }
   if(!date){ toast('Enter a date'); return; }
@@ -6801,8 +6801,8 @@ function onShiftTypeChange(){
 
 function updateShiftDuration(){
   if(document.getElementById('sm-alt-kind')&&document.getElementById('sm-alt-kind').value) onAltChange();
-  const s=document.getElementById('sm-start').value;
-  const e=document.getElementById('sm-end').value;
+  const s=timeVal('sm-start');
+  const e=timeVal('sm-end');
   document.getElementById('sm-duration').textContent=calcDur(s,e)||'';
 }
 // ── SICK LEAVE AUTO-DEDUCTION ──
@@ -6833,8 +6833,8 @@ function saveShift(){
   if(syncRole==='partner'&&!p2EditsOwn()){ toast('Partner view — cannot edit shifts'); return; }
   const ds=shiftModalDate;
   const type=document.getElementById('sm-type').value;
-  const start=document.getElementById('sm-start').value;
-  const end=document.getElementById('sm-end').value;
+  const start=timeVal('sm-start');
+  const end=timeVal('sm-end');
   const job=document.getElementById('sm-job').value.trim();
   const guards=document.getElementById('sm-guards').value.trim();
   const notes=document.getElementById('sm-notes').value.trim();
@@ -6860,7 +6860,7 @@ function saveShift(){
 
   if(type==='single_day_swap'){
     d.sdsDriver=document.getElementById('sm-sds-driver').value.trim();
-    d.sdsTheirStart=document.getElementById('sm-sds-their-start').value;
+    d.sdsTheirStart=timeVal('sm-sds-their-start');
     d.sdsTheirJob=document.getElementById('sm-sds-their-job').value.trim();
   }
 
@@ -7249,7 +7249,7 @@ function saveBlpSwap(){
   const DAY3N=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
   // Their shift on received day (optional)
-  const recvTime=document.getElementById('blps-recv-time').value;
+  const recvTime=timeVal('blps-recv-time');
   const recvCode=document.getElementById('blps-recv-code').value;
   const recvJob=(document.getElementById('blps-recv-job').value||'').trim().toUpperCase();
   const recvCard=jobCardFor(recvJob);
@@ -10285,6 +10285,54 @@ const WHATS_NEW=[
   'Pay Settings: set Guaranteed Hrs to 76 and your new hourly rate (drivers 70.0042, guards 65.8021, or what your payslip shows), then tap Save Pay Settings. Settings that weren\'t used have been removed, and your leave now shows the right number of days.',
   'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
 ];
+// ═══════════════════════════════════════════════════════════
+// TIME BOXES ON A MAC (Safari): its time fields often don't take a typed time until every part (and
+// AM/PM) is filled, so start/finish times went unsaved. There, use plain boxes that accept 0600, 6:00,
+// 14:30, 1400, 2pm…, tidied to 24-hour HH:MM when you leave the box. iPhone/iPad keep the time picker.
+// ═══════════════════════════════════════════════════════════
+const LOOSE_TIME=(function(){
+  try{ if(localStorage.getItem('loose_time')==='1') return true; }catch(e){}
+  const ua=navigator.userAgent||'';
+  return /Safari\//.test(ua)&&!/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android|Mobile/.test(ua)&&!(navigator.maxTouchPoints>0);
+})();
+// '0600' '6' '6:00' '6.30' '1400' '14:00' '2pm' '2:30 pm' '12am' → 'HH:MM'; '' for blank; null if not a time
+function looseTime(v){
+  v=String(v==null?'':v).trim().toLowerCase(); if(!v) return '';
+  const ap=/p\.?m?\.?$/.test(v)?'pm':(/a\.?m?\.?$/.test(v)?'am':'');
+  const core=v.replace(/\s*[ap]\.?m?\.?$/,'').trim();
+  let h,m;
+  const sep=core.match(/^(\d{1,2})\s*[:.h]\s*(\d{1,2})$/);
+  if(sep){ h=+sep[1]; m=+sep[2]; }
+  else if(/^\d{1,4}$/.test(core)){
+    if(core.length<=2){ h=+core; m=0; }
+    else if(core.length===3){ h=+core[0]; m=+core.slice(1); }
+    else { h=+core.slice(0,2); m=+core.slice(2); }
+  } else return null;
+  if(ap==='pm'&&h<12) h+=12; if(ap==='am'&&h===12) h=0;
+  if(h>23||m>59||(ap&&(+core.split(/[:.h]/)[0]>12))) return null;
+  return pad(h)+':'+pad(m);
+}
+// Read a time box: tidied on a Mac, as-is elsewhere
+function timeVal(id){ const el=typeof id==='string'?document.getElementById(id):id; if(!el) return ''; if(!LOOSE_TIME) return el.value; const t=looseTime(el.value); return t==null?'':t; }
+function looseTimeBox(el){
+  if(el.dataset.looseTime) return;
+  el.dataset.looseTime='1'; el.type='text'; el.setAttribute('inputmode','numeric'); el.setAttribute('autocomplete','off');
+  if(!el.getAttribute('placeholder')||/^time$/i.test(el.getAttribute('placeholder'))) el.setAttribute('placeholder','e.g. 0600');
+}
+if(LOOSE_TIME){
+  document.querySelectorAll('input[type="time"]').forEach(looseTimeBox);
+  // Boxes drawn later (calculators, pop-ups)
+  try{ new MutationObserver(function(ms){ ms.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType!==1) return; if(n.matches&&n.matches('input[type="time"]')) looseTimeBox(n); if(n.querySelectorAll) n.querySelectorAll('input[type="time"]').forEach(looseTimeBox); }); }); }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+  // Tidy the time when you leave the box (before a Save button's click)
+  document.addEventListener('focusout',function(e){
+    const el=e.target; if(!el||!el.dataset||!el.dataset.looseTime) return;
+    const t=looseTime(el.value);
+    if(t==null){ el.style.borderColor='#ef4444'; toast('Time not recognised — type it like 0600, 14:30 or 2pm'); return; }
+    el.style.borderColor='';
+    if(t!==el.value){ el.value=t; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); }
+  },true);
+}
+
 // A note from the app's maker: shown at the top of Settings and the setup screen
 const OWNER_NOTE='Hi everyone! This app is just a little hobby project of mine. It\'s been shared around a lot, so welcome if you\'re new. I don\'t know every rule, so if something isn\'t working right or looks incorrect, please let me know. Kim Wood (my number is on the Drivers list) 😊';
 document.querySelectorAll('.owner-note-text').forEach(function(el){ el.textContent=OWNER_NOTE; });
