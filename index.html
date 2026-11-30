@@ -1044,6 +1044,7 @@ details.show-more{margin:4px 0 10px;}
 #ptr.spin span{display:inline-block;animation:ptrspin .8s linear infinite;}
 @keyframes ptrspin{to{transform:rotate(360deg);}}
 .screen{overscroll-behavior-y:contain;}
+.whats-new-attn{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.16);border:1.5px solid #f59e0b;color:var(--text);font-size:14px;font-weight:800;line-height:1.4;}
 .whats-new{margin-bottom:10px;border-color:var(--accent);}
 .lg-head{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:8px 0 4px;}
 .lg-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;}
@@ -1826,6 +1827,15 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div id="roster-import-status" style="font-size:12px;margin-bottom:8px;"></div>
     <div style="text-align:right;margin:-2px 0 4px;"><a href="#" class="hb-link" onclick="openHelp('importroster',event);return false;">? How to import your roster</a></div><label for="roster-pdf-input" class="btn btn-accent" style="width:100%;display:block;text-align:center;cursor:pointer;box-sizing:border-box;">📄 Import Roster File (.txt or .pdf)</label>
     <input type="file" id="roster-pdf-input" accept=".txt,.pdf" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;" onchange="importRosterPDF(this)">
+    <details class="show-more roster-prev" style="margin-top:10px;" ontoggle="if(this.open)renderRosterPrevInfo()">
+      <summary>🗂 Earlier roster (for past weeks)</summary>
+      <div style="font-size:11px;color:var(--muted);margin:6px 0;">When you load a new roster, the old one is kept for the weeks before the new one starts, so past pay, stats and CBO counts don't change. If you loaded the new roster before this was added and your past weeks now look wrong, load the old roster PDF here.</div>
+      <div id="roster-prev-info" style="font-size:12px;margin-bottom:8px;"></div>
+      <div class="form-group"><label class="form-label">New roster started (Mon)</label><input type="date" class="form-input" id="roster-prev-until"></div>
+      <div id="roster-prev-status" style="font-size:12px;margin-bottom:8px;"></div>
+      <label for="roster-prev-input" class="btn" style="width:100%;display:block;text-align:center;cursor:pointer;box-sizing:border-box;">📄 Load previous roster PDF</label>
+      <input type="file" id="roster-prev-input" accept=".txt,.pdf" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;" onchange="importRosterPDF(this,'prev')">
+    </details>
     <div style="font-size:11px;color:var(--muted);margin:14px 0 8px;">Adds sign-off times and job details to each day.</div>
     <div id="jobcards-import-status" style="font-size:12px;margin-bottom:8px;"></div>
     <div style="text-align:right;margin:-2px 0 4px;"><a href="#" class="hb-link" onclick="openHelp('importjobcards',event);return false;">? What are job cards?</a></div><label for="jobcards-pdf-input" class="btn" style="width:100%;display:block;text-align:center;cursor:pointer;box-sizing:border-box;">🗂 Import Job Cards PDF</label>
@@ -2448,11 +2458,11 @@ function looksLikePdf(file,buffer){
 }
 
 // ── ROSTER PDF IMPORT ───────────────────────────────────
-async function importRosterPDF(input){
+async function importRosterPDF(input,mode){
   const file=input.files[0];
   if(!file) return;
   // Progress shows in Settings and, during first-open setup, on the welcome page
-  const statusEl={set innerHTML(v){ ['roster-import-status','setup-roster-status'].forEach(function(id){ const e=document.getElementById(id); if(e) e.innerHTML=v; }); }};
+  const statusEl={set innerHTML(v){ (mode==='prev'?['roster-prev-status']:['roster-import-status','setup-roster-status']).forEach(function(id){ const e=document.getElementById(id); if(e) e.innerHTML=v; }); }};
   if(statusEl) statusEl.innerHTML='<span style="color:var(--muted);">Reading PDF...</span>';
 
   try{
@@ -2495,11 +2505,36 @@ async function importRosterPDF(input){
       input.value=''; // so picking the same file again tries again
       return;
     }
+    // An earlier roster loaded for the weeks before the current one started (or a chosen date)
+    if(mode==='prev'){
+      const until=rosterPrevUntilInput();
+      if(!until){ statusEl.innerHTML='<span style="color:#ef4444;">Pick the date the new roster started first.</span>'; input.value=''; return; }
+      // Link rotation for those weeks: whatever the app uses for them now (the link number carries over)
+      const e0=rosterEra(addDays(parseDate(until),-7));
+      const keep=(S.rosterPrev||[]).filter(function(e){ return e.until!==until; });
+      keep.push({until:until,roster:parsed,anchorLink:e0?e0.anchorLink:S.anchorLink,anchorDate:e0?e0.anchorDate:S.anchorDate,asAt:(text.match(/AS AT\s+(\d{2}\/\d{2}\/\d{4})/)||[])[1]||''});
+      S.rosterPrev=keep.sort(function(a,b){ return a.until<b.until?-1:1; }).slice(-3);
+      saveState(); input.value=''; try{ pushRosterTable(); }catch(e){}
+      statusEl.innerHTML='<span style="color:#16a34a;">✓ Previous roster ('+count+' links) used for weeks before '+fmtDDMM(parseDate(until))+'. Your link that week: '+getLinkForWeek(addDays(parseDate(until),-7))+'.</span>';
+      toast('Previous roster loaded ✓');
+      renderRosterPrevInfo(); renderDash(); if(currentScreen==='cal') renderCal();
+      return;
+    }
     // Work out this week's link with the OLD roster before swapping it out
     const hadRoster=Object.keys(ROSTER).length>0;
     const oldSize=hadRoster?rosterSize():null;
     const thisMon=getMonday(today());
-    const linkNow=(S.anchorLink&&S.anchorDate)?getLinkForWeek(thisMon):null;
+    // The new roster starts at the roster change (when loaded early or during it), otherwise this week.
+    // The old one is kept for the weeks before, so past pay and stats stay the same.
+    const startDs=newRosterStartDefault();
+    const startMon=parseDate(startDs);
+    const linkNow=(S.anchorLink&&S.anchorDate)?getLinkForWeek(startMon):null;
+    if(hadRoster&&syncRole!=='partner'&&JSON.stringify(ROSTER)!==JSON.stringify(parsed)){
+      const oldEraStart=currentRosterStart();
+      const keep=(S.rosterPrev||[]).filter(function(e){ return e.until<=startDs; });
+      if(!oldEraStart||oldEraStart<startDs) keep.push({until:startDs,roster:ROSTER,anchorLink:S.anchorLink,anchorDate:S.anchorDate,asAt:localStorage.getItem('roster_asat')||''});
+      S.rosterPrev=keep.sort(function(a,b){ return a.until<b.until?-1:1; }).slice(-3);
+    }
     ROSTER=parsed;
     try{ localStorage.setItem('roster_data',JSON.stringify(ROSTER)); }
     catch(e){ alert('Warning: your phone is not letting the app save the roster. It will be lost on refresh.'); }
@@ -2508,7 +2543,7 @@ async function importRosterPDF(input){
     // the new roster has more or fewer links (otherwise the cycle shifts from the old anchor date)
     if(linkNow&&syncRole!=='partner'){
       S.anchorLink=Math.min(linkNow,newSize);
-      S.anchorDate=fmtDate(thisMon);
+      S.anchorDate=startDs;
       saveState();
       loadSettingsUI();
     }
@@ -2519,7 +2554,9 @@ async function importRosterPDF(input){
     scheduleAutoBackup();
     let msg='✓ '+count+' links imported'+(asAt?' (roster as at '+asAt+')':'');
     if(hadRoster&&oldSize!==newSize) msg+='<br>Roster now has '+newSize+' links (was '+oldSize+').';
-    if(linkNow) msg+='<br><b>Your link this week: '+S.anchorLink+'</b> — check this matches the new roster. If not, change it above and tap Save Link.';
+    if(linkNow) msg+='<br><b>Your link '+(startDs>fmtDate(thisMon)?'from Mon '+fmtDDMM(startMon):'this week')+': '+S.anchorLink+'</b> — check this matches the new roster. If not, change it above (with that week\'s date) and tap Save Link.';
+    if((S.rosterPrev||[]).some(function(e){ return e.until===startDs; })) msg+='<br>Weeks before '+fmtDDMM(startMon)+' keep your old roster, so past pay doesn\'t change.';
+    try{ renderRosterPrevInfo(); }catch(e){}
     if(linkNow&&linkNow>newSize) msg+='<br><span style="color:#ef4444;">Link '+linkNow+' is not in the new roster — please set your link.</span>';
     if(statusEl) statusEl.innerHTML='<span style="color:#16a34a;">'+msg+'</span>';
     toast(count+' roster links imported ✓');
@@ -3672,6 +3709,7 @@ function startSync(){
       try{
         ROSTER=JSON.parse(data.rosterTable.json);
         localStorage.setItem('roster_data',data.rosterTable.json);
+        S.rosterPrev=data.rosterTable.prev?JSON.parse(data.rosterTable.prev):[];
         localStorage.setItem('roster_sync_sig',data.rosterTable.sig);
         if(data.rosterTable.asAt) localStorage.setItem('roster_asat',data.rosterTable.asAt);
       }catch(e){ console.warn('Synced roster could not be read',e); }
@@ -3720,10 +3758,10 @@ function pushRosterTable(){
   if(window.ACTIVE_PROFILE==='partner') return;
   if(!syncEnabled||syncRole!=='owner'||!fbDb||!syncPin) return;
   if(!Object.keys(ROSTER||{}).length) return;
-  const json=JSON.stringify(ROSTER), sig=hashString(json);
+  const json=JSON.stringify(ROSTER), prev=(S.rosterPrev&&S.rosterPrev.length)?JSON.stringify(S.rosterPrev):'', sig=hashString(json+prev);
   const sentKey='roster_sent_'+syncPin;
   if(localStorage.getItem(sentKey)===sig) return;
-  fbDb.ref(syncPath('/rosterTable')).set({sig:sig,json:json,asAt:localStorage.getItem('roster_asat')||''})
+  fbDb.ref(syncPath('/rosterTable')).set({sig:sig,json:json,prev:prev,asAt:localStorage.getItem('roster_asat')||''})
     .then(function(){ try{ localStorage.setItem(sentKey,sig); }catch(e){} })
     .catch(function(e){ console.error('Roster share failed:',e); syncNote(syncErrorText(e),true); });
 }
@@ -3896,6 +3934,7 @@ function loadState(){
       if(p.leaveAdjBase) S.leaveAdjBase = p.leaveAdjBase;
       if(p.myTimes) S.myTimes = p.myTimes;
       if(p.leaveAutoTo) S.leaveAutoTo = p.leaveAutoTo;
+      if(Array.isArray(p.rosterPrev)) S.rosterPrev = p.rosterPrev;
       if(p.ruleAcks) S.ruleAcks = p.ruleAcks;
       if(p.nonRevJobs) S.nonRevJobs = p.nonRevJobs;
       if(p.mealKindDays) S.mealKindDays = p.mealKindDays;
@@ -4306,12 +4345,56 @@ function dayIdx(d){ const dow=d.getDay(); return dow===0?6:dow-1; }
 // ═══════════════════════════════════════════════════════════
 // ROSTER / LINK HELPERS
 // ═══════════════════════════════════════════════════════════
+// Rosters change: when a new one is loaded the old one is kept in S.rosterPrev (with the link rotation it
+// used) and still applies to the weeks before the new roster starts, so past pay, stats and CBO don't change.
+// Each entry: {until:'YYYY-MM-DD' (first Monday of the next roster), roster, anchorLink, anchorDate}, sorted by until.
+function rosterEra(when){
+  const prev=S.rosterPrev; if(!prev||!prev.length||!when) return null;
+  const ds=typeof when==='string'?when:fmtDate(when);
+  for(let i=0;i<prev.length;i++){ if(ds<prev[i].until) return prev[i]; }
+  return null;
+}
+function rosterFor(when){ const e=rosterEra(when); return e?e.roster:ROSTER; }
+// One link's week from the roster in use at that date (no date = the current roster)
+function rosterRow(link,when){ const r=rosterFor(when); return (link&&r&&r[String(link)])||null; }
+function rosterSizeOf(r){ const ks=Object.keys(r||{}).map(Number).filter(function(k){ return k>0; }); return ks.length?Math.max.apply(null,ks):440; }
+// The roster that starts on the Monday given (when it's loaded before or during a roster change)
+function currentRosterStart(){ const p=S.rosterPrev; return p&&p.length?p[p.length-1].until:null; }
+function newRosterStartDefault(){
+  const td=fmtDate(today()), rc=(typeof ROSTER_CHANGE!=='undefined')?ROSTER_CHANGE:null;
+  if(rc&&td>=rc.from&&td<=rc.until) return rc.starts;
+  return fmtDate(getMonday(today()));
+}
+function rosterPrevUntilInput(){
+  const el=document.getElementById('roster-prev-until'); if(!el||!el.value) return null;
+  return fmtDate(getMonday(parseDate(el.value)));
+}
+// Settings: which earlier rosters are kept, and loading one by hand (if the new roster went in first)
+function renderRosterPrevInfo(){
+  const el=document.getElementById('roster-prev-info'); if(!el) return;
+  const p=S.rosterPrev||[];
+  el.innerHTML=p.length?p.map(function(e,i){
+    const from=i?p[i-1].until:null;
+    return '<div class="roster-prev-row">🗂 Old roster'+(e.asAt?' (as at '+escHtml(e.asAt)+')':'')+' used for weeks '+(from?'from '+fmtDDMM(parseDate(from))+' ':'')+'before Mon '+fmtDDMM(parseDate(e.until))+'/'+e.until.slice(2,4)+
+      ' <a href="#" class="hb-link" onclick="removeRosterPrev(\''+e.until+'\');return false;">Remove</a></div>';
+  }).join(''):'<div style="color:var(--muted);">No earlier roster kept.</div>';
+  const u=document.getElementById('roster-prev-until');
+  if(u&&!u.value) u.value=currentRosterStart()||newRosterStartDefault();
+}
+function removeRosterPrev(until){
+  if(!confirm('Remove the old roster? Weeks before '+fmtDDMM(parseDate(until))+' will then use the current roster.')) return;
+  S.rosterPrev=(S.rosterPrev||[]).filter(function(e){ return e.until!==until; });
+  saveState(); renderRosterPrevInfo(); try{ refreshAllScreens(); pushRosterTable(); }catch(e){}
+  toast('Old roster removed');
+}
 function getLinkForWeek(mon){
-  if(!S.anchorLink||!S.anchorDate) return null;
-  const anchor = parseDate(S.anchorDate);
+  const e=rosterEra(mon);
+  const aL=e?e.anchorLink:S.anchorLink, aD=e?e.anchorDate:S.anchorDate;
+  if(!aL||!aD) return null;
+  const anchor = parseDate(aD);
   const diff = Math.round((mon-anchor)/(7*864e5));
-  const n=rosterSize();
-  return ((S.anchorLink-1+diff)%n+n)%n+1;
+  const n=e?(e.n||(e.n=rosterSizeOf(e.roster))):rosterSize();
+  return ((aL-1+diff)%n+n)%n+1;
 }
 // Number of links in the imported roster (drivers' and guards' rosters differ); 440 until one is imported
 let rosterSizeCache={roster:null,n:440};
@@ -4324,7 +4407,7 @@ function rosterSize(){
 }
 // Highest link someone can enter: the roster's size, or anything up to 999 before a roster is imported
 function maxLinkNumber(){ return Object.keys(ROSTER||{}).length?rosterSize():999; }
-function getRaw(link,idx){ return link&&ROSTER[String(link)]?ROSTER[String(link)][idx]:''; }
+function getRaw(link,idx,when){ const row=rosterRow(link,when); return row?(row[idx]||''):''; }
 function parseShift(raw){
   if(!raw) return {code:'--',time:null,typeKey:'normal',job:''};
   const v=raw.trim(), u=v.toUpperCase();
@@ -4388,7 +4471,7 @@ function getEffectiveShift(dateStr){
     // Check if this day belongs to a week swap — use received link's roster as base
     const weekSwap=S.swaps.find(function(sw){ return sw.wc===fmtDate(mon)&&sw.scope==='week'; });
     const effectiveLink=weekSwap?weekSwap.linkReceived:link;
-    const raw=getRaw(effectiveLink,idx);
+    const raw=getRaw(effectiveLink,idx,dateStr);
     const sh=parseShift(raw);
     const result={...sh,link:effectiveLink,idx,ov:ov||null};
     if(ov&&ov.start) result.time=ov.start;
@@ -4425,7 +4508,7 @@ if(t==='sick')    return {code:'SL',time:null,typeKey:'sl',link,idx,ov,guards:ov
   if(t==='ot')      return {code:'OT',time:ov.start,typeKey:'ot',link,idx,ov,endTime:ov.end,guards:ov.guards||''};
   if(t==='swap'){
     // Rule: show received-link's roster time, overridden by manually edited time
-    const swapSh=parseShift(getRaw(ov.swapTo,idx));
+    const swapSh=parseShift(getRaw(ov.swapTo,idx,dateStr));
     const displayTime=ov.start||swapSh.time||null;
     const displayEnd=ov.end||null;
     return {
@@ -4565,7 +4648,7 @@ function dayRuleIssues(ds){
     let diff=parseTime(ov.start)-parseTime(sh.origTime);
     if(diff>720) diff-=1440; if(diff<-720) diff+=1440;
     if(Math.abs(diff)>60) out.push({c:'89.6',msg:'Sign-on is '+ruleGap(Math.abs(diff))+(diff<0?' earlier':' later')+' than rostered ('+sh.origTime+'). Changes are limited to 1 hour either way unless you agree.'+(diff<-120?' Bringing it forward more than 2 hours also needs your agreement (EBA 90.7).':'')});
-    const orig=parseShift(getRaw(sh.link,sh.idx)), oc=jobCardFor(orig.job);
+    const orig=parseShift(getRaw(sh.link,sh.idx,ds)), oc=jobCardFor(orig.job);
     if(oc&&oc.off&&f.end!=null){
       const base=parseDate(ds).getTime(), os=parseTime(orig.time);
       let oe=parseTime(oc.off); if(oe<=os) oe+=1440;
@@ -4748,7 +4831,7 @@ function dayIsLeisureRoster(ds){
   // A whole-week swap means the other link's roster applies
   const ws=(S.swaps||[]).find(function(sw){ return sw.wc===fmtDate(mon)&&sw.scope==='week'; });
   const ov=S.days[ds];  // a day swapped on its own (single day, Mon–Fri, Mon–Sat) follows the other link
-  const sh=parseShift(getRaw(ov&&ov.swapTo&&['swap','blp_given','blp_kept'].includes(ov.type)?ov.swapTo:(ws?ws.linkReceived:getLinkForWeek(mon)),dayIdx(d)));
+  const sh=parseShift(getRaw(ov&&ov.swapTo&&['swap','blp_given','blp_kept'].includes(ov.type)?ov.swapTo:(ws?ws.linkReceived:getLinkForWeek(mon)),dayIdx(d),ds));
   return sh.typeKey==='blp'||sh.typeKey==='slp';
 }
 // Hours credited to one 4-week cycle: shifts worked, leave (rostered hours) and roster alteration credits
@@ -4840,7 +4923,7 @@ function ruleWeekendCounts(){
 // Swap checks (EBA 91.18 / 91.20): attendances match, breaks either side, no long leave in the way
 function swapRuleIssues(mon,received,scope,idx){
   const out=[], myLink=getLinkForWeek(mon);
-  const theirs=ROSTER[String(received)]||[], mine=ROSTER[String(myLink)]||[];
+  const theirs=rosterRow(received,mon)||[], mine=rosterRow(myLink,mon)||[];
   const sp=swapSpan(scope,idx), from=sp.from, to=sp.to;
   if(scope==='week'||SWAP_PART[scope]){
     const count=function(days){ let n=0; for(let i=from;i<=to;i++){ const f=ruleRawFacts(fmtDate(addDays(mon,i)),days[i]); if(f.att) n++; } return n; };
@@ -5713,7 +5796,7 @@ function getShiftDisplayForDate(ds){
   // Check for swap
   const weekSwap=S.swaps.find(function(sw){ return sw.wc===fmtDate(mon)&&sw.scope==='week'; });
   const effectiveLink=weekSwap?weekSwap.linkReceived:link;
-  const raw=effectiveLink?getRaw(effectiveLink,idx):'';
+  const raw=effectiveLink?getRaw(effectiveLink,idx,ds):'';
   const sh=parseShift(raw);
   // Use override times if set
   const start=(ov&&ov.start)?ov.start:sh.time;
@@ -5774,7 +5857,7 @@ function renderDashShift(which){
     const lbl={al:'Annual Leave',lsl:'Long Service Leave',sick:'Sick Leave',family:'Family / Carer\'s Leave',repro:'Reproductive Health Leave',lwop:'Leave Without Pay'}[info.typeKey]||info.typeKey;
     el.innerHTML='<div class="shift-preview-time" style="font-size:20px;color:#dc2626;">'+lbl+'</div>'+
       (info.leaveNotes?'<div class="shift-preview-meta">'+escHtml(info.leaveNotes)+'</div>':'')+
-      (which==='today'?'<div class="shift-preview-meta">Rostered '+escHtml(String(parseShift(getRaw(info.link,dayIdx(d))||'').code||'—'))+' · no work today</div>':'');
+      (which==='today'?'<div class="shift-preview-meta">Rostered '+escHtml(String(parseShift(getRaw(info.link,dayIdx(d),ds)||'').code||'—'))+' · no work today</div>':'');
     return;
   }
   if(!info.start){
@@ -5984,14 +6067,14 @@ function renderCal(){
     const monthEnd=new Date(yr,mo+1,0);
     while(curW<=monthEnd){
       const wLink=getLinkForWeek(curW);
-      if(wLink&&ROSTER[String(wLink)]){
+      if(wLink&&rosterRow(wLink,curW)){
         // A matching shift on a day you're on leave doesn't need swapping (e.g. a whole week of annual leave)
         const onLeave=function(i){
           const ds=fmtDate(addDays(curW,i)), ov=S.days[ds];
           if((S.plannedLeave||[]).some(function(l){ return ds>=l.start&&ds<=(l.end||l.start); })) return true;
           return !!(ov&&['al','lsl','sick','family','repro','lwop'].includes(ov.type));
         };
-        const hasMatch=ROSTER[String(wLink)].some(function(raw,i){
+        const hasMatch=rosterRow(wLink,curW).some(function(raw,i){
           const sh=parseShift(raw);
           return passesShiftTypeFilter(sh,typeFilter)&&!onLeave(i);
         });
@@ -6002,7 +6085,7 @@ function renderCal(){
             // Done when every such shift (not on leave) is swapped away: a whole-week swap, or the day is in a
             // part-week / single-day / BLP swap
             const weekSwap=S.swaps.some(function(sw){ return sw.wc===fmtDate(curW)&&sw.scope==='week'; });
-            const allDone=weekSwap||ROSTER[String(wLink)].every(function(raw,i){
+            const allDone=weekSwap||rosterRow(wLink,curW).every(function(raw,i){
               if(!passesShiftTypeFilter(parseShift(raw),typeFilter)||onLeave(i)) return true;
               const ov=S.days[fmtDate(addDays(curW,i))];
               return !!(ov&&(ov.type==='swap'||ov.type==='blp_given'||ov.type==='blp_kept'));
@@ -6404,7 +6487,7 @@ function broughtFwdCalc(ds){
     const altCred=Math.max(altMins,60)*0.5/60;
     const restH=finish!=null?Math.max(0,(finish-f.start)/3600000):null;
     const fin=finish!=null?new Date(finish):null;
-    const blpWord=parseShift(getRaw(getLinkForWeek(getMonday(parseDate(prevDs))),dayIdx(parseDate(prevDs)))).typeKey==='slp'?'SLP':'BLP';
+    const blpWord=parseShift(getRaw(getLinkForWeek(getMonday(parseDate(prevDs))),dayIdx(parseDate(prevDs)),prevDs)).typeKey==='slp'?'SLP':'BLP';
     out.innerHTML='<div>Brought forward <b>'+gapWords(diff)+'</b> ('+escHtml(f.startStr)+' → '+escHtml(v)+' on '+ruleDayName(prevDs)+', your '+blpWord+').</div>'+
       '<div style="margin-top:4px;">• <b>'+escHtml(v)+' to midnight: '+r2(onBlp)+'h at 175%</b>'+money(onBlp)+'. Worked on your '+blpWord+', not credited (67.9).</div>'+
       '<div>• <b>Midnight to '+escHtml(f.startStr)+': '+r2(altCred)+'h credited</b> to your cycle: 50% of the '+gapWords(altMins)+' brought forward'+(altMins<60?' (under 1 hour counts as 1 hour)':'')+' (91.4–91.5).</div>'+
@@ -6452,7 +6535,7 @@ function renderDayPanel(ds){
     const leaveColour=leaveColours[leaveTypeKey]||'var(--accent)';
     // Leave as primary — large heading
         // Rostered shift — inline next to heading (small)
-    const _origRaw=getRaw(getLinkForWeek(getMonday(parseDate(ds))),dayIdx(parseDate(ds)));
+    const _origRaw=getRaw(getLinkForWeek(getMonday(parseDate(ds))),dayIdx(parseDate(ds)),ds);
     const _origSh=parseShift(_origRaw);
     const _inlineShift=(_origSh.time||_origSh.code)?((_origSh.time?_origSh.time+' · ':'')+_origSh.code):'';
     html='<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">'+
@@ -6663,7 +6746,7 @@ function openShiftModal(ds){
   // Start from the link you're actually working: a day/part-week swap, then a whole-week swap, then your roster
   const wkSw=S.swaps.find(function(sw){ return sw.wc===fmtDate(mon)&&sw.scope==='week'; });
   const link=(ov.swapTo&&['swap','blp_given','blp_kept'].includes(ov.type))?ov.swapTo:(wkSw?wkSw.linkReceived:getLinkForWeek(mon));
-  const raw=getRaw(link,idx);
+  const raw=getRaw(link,idx,ds);
   const sh=parseShift(raw);
 
   // BLP-swap days (blp_given / blp_kept) aren't in the list: show Normal, and saveShift keeps their type
@@ -6693,7 +6776,7 @@ function openShiftModal(ds){
     const mon2=getMonday(parseDate(ds));
     const wkSwap=S.swaps.find(function(sw){ return sw.wc===fmtDate(mon2)&&sw.scope==='week'; });
     if(wkSwap){
-      const origRaw=getRaw(wkSwap.linkGiven,dayIdx(parseDate(ds)));
+      const origRaw=getRaw(wkSwap.linkGiven,dayIdx(parseDate(ds)),ds);
       const origSh=parseShift(origRaw);
       blpRow.style.display=(origSh.typeKey==='blp'||origSh.typeKey==='slp')?'block':'none';
     } else {
@@ -6954,9 +7037,9 @@ function generateSwapEmail(sw){
     const dateStr=fmtDDMM(addDays(d,dayIdx))+'/'+addDays(d,dayIdx).getFullYear().toString().slice(2);
     const myLink=sw.linkGiven;
     const theirLink=sw.linkReceived;
-    const myRaw=getRaw(myLink,dayIdx);
+    const myRaw=getRaw(myLink,dayIdx,d);
     const mySh=parseShift(myRaw);
-    const theirRaw=getRaw(theirLink,dayIdx);
+    const theirRaw=getRaw(theirLink,dayIdx,d);
     const theirSh=parseShift(theirRaw);
     const myTime=mySh.time||'(time)';
     const myJob=mySh.code||('Link '+myLink);
@@ -7263,7 +7346,7 @@ function generateBlpEmail(btn){
   const link=getLinkForWeek(mon);
   const origBlpIdxs=[];
   for(let i=0;i<7;i++){
-    const sh=parseShift(getRaw(link,i));
+    const sh=parseShift(getRaw(link,i,mon));
     if(sh.typeKey==='blp'||sh.typeKey==='slp') origBlpIdxs.push(i);
   }
   const myNewBlp=origBlpIdxs
@@ -7481,7 +7564,7 @@ function renderSwapWeekBrowser(){
   for(let i=0;i<7;i++){
     const d=addDays(mon,i);
     const ds=fmtDate(d);
-    const raw=link?getRaw(link,i):'';
+    const raw=link?getRaw(link,i,mon):'';
     const sh=parseShift(raw);
     const ov=S.days[ds];
     const isSat=i===5,isSun=i===6;
@@ -7525,7 +7608,7 @@ function setSwapModalScope(s){
 function populateSwapDaySelect(mon,link){
   const sel=document.getElementById('swm-day');
   sel.innerHTML=DAYS.map((dn,i)=>{
-    const raw=link?getRaw(link,i):'';
+    const raw=link?getRaw(link,i,mon):'';
     const sh=parseShift(raw);
     const lbl=sh.time?sh.time+' '+sh.code:sh.code;
     return '<option value="'+i+'">'+dn+' – '+lbl+'</option>';
@@ -7621,7 +7704,7 @@ function populateInlineSwapDaySelect(mon,link){
   const sel=document.getElementById('sw-day');
   if(!sel) return;
   sel.innerHTML=DAYS.map((dn,i)=>{
-    const raw=link?getRaw(link,i):'';
+    const raw=link?getRaw(link,i,mon):'';
     const sh=parseShift(raw);
     const lbl=sh.time?sh.time+' '+sh.code:sh.code;
     return '<option value="'+i+'">'+dn+' – '+lbl+'</option>';
@@ -7692,12 +7775,12 @@ function onSwapLinkInput(){
   const wcVal=document.getElementById('sw-wc').value;
   const mon=wcVal?getMonday(parseDate(wcVal)):getMonday(today());
   const myLink=getLinkForWeek(mon);
-  if(!myLink||!ROSTER[String(myLink)]){ wrap.style.display='none'; if(warnEl) warnEl.style.display='none'; return; }
+  if(!myLink||!rosterRow(myLink,mon)){ wrap.style.display='none'; if(warnEl) warnEl.style.display='none'; return; }
   wrap.style.display='block';
   const lbl=document.getElementById('sw-compare-label'); if(lbl) lbl.textContent=hasThem?'Week Comparison':'Your Week';
   // Build 7-column comparison table
-  const myDays=ROSTER[String(myLink)]||[];
-  const theirDays=ROSTER[String(lnk)]||[];
+  const myDays=rosterRow(myLink,mon)||[];
+  const theirDays=rosterRow(lnk,mon)||[];
   let html='<thead><tr><th style="text-align:left;width:60px;">Link</th>';
   DAY3.forEach((d,i)=>{ html+='<th style="color:'+(i>=5?'#ef4444':'var(--muted)')+';">'+d+'</th>'; });
   html+='</tr></thead><tbody>';
@@ -7916,8 +7999,8 @@ function renderShiftFinder(){
     const isPartialLeave=leaveDayCount>=4&&leaveDayCount<7;
     const partialLeaveType=isPartialLeave?dayLeaveTypes.find(function(t){ return t!==null; }):null;
 
-    if(link&&ROSTER[String(link)]){
-      const days=ROSTER[String(link)];
+    if(link&&rosterRow(link,wc)){
+      const days=rosterRow(link,wc);
       const matchDays=[];
       days.forEach(function(raw,i){
         const sh=parseShift(raw);
@@ -8016,8 +8099,8 @@ function renderShiftFinder(){
         '<div style="font-size:12px;font-weight:700;margin-top:4px;">'+what+(r.swapDriver?' <span style="color:var(--muted);font-weight:600;">· '+escHtml(r.swapDriver)+'</span>':'')+'</div>'+
         '<div style="margin-top:6px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">My Link — '+r.link+'</div>'+
         buildWeekGridHtml(r.link,r.days,r.wc)+
-        (sw.scope==='week'&&sw.linkReceived&&ROSTER[String(sw.linkReceived)]
-          ? buildSwappedRowHtml(sw.linkReceived,ROSTER[String(sw.linkReceived)],r.wc)
+        (sw.scope==='week'&&sw.linkReceived&&rosterRow(sw.linkReceived,r.wc)
+          ? buildSwappedRowHtml(sw.linkReceived,rosterRow(sw.linkReceived,r.wc),r.wc)
           : '<div style="margin-top:6px;font-size:10px;font-weight:700;color:var(--accent2);text-transform:uppercase;letter-spacing:.05em;">What you\'re working (changed days outlined)</div>'+buildWorkingWeekGridHtml(r.wc));
       swapDiv.appendChild(cb); swapDiv.appendChild(infoDiv);
       row.appendChild(swapDiv);
@@ -8093,7 +8176,7 @@ function renderShiftFinder(){
       summaryDiv.appendChild(cb); summaryDiv.appendChild(infoDiv);
       const expandDiv=document.createElement('div');
       expandDiv.style.cssText='display:none;margin-top:10px;';
-      const swappedDays=ROSTER[String(r.swapTo)]||[];
+      const swappedDays=rosterRow(r.swapTo,r.wc)||[];
       expandDiv.innerHTML=buildWeekGridHtml(r.link,r.days,r.wc)+buildSwappedRowHtml(r.swapTo,swappedDays,r.wc);
       let expanded=false;
       row.style.cursor='pointer';
@@ -8136,8 +8219,8 @@ function copySelectedSFF(){
     const header_base='WC '+fmtDDMM(parseDate(wc))+' Link '+link;
     // Find BLP/SLP days for this link
     let blpDays=[];
-    if(link&&ROSTER[String(link)]){
-      ROSTER[String(link)].forEach(function(raw,di){
+    if(link&&rosterRow(link,wc)){
+      rosterRow(link,wc).forEach(function(raw,di){
         const sh=parseShift(raw);
         if(sh.typeKey==='blp'||sh.typeKey==='slp') blpDays.push(DAY3[di]);
       });
@@ -8145,8 +8228,8 @@ function copySelectedSFF(){
     const header=header_base+(blpDays.length?' ('+blpDays.join('/')+')'  :'');
     // Build week shift line — just values space separated, no day labels
     let dayParts=[];
-    if(link&&ROSTER[String(link)]){
-      const days=ROSTER[String(link)];
+    if(link&&rosterRow(link,wc)){
+      const days=rosterRow(link,wc);
       days.forEach(function(raw,di){
         const sh=parseShift(raw);
         const ds=fmtDate(addDays(parseDate(wc),di));
@@ -8189,7 +8272,7 @@ function buildWorkingWeekGridHtml(wc){
   html+='</tr></thead><tbody><tr>';
   for(var i=0;i<7;i++){
     var ds=fmtDate(addDays(wc,i)), sh=getEffectiveShift(ds), ov=S.days[ds], tk=sh.swapInnerType||sh.typeKey;
-    if(tk==='swap'&&sh.link) tk=parseShift(getRaw(sh.link,i)).typeKey;
+    if(tk==='swap'&&sh.link) tk=parseShift(getRaw(sh.link,i,ds)).typeKey;
     var changed=tk==='swap'||sh.typeKey==='swap'||(ov&&['swap','blp_given','blp_kept','single_day_swap'].includes(ov.type));
     var cls='sg-cell ';
     if(tk==='blp'||tk==='slp'||tk==='blp_kept') cls+='sg-blp';
@@ -8566,10 +8649,10 @@ function getRosteredHrs(ds){
   var d=parseDate(ds);
   var mon=getMonday(d);
   var link=getLinkForWeek(mon);
-  if(!link||!ROSTER[String(link)]) return 0;
+  if(!link||!rosterRow(link,ds)) return 0;
   var dow=d.getDay();
   var idx=dow===0?6:dow-1;
-  var raw=ROSTER[String(link)][idx]||'';
+  var raw=rosterRow(link,ds)[idx]||'';
   var sh=parseShift(raw);
   if(!sh.time) return 0;
   // Estimate shift length: no end time in roster, use typical 8h
@@ -8754,7 +8837,7 @@ function getFortnightDates(offsetFortnights){
 // Hours a day is rostered for in the master roster (no swaps): the job card length for a shift,
 // the average depot shift for an available day (EBA 67.7), nothing for BLP/SLP
 function masterRosterHours(ds){
-  const d=parseDate(ds), raw=getRaw(getLinkForWeek(getMonday(d)),dayIdx(d)), sh=parseShift(raw||'');
+  const d=parseDate(ds), raw=getRaw(getLinkForWeek(getMonday(d)),dayIdx(d),ds), sh=parseShift(raw||'');
   if(sh.typeKey==='blp'||sh.typeKey==='slp') return 0;
   if(sh.time){ const f=ruleRawFacts(ds,raw); return f.end!=null?(f.end-f.start)/3600000:avgShiftHours(); }
   return RULE_AVAILABLE.includes(sh.typeKey)?avgShiftHours():0;
@@ -9851,7 +9934,7 @@ function loadSettingsUI(){
   const nameEl=document.getElementById('set-name');
   if(nameEl) nameEl.value=S.myName||'';
   document.getElementById('set-link').value=thisLink||S.anchorLink||'';
-  document.getElementById('set-anchor-date').value=S.anchorDate||fmtDate(mon);
+  document.getElementById('set-anchor-date').value=thisLink?fmtDate(mon):(S.anchorDate||fmtDate(mon));
   document.getElementById('set-cph').value=S.settings.cph;
   if(document.getElementById('set-ph')) document.getElementById('set-ph').value=S.settings.phRate||150;
   const rdb=document.getElementById('role-driver-btn');
@@ -9896,8 +9979,11 @@ function saveRosterSettings(){
   const name=(document.getElementById('set-name').value||'').trim();
   if(!link||link<1||link>maxLinkNumber()||!dv){toast('Enter a valid link and date');return;}
   const [y,m,d]=dv.split('-').map(Number);
-  S.anchorLink=link;
-  S.anchorDate=fmtDate(getMonday(new Date(y,m-1,d)));
+  const wk=fmtDate(getMonday(new Date(y,m-1,d)));
+  // A week from before the current roster started sets the link for the old roster's weeks
+  const era=rosterEra(wk);
+  if(era){ era.anchorLink=link; era.anchorDate=wk; }
+  else { S.anchorLink=link; S.anchorDate=wk; }
   S.myName=name;
   saveState(); toast('Link saved');
   refreshAllScreens();
@@ -10180,17 +10266,18 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown once after an update. Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-11-23b';
+const APP_VERSION='2026-11-29';
 const WHATS_NEW=[
-  'Pay day: a green $ on the calendar now marks pay day, the Wednesday after each pay fortnight. Tap the day to see which fortnight is being paid. If there\'s a public holiday on the Monday or Tuesday before, the $ turns orange and the app warns that pay may be delayed.',
-  'This week: a new card at the top of Home shows everything coming up in the next 7 days, like pay day, CBO, leave, swap emails and public holidays. Tap a line to open that day.',
-  'Tidier screens: Settings folds into sections, saved swaps can be fully edited (e.g. change a swap to Mon–Fri), Pay shows a short summary first, and colours are clearer in light mode.'
+  'Roster fix: loading a new roster was also changing your past weeks. Days you worked before the new roster started could show as a BLP and be paid as BLP worked (175%), and past stats and CBO counts could change. Now, when you load a new roster, the app keeps your old roster for the weeks before the new one starts (Mon 30/11 for this roster change).',
+  'Already loaded the new roster? This step is optional. Only do it if you want your older days (before 30/11) to be correct, for example to check the pay due Wed 2/12. Go to Settings › My Roster Link › Earlier roster (for past weeks), check the date says 30/11, tap Load previous roster PDF and pick your OLD roster PDF. Your new roster stays as it is. Not loaded the new roster yet? Nothing to do, just load it as normal.'
 ];
 // A note from the app's maker: shown at the top of Settings and the setup screen
 const OWNER_NOTE='Hi everyone! This app is just a little hobby project of mine. It\'s been shared around a lot, so welcome if you\'re new. I don\'t know every rule, so if something isn\'t working right or looks incorrect, please let me know. Kim Wood (my number is on the Drivers list) 😊';
 document.querySelectorAll('.owner-note-text').forEach(function(el){ el.textContent=OWNER_NOTE; });
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
+// Optional attention line at the very top of the What's new card ('' = none)
+const WHATS_NEW_ATTENTION='Attention! Please read this if you use the new roster from 30/11.';
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
@@ -10198,6 +10285,7 @@ function showWhatsNew(){
   if(!seen&&!S.anchorLink) return; // a brand-new install doesn't need the update notes
   const el=document.getElementById('whats-new'); if(!el) return;
   el.innerHTML='<div class="card whats-new"><div style="display:flex;align-items:center;margin-bottom:6px;"><b>✨ What\'s new in this update</b><button onclick="document.getElementById(\'whats-new\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;">×</button></div>'+
+    (WHATS_NEW_ATTENTION?'<div class="whats-new-attn">⚠️ '+escHtml(WHATS_NEW_ATTENTION)+'</div>':'')+
     (WHATS_NEW_NOTE?'<div style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.4);font-size:13px;line-height:1.5;">👋 '+escHtml(WHATS_NEW_NOTE)+'</div>':'')+
     '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>'+
     // Every update: remind people their data lives only on this phone
