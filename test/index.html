@@ -1044,6 +1044,7 @@ details.show-more{margin:4px 0 10px;}
 #ptr.spin span{display:inline-block;animation:ptrspin .8s linear infinite;}
 @keyframes ptrspin{to{transform:rotate(360deg);}}
 .screen{overscroll-behavior-y:contain;}
+.whats-new-attn{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.16);border:1.5px solid #f59e0b;color:var(--text);font-size:14px;font-weight:800;line-height:1.4;}
 .whats-new{margin-bottom:10px;border-color:var(--accent);}
 .lg-head{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:8px 0 4px;}
 .lg-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;}
@@ -10275,6 +10276,8 @@ const OWNER_NOTE='Hi everyone! This app is just a little hobby project of mine. 
 document.querySelectorAll('.owner-note-text').forEach(function(el){ el.textContent=OWNER_NOTE; });
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
+// Optional attention line at the very top of the What's new card ('' = none)
+const WHATS_NEW_ATTENTION='Attention! Please read this if you use the new roster from 30/11.';
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
@@ -10282,6 +10285,7 @@ function showWhatsNew(){
   if(!seen&&!S.anchorLink) return; // a brand-new install doesn't need the update notes
   const el=document.getElementById('whats-new'); if(!el) return;
   el.innerHTML='<div class="card whats-new"><div style="display:flex;align-items:center;margin-bottom:6px;"><b>✨ What\'s new in this update</b><button onclick="document.getElementById(\'whats-new\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;">×</button></div>'+
+    (WHATS_NEW_ATTENTION?'<div class="whats-new-attn">⚠️ '+escHtml(WHATS_NEW_ATTENTION)+'</div>':'')+
     (WHATS_NEW_NOTE?'<div style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.4);font-size:13px;line-height:1.5;">👋 '+escHtml(WHATS_NEW_NOTE)+'</div>':'')+
     '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>'+
     // Every update: remind people their data lives only on this phone
