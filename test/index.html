@@ -3453,9 +3453,47 @@ function adminShowUsers(){
         '<div>Active in the last 30 days: <b>'+active30+'</b></div>'+
         '<div style="margin-top:10px;font-weight:700;">By role</div>'+list(count('role'))+
         '<div style="margin-top:10px;font-weight:700;">By website</div>'+list(count('host'))+
-        '<div style="font-size:10px;color:var(--muted);margin-top:6px;">Any address other than your own means someone is running a copy of the app.</div>'+btn;
+        '<div style="font-size:10px;color:var(--muted);margin-top:6px;">Any address other than your own means someone is running a copy of the app.</div>'+
+        usageTimelineHtml(rows)+btn;
     });
   }catch(e){ el.innerHTML='<div style="color:#ef4444;">Firebase not connected</div>'; }
+}
+
+// When phones started using the app: new phones per week (from each phone's first check-in) and the running total
+function usageTimelineHtml(rows){
+  const firsts=rows.map(function(u){ return u.firstSeen||u.lastSeen; }).filter(Boolean).sort();
+  if(!firsts.length) return '';
+  const wk={}; firsts.forEach(function(d){ const k=fmtDate(getMonday(parseDate(d))); wk[k]=(wk[k]||0)+1; });
+  const weeks=[]; let total=0;
+  for(let m=getMonday(parseDate(firsts[0])), end=getMonday(today()); m<=end; m=addDays(m,7)){
+    const k=fmtDate(m), n=wk[k]||0; total+=n; weeks.push({k:k,n:n,total:total});
+  }
+  const max=Math.max.apply(null,weeks.map(function(w){ return w.n; }))||1;
+  const W=320,H=140,padL=28,padB=20,padT=8, plotW=W-padL-4, plotH=H-padB-padT;
+  const bw=plotW/weeks.length, gap=Math.min(2,bw*0.3);
+  const step=max<=5?1:max<=20?5:max<=50?10:max<=100?25:Math.ceil(max/4/50)*50;
+  const top=Math.ceil(max/step)*step;
+  let svg='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="New phones each week" style="display:block;margin-top:6px;">';
+  for(let v=0;v<=top;v+=step){ const y=padT+plotH-(v/top)*plotH;
+    svg+='<line x1="'+padL+'" x2="'+W+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="var(--border)" stroke-width="1"/>'+
+      '<text x="'+(padL-4)+'" y="'+(y+3).toFixed(1)+'" text-anchor="end" font-size="9" fill="var(--muted)">'+v+'</text>'; }
+  weeks.forEach(function(w,i){
+    const x=padL+i*bw+gap/2, h=(w.n/top)*plotH, y=padT+plotH-h, lab='W/C '+fmtDDMM(parseDate(w.k))+': '+w.n+' new · '+w.total+' total';
+    if(w.n) svg+='<path d="M'+x.toFixed(1)+','+(padT+plotH)+'V'+(y+Math.min(4,h)).toFixed(1)+'q0,-'+Math.min(4,h).toFixed(1)+' '+Math.min(4,(bw-gap)/2).toFixed(1)+',-'+Math.min(4,h).toFixed(1)+'H'+(x+bw-gap-Math.min(4,(bw-gap)/2)).toFixed(1)+'q'+Math.min(4,(bw-gap)/2).toFixed(1)+',0 '+Math.min(4,(bw-gap)/2).toFixed(1)+','+Math.min(4,h).toFixed(1)+'V'+(padT+plotH)+'Z" fill="var(--accent)"/>';
+    // Bigger invisible target for hover/tap
+    svg+='<rect x="'+(padL+i*bw).toFixed(1)+'" y="'+padT+'" width="'+bw.toFixed(1)+'" height="'+plotH+'" fill="transparent" style="cursor:pointer;" onclick="document.getElementById(\'usage-tip\').textContent=this.dataset.l" onmouseenter="document.getElementById(\'usage-tip\').textContent=this.dataset.l" data-l="'+lab+'"><title>'+lab+'</title></rect>';
+  });
+  // A few date labels along the bottom
+  const every=Math.max(1,Math.ceil(weeks.length/5));
+  weeks.forEach(function(w,i){ if(i%every===0||i===weeks.length-1) svg+='<text x="'+(padL+i*bw+bw/2).toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle" font-size="9" fill="var(--muted)">'+fmtDDMM(parseDate(w.k))+'</text>'; });
+  svg+='</svg>';
+  const last=weeks[weeks.length-1], best=weeks.reduce(function(a,b){ return b.n>a.n?b:a; });
+  const table='<details class="show-more" style="margin-top:6px;"><summary>Week by week</summary><table style="width:100%;font-size:11px;border-collapse:collapse;margin-top:4px;"><tr style="color:var(--muted);text-align:left;"><th>Week of</th><th style="text-align:right;">New</th><th style="text-align:right;">Total</th></tr>'+
+    weeks.slice().reverse().map(function(w){ return '<tr style="border-top:1px solid var(--border);"><td>'+fmtDDMM(parseDate(w.k))+'/'+w.k.slice(2,4)+'</td><td style="text-align:right;">'+(w.n?'+'+w.n:'0')+'</td><td style="text-align:right;">'+w.total+'</td></tr>'; }).join('')+'</table></details>';
+  return '<div style="margin-top:14px;font-weight:700;">When people started using it</div>'+
+    '<div style="font-size:11px;color:var(--muted);">New phones each week, from each phone\'s first check-in. First check-in: '+fmtDDMM(parseDate(firsts[0]))+'/'+firsts[0].slice(2,4)+'. Busiest week: W/C '+fmtDDMM(parseDate(best.k))+' (+'+best.n+'). This week so far: +'+last.n+'.</div>'+
+    svg+'<div id="usage-tip" style="font-size:11px;min-height:15px;color:var(--text);">Tap a bar for that week.</div>'+table+
+    '<div style="font-size:10px;color:var(--muted);margin-top:4px;">A phone that clears its data or uses a new browser counts as new. Phones that used the app before check-ins began show from their first check-in.</div>';
 }
 
 // Mark (or unmark) this phone as the owner's so the usage numbers leave it out
