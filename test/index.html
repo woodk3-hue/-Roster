@@ -3436,8 +3436,8 @@ function adminShowUsers(){
   const el=document.getElementById('admin-content');
   if(!el) return;
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
+  if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
   try{
-    initFirebase();
     firebase.database().ref('usage').once('value',function(snap){
       const all=Object.values(snap.val()||{});
       const mine=localStorage.getItem('usage_owner')==='1';
@@ -3518,6 +3518,8 @@ function adminShowErrors(){
   const el=document.getElementById('admin-content');
   if(!el) return;
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
+  // The database link is normally opened by the daily check-in, which the test version skips
+  if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
   try{
     firebase.database().ref('errors').orderByChild('ts').limitToLast(20).once('value',function(snap){
       const errs=snap.val()||{};
@@ -3542,6 +3544,7 @@ function adminShowErrors(){
 
 function resolveError(btn){
   const id=btn.getAttribute('data-errid'), dev=btn.getAttribute('data-dev');
+  if(!initFirebase()){ toast('Can\'t reach the database — check your connection'); return; }
   const ref=firebase.database().ref('errors/'+id);
   if(!dev){ try{ ref.remove(); }catch(e){} adminShowErrors(); toast('Error resolved ✓'); return; }
   // Mark the report fixed with a short message; their phone shows it once, then deletes the report
@@ -3590,6 +3593,7 @@ function submitErrorReport(){
   const ta=document.getElementById('report-text');
   const msg=(ta?ta.value:'').trim();
   if(!msg){ toast('Enter a description'); return; }
+  if(!initFirebase()){ toast('Could not send — check your connection and try again'); return; }
   try{
     const pushed=firebase.database().ref('errors').push({
       type:'User Report',msg:msg,user:S.myName||'Unknown',deviceId:getDeviceId(),
@@ -3601,7 +3605,7 @@ function submitErrorReport(){
       toast('Report sent ✓ You\'ll get a note here when it\'s fixed'); if(ta) ta.value='';
       try{ const mine=JSON.parse(localStorage.getItem('my_reports')||'[]'); if(key) mine.push(key); localStorage.setItem('my_reports',JSON.stringify(mine.slice(-20))); }catch(e){}
     }).catch(function(e){ toast('Could not send: '+((e&&e.code)||'check connection')); });
-  }catch(e){ toast('Could not send — check connection'); }
+  }catch(e){ toast('Could not send: '+((e&&e.message)||'check connection')); }
 }
 
 // Errors are only logged on the device; nothing is sent automatically
