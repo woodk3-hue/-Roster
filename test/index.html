@@ -3521,8 +3521,11 @@ function adminShowErrors(){
   try{
     firebase.database().ref('errors').orderByChild('ts').limitToLast(20).once('value',function(snap){
       const errs=snap.val()||{};
-      const rows=Object.entries(errs).map(function(e){ return Object.assign({id:e[0]},e[1]); })
+      const all=Object.entries(errs).map(function(e){ return Object.assign({id:e[0]},e[1]); })
         .sort(function(a,b){ return (b.ts||'').localeCompare(a.ts||''); });
+      const waiting=all.filter(function(r){ return r.fixed; }).length;
+      const rows=all.filter(function(r){ return !r.fixed; });
+      if(!rows.length){ el.innerHTML='<div style="color:var(--muted);">No errors reported.'+(waiting?' ('+waiting+' fixed, waiting for the person to open the app)':'')+'</div>'; return; }
       if(!rows.length){ el.innerHTML='<div style="color:var(--muted);">No errors reported.</div>'; return; }
       el.innerHTML=rows.map(function(r){
         return '<div style="padding:8px 0;border-bottom:1px solid var(--border);">'+
@@ -3538,17 +3541,17 @@ function adminShowErrors(){
 }
 
 function resolveError(btn){
-  const id=btn.getAttribute('data-errid'), dev=btn.getAttribute('data-dev'), msg=btn.getAttribute('data-msg')||'';
-  const done=function(told){ try{ firebase.database().ref('errors/'+id).remove(); }catch(e){} adminShowErrors(); toast(told?'Resolved ✓ They\'ll see it next time they open the app':'Error resolved ✓'); };
-  if(!dev){ done(false); return; }
-  // A short message for them (shown on their Home screen once)
+  const id=btn.getAttribute('data-errid'), dev=btn.getAttribute('data-dev');
+  const ref=firebase.database().ref('errors/'+id);
+  if(!dev){ try{ ref.remove(); }catch(e){} adminShowErrors(); toast('Error resolved ✓'); return; }
+  // Mark the report fixed with a short message; their phone shows it once, then deletes the report
   const note=prompt('Message for them (shown once on their Home screen):','Thanks for letting me know, this is fixed now.');
   if(note===null) return;
   try{
-    firebase.database().ref('usage/'+dev+'/fixed/'+id).set({msg:msg,note:String(note).slice(0,300),ts:new Date().toISOString()})
-      .then(function(){ done(true); })
-      .catch(function(e){ console.warn(e); toast('Couldn\'t send the message to them (the database refused). Report kept.'); });
-  }catch(e){ toast('Couldn\'t send the message to them'); }
+    ref.update({fixed:true,note:String(note).slice(0,300),fixedTs:new Date().toISOString()})
+      .then(function(){ adminShowErrors(); toast('Resolved ✓ They\'ll see your note next time they open the app'); })
+      .catch(function(e){ console.warn(e); toast('Couldn\'t save the note: '+((e&&e.code)||'the database refused')+'. Report kept.'); });
+  }catch(e){ toast('Couldn\'t save the note'); }
 }
 // This phone's anonymous ID (also used by the daily usage check-in)
 function getDeviceId(){
@@ -3559,32 +3562,45 @@ function getDeviceId(){
 // On opening: if this phone has sent a report, see whether it's been marked fixed
 function checkFixedReports(){
   try{
-    if(!(+localStorage.getItem('reports_open')>0)) return;
+    let mine=[]; try{ mine=JSON.parse(localStorage.getItem('my_reports')||'[]'); }catch(e){}
+    if(!mine.length) return;
     if(!initFirebase()) return;
-    const ref=fbDb.ref('usage/'+getDeviceId()+'/fixed');
-    ref.once('value',function(snap){
-      const v=snap.val(); if(!v) return;
-      const items=Object.keys(v).map(function(k){ return v[k]; });
-      try{ localStorage.setItem('reports_open',String(Math.max(0,(+localStorage.getItem('reports_open')||0)-items.length))); }catch(e){}
+    const found=[]; let left=mine.length;
+    const finish=function(){
+      if(--left>0) return;
+      if(!found.length) return;
       const el=document.getElementById('report-fixed');
       if(el) el.innerHTML='<div class="card report-fixed-card"><div style="display:flex;align-items:center;margin-bottom:6px;"><b>✅ Your report has been looked at</b><button onclick="document.getElementById(\'report-fixed\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;" aria-label="Close">×</button></div>'+
-        items.map(function(it){ return '<div style="font-size:13px;line-height:1.45;margin-top:6px;">'+(it.note?escHtml(it.note):'Marked as fixed.')+(it.msg?'<div style="font-size:11px;color:var(--muted);margin-top:2px;">You wrote: “'+escHtml(it.msg)+(it.msg.length>=120?'…':'')+'”</div>':'')+'</div>'; }).join('')+
+        found.map(function(it){ return '<div style="font-size:13px;line-height:1.45;margin-top:6px;">'+(it.note?escHtml(it.note):'Marked as fixed.')+(it.msg?'<div style="font-size:11px;color:var(--muted);margin-top:2px;">You wrote: “'+escHtml(String(it.msg).slice(0,120))+(String(it.msg).length>120?'…':'')+'”</div>':'')+'</div>'; }).join('')+
         '<div style="font-size:11px;color:var(--muted);margin-top:8px;">— Kim</div></div>';
-      ref.remove().catch(function(){});
+    };
+    mine.forEach(function(key){
+      const ref=fbDb.ref('errors/'+key);
+      ref.once('value',function(snap){
+        const r=snap.val();
+        if(!r){ forget(key); }                    // gone (resolved the old way, or tidied up)
+        else if(r.fixed){ found.push(r); forget(key); ref.remove().catch(function(){}); }
+        finish();
+      },function(){ finish(); });
     });
+    function forget(key){ try{ const m=JSON.parse(localStorage.getItem('my_reports')||'[]').filter(function(k){ return k!==key; }); localStorage.setItem('my_reports',JSON.stringify(m)); }catch(e){} }
   }catch(e){}
 }
-
 function submitErrorReport(){
   const ta=document.getElementById('report-text');
   const msg=(ta?ta.value:'').trim();
   if(!msg){ toast('Enter a description'); return; }
   try{
-    firebase.database().ref('errors').push({
+    const pushed=firebase.database().ref('errors').push({
       type:'User Report',msg:msg,user:S.myName||'Unknown',deviceId:getDeviceId(),
       device:navigator.userAgent.slice(0,60),
       ts:new Date().toISOString(),screen:currentScreen||'unknown'
-    }).then(function(){ toast('Report sent ✓ You\'ll get a note here when it\'s fixed'); if(ta) ta.value=''; try{ localStorage.setItem('reports_open',String((+localStorage.getItem('reports_open')||0)+1)); }catch(e){} });
+    });
+    const key=pushed&&pushed.key;
+    pushed.then(function(){
+      toast('Report sent ✓ You\'ll get a note here when it\'s fixed'); if(ta) ta.value='';
+      try{ const mine=JSON.parse(localStorage.getItem('my_reports')||'[]'); if(key) mine.push(key); localStorage.setItem('my_reports',JSON.stringify(mine.slice(-20))); }catch(e){}
+    }).catch(function(e){ toast('Could not send: '+((e&&e.code)||'check connection')); });
   }catch(e){ toast('Could not send — check connection'); }
 }
 
