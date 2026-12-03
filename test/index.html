@@ -1547,7 +1547,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <input type="text" class="form-input" id="blps-driver" placeholder="Driver name">
     </div>
     <!-- Day receiving from other driver -->
-    <div class="form-label">Day You're Receiving (their BLP → your day off)</div>
+    <div class="form-label">Day(s) You're Receiving (their BLP → your day off)</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;margin-bottom:12px;" id="blps-recv-days">
       <button class="btn btn-sm" data-day="0" onclick="toggleBlpRecv(this)">Mon</button>
       <button class="btn btn-sm" data-day="1" onclick="toggleBlpRecv(this)">Tue</button>
@@ -4004,9 +4004,9 @@ function fixBlpSwapDays(){
   (S.swaps||[]).forEach(function(sw){
     if(sw.scope!=='blp') return;
     const mon=parseDate(sw.wc);
-    (sw.blpGiveIdxs||[]).concat(sw.blpRecvIdx!=null?[sw.blpRecvIdx]:[]).forEach(function(i){
+    (sw.blpGiveIdxs||[]).concat(blpRecvList(sw)).forEach(function(i){
       const ds=fmtDate(addDays(mon,i)), ov=S.days[ds];
-      if(ov&&!ov.type){ ov.type=i===sw.blpRecvIdx?'blp_kept':'blp_given'; if(!ov.swapPartner) ov.swapPartner=sw.driver; }
+      if(ov&&!ov.type){ ov.type=blpRecvList(sw).indexOf(i)>-1?'blp_kept':'blp_given'; if(!ov.swapPartner) ov.swapPartner=sw.driver; }
     });
   });
 }
@@ -7161,7 +7161,7 @@ function renderBlpSwapEmailCards(){
     const wcDate=parseDate(sw.wc);
     const card=document.createElement('div');
     card.className='swap-email-card';
-    const g=(sw.blpGiveIdxs||[]).slice().sort().map(function(i){ return DAY3N[i]; }).join('/')||'?', r=sw.blpRecvIdx!=null?DAY3N[sw.blpRecvIdx]:'?';
+    const g=(sw.blpGiveIdxs||[]).slice().sort().map(function(i){ return DAY3N[i]; }).join('/')||'?', r=blpRecvList(sw).sort().map(function(i){ return DAY3N[i]; }).join('/')||'?';
     const myNewBlp=g+' → '+r, theirNewBlp=r+' → '+g;
     card.innerHTML=
       '<div style="font-size:12px;font-weight:800;">W/C '+fmtDDMM(wcDate)+
@@ -7188,7 +7188,9 @@ function generateBlpSwapEmailById(id){
 
 // ── BLP SWAP ────────────────────────────────────────────
 let blpSwapGiveDays=[];  // indices of days being given away
-let blpSwapRecvDay=null; // index of day being received
+let blpSwapRecvDays=[]; // indices of days being received
+// A BLP swap's received day(s): newer swaps keep a list, older ones a single day
+function blpRecvList(sw){ return Array.isArray(sw.blpRecvIdxs)?sw.blpRecvIdxs.slice():(sw.blpRecvIdx!=null?[sw.blpRecvIdx]:[]); }
 
 function updateRosterImportStatus(){
   updateJobCardsStatus();
@@ -7272,19 +7274,12 @@ function toggleBlpGive(btn){
 
 function toggleBlpRecv(btn){
   const day=parseInt(btn.getAttribute('data-day'));
-  // Deselect previous
-  document.querySelectorAll('#blps-recv-days button').forEach(function(b){
-    b.style.background=''; b.style.color=''; b.classList.remove('btn-accent');
-  });
-  if(blpSwapRecvDay===day){
-    blpSwapRecvDay=null;
-    (function(){const _ge=document.getElementById('blps-recv-shift-group');if(_ge)_ge.style.display='none';})();
-  } else {
-    blpSwapRecvDay=day;
-    btn.style.background='#16a34a';
-    btn.style.color='#fff';
-    (function(){const _ge=document.getElementById('blps-recv-shift-group');if(_ge)_ge.style.display='block';})();
-  }
+  // Several days can be received (e.g. two BLPs for two)
+  const at=blpSwapRecvDays.indexOf(day);
+  if(at>-1){ blpSwapRecvDays.splice(at,1); btn.style.background=''; btn.style.color=''; }
+  else { blpSwapRecvDays.push(day); btn.style.background='#16a34a'; btn.style.color='#fff'; }
+  // Their shift (optional) is for a single received day
+  const g=document.getElementById('blps-recv-shift-group'); if(g) g.style.display=blpSwapRecvDays.length===1?'block':'none';
 }
 
 // BLP swap: typing their job number fills the time from its job card
@@ -7302,7 +7297,9 @@ function saveBlpSwap(){
   if(!wc){ toast('Enter a W/C date'); return; }
   if(!driver){ toast('Enter the other driver name'); return; }
   if(!blpSwapGiveDays.length){ toast('Select at least one BLP day to give away'); return; }
-  if(blpSwapRecvDay===null){ toast('Select the day you are receiving'); return; }
+  if(!blpSwapRecvDays.length){ toast('Select the day you are receiving'); return; }
+  if(blpSwapRecvDays.length!==blpSwapGiveDays.length&&!confirm('You\'re giving '+blpSwapGiveDays.length+' BLP day'+(blpSwapGiveDays.length>1?'s':'')+' and receiving '+blpSwapRecvDays.length+'. Usually it\'s the same number each way. Save anyway?')) return;
+  const recvDays=blpSwapRecvDays.slice().sort(), single=recvDays.length===1;
 
   const mon=getMonday(parseDate(wc));
   const monStr=fmtDate(mon);
@@ -7310,9 +7307,9 @@ function saveBlpSwap(){
   const DAY3N=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
   // Their shift on received day (optional)
-  const recvTime=timeVal('blps-recv-time');
-  const recvCode=document.getElementById('blps-recv-code').value;
-  const recvJob=(document.getElementById('blps-recv-job').value||'').trim().toUpperCase();
+  const recvTime=single?timeVal('blps-recv-time'):'';
+  const recvCode=single?document.getElementById('blps-recv-code').value:'';
+  const recvJob=single?(document.getElementById('blps-recv-job').value||'').trim().toUpperCase():'';
   const recvCard=jobCardFor(recvJob);
 
   // Save swap record
@@ -7320,7 +7317,8 @@ function saveBlpSwap(){
     id:uid(), wc:monStr, driver:driver, scope:'blp',
     linkGiven:(function(){ const w=(S.swaps||[]).find(function(sw){ return sw.wc===monStr&&sw.scope==='week'; }); return w?w.linkReceived:link; })(), linkReceived:null,
     blpGiveIdxs:[...blpSwapGiveDays],
-    blpRecvIdx:blpSwapRecvDay,
+    blpRecvIdx:recvDays[0],
+    blpRecvIdxs:recvDays,
     recvTime:recvTime||'',
     recvCode:recvCode||'',
     recvJob:recvJob||''
@@ -7337,7 +7335,8 @@ function saveBlpSwap(){
   });
 
   // Received day → BLP (with optional shift info)
-  const recvDs=fmtDate(addDays(mon,blpSwapRecvDay));
+  recvDays.forEach(function(ri){
+  const recvDs=fmtDate(addDays(mon,ri));
   S.days[recvDs]=keepSwap(recvDs,{
     type:'blp_kept',
     swapPartner:driver,
@@ -7347,16 +7346,19 @@ function saveBlpSwap(){
     guards:'',
     notes:'BLP received from '+driver+(recvTime?' · '+recvTime:recvCode?' · '+recvCode:'')+(recvJob?' · '+recvJob:'')
   });
+  });
 
   // Capture for toast before reset
   const gaveStr=blpSwapGiveDays.map(function(i){ return ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]; }).join('/');
-  const gotStr=blpSwapRecvDay!=null?['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][blpSwapRecvDay]:'—';
+  const gotStr=recvDays.map(function(i){ return ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]; }).join('/')||'—';
 
   saveState();
 
   // Reset form
   blpSwapGiveDays=[];
-  blpSwapRecvDay=null;
+  blpSwapRecvDays=[];
+  document.querySelectorAll('#blps-recv-days button').forEach(function(b){ b.style.background=''; b.style.color=''; });
+  (function(){ const g=document.getElementById('blps-recv-shift-group'); if(g) g.style.display='none'; })();
   document.getElementById('blps-wc').value='';
   document.getElementById('blps-driver').value='';
   (function(){ const j=document.getElementById('blps-recv-job'); if(j) j.value=''; const h=document.getElementById('blps-recv-hint'); if(h) h.textContent=''; })();
@@ -7388,7 +7390,7 @@ function renderBlpEmailCards(){
     const card=document.createElement('div');
     card.className='swap-email-card';
     const gaveStr=(sw.blpGiveIdxs||[]).map(function(i){ return DAY3N[i]; }).join('/');
-    const gotStr=sw.blpRecvIdx!=null?DAY3N[sw.blpRecvIdx]:'—';
+    const gotStr=blpRecvList(sw).sort().map(function(i){ return DAY3N[i]; }).join('/')||'—';
     card.innerHTML=
       '<div style="font-size:12px;font-weight:800;">W/C '+fmtDDMM(parseDate(sw.wc))+
         ' &nbsp;<span style="color:#6366f1;font-weight:700;">BLP Swap</span>'+
@@ -7411,7 +7413,7 @@ function blpSwapNewDays(sw){
   const orig=[];
   for(let i=0;i<7;i++){ const sh=parseShift(getRaw(link,i,mon)); if(sh.typeKey==='blp'||sh.typeKey==='slp') orig.push(i); }
   const give=sw.blpGiveIdxs||[];
-  const mine=orig.filter(function(i){ return give.indexOf(i)<0; }).concat(sw.blpRecvIdx!=null&&orig.indexOf(sw.blpRecvIdx)<0?[sw.blpRecvIdx]:[]).sort();
+  const mine=orig.filter(function(i){ return give.indexOf(i)<0; }).concat(blpRecvList(sw).filter(function(i){ return orig.indexOf(i)<0; })).sort();
   return {mine:mine.map(function(i){ return DAY3N[i]; }).join('/')||'—', theirs:give.map(function(i){ return DAY3N[i]; }).join('/')||'—'};
 }
 function generateBlpEmail(btn){
@@ -7424,8 +7426,8 @@ function generateBlpSwapEmail(sw){
   // Each driver's BLP moves: mine from the day(s) I give to the day I receive; theirs the other way
   const DAYN=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
   const dayStr=function(i){ return DAYN[i]+' '+fmtDDMM(addDays(d0,i)); };
-  const give=(sw.blpGiveIdxs||[]).slice().sort(), recv=sw.blpRecvIdx;
-  const gTxt=give.length?give.map(dayStr).join(' and '):'(day)', rTxt=recv!=null?dayStr(recv):'(day)';
+  const give=(sw.blpGiveIdxs||[]).slice().sort(), recv=blpRecvList(sw).sort();
+  const gTxt=give.length?give.map(dayStr).join(' and '):'(day)', rTxt=recv.length?recv.map(dayStr).join(' and '):'(day)';
   const text='Hi ROSTER\n\nCould I please request a BLP swap between myself and '+driver+' for the week commencing '+wcStr+'.\n\n'+myName+' - BLP '+gTxt+' to '+rTxt+'\n'+driver+' - BLP '+rTxt+' to '+gTxt+'\n\nThanks for your help in advance.\n\nRegards,\n'+myName;
   const ta=document.createElement('textarea');
   ta.value=text; ta.setAttribute('readonly','');
@@ -7471,7 +7473,7 @@ function renderSwapLog(){
           '<span style="font-size:11px;color:var(--muted);">· '+sw.driver+'</span>'+
           '<div style="font-size:10px;color:var(--muted);margin-top:2px;">'+
             'Gave: '+((sw.blpGiveIdxs||[]).map(function(i){ return ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]; }).join('/'))+
-            ' &nbsp;·&nbsp; Got: '+(sw.blpRecvIdx!=null?['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][sw.blpRecvIdx]:'—')+
+            ' &nbsp;·&nbsp; Got: '+(blpRecvList(sw).sort().map(function(i){ return ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]; }).join('/')||'—')+
           '</div>'
         :'<span style="font-size:11px;color:var(--muted);">Link '+sw.linkGiven+'</span>'+
           '<span style="color:var(--accent2);">⇄</span>'+
@@ -7603,7 +7605,7 @@ function saveSwapEdit(id){
   if(sw.scope==='blp'){
     // BLP swap days carry the name in swapPartner and the note
     const mon=parseDate(sw.wc), old=sw.driver||'';
-    (sw.blpGiveIdxs||[]).concat(sw.blpRecvIdx!=null?[sw.blpRecvIdx]:[]).forEach(function(i){
+    (sw.blpGiveIdxs||[]).concat(blpRecvList(sw)).forEach(function(i){
       const d=S.days[fmtDate(addDays(mon,i))];
       if(d&&(d.type==='blp_given'||d.type==='blp_kept')&&d.swapPartner===old){
         d.swapPartner=driver;
@@ -7790,7 +7792,7 @@ const SWAP_PART={monfri:{to:4,name:'Mon–Fri',long:'Monday to Friday',keep:'wee
 function swapEmailWindow(sw){
   const mon=parseDate(sw.wc);
   let days=[];
-  if(sw.scope==='blp') days=(sw.blpGiveIdxs||[]).concat(sw.blpRecvIdx!=null?[sw.blpRecvIdx]:[]);
+  if(sw.scope==='blp') days=(sw.blpGiveIdxs||[]).concat(blpRecvList(sw));
   else { const sp=swapSpan(sw.scope||'week',sw.dayIdx||0); for(let i=sp.from;i<=sp.to;i++) days.push(i); }
   days.sort(function(a,b){ return a-b; });
   let first=null;
@@ -8153,7 +8155,7 @@ function renderShiftFinder(){
     if(r.isSwapOnly){
       const sw=r.swapRec||{};
       const D3=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-      const what=sw.scope==='blp'?'BLP swap · gave '+(sw.blpGiveIdxs||[]).map(function(i){ return D3[i]; }).join('/')+', got '+(sw.blpRecvIdx!=null?D3[sw.blpRecvIdx]:'—')
+      const what=sw.scope==='blp'?'BLP swap · gave '+(sw.blpGiveIdxs||[]).map(function(i){ return D3[i]; }).join('/')+', got '+(blpRecvList(sw).sort().map(function(i){ return D3[i]; }).join('/')||'—')
         :sw.scope==='day'?'Day swap · '+(sw.dayIdx!=null?D3[sw.dayIdx]:'')+(sw.linkReceived?' → Link '+sw.linkReceived:'')
         :SWAP_PART[sw.scope]?SWAP_PART[sw.scope].name+' swap · Link '+r.link+' → <b>Link '+sw.linkReceived+'</b>'
         :'Link '+r.link+' → <b>Link '+sw.linkReceived+'</b>';
