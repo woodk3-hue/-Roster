@@ -7093,6 +7093,8 @@ function generateSwapEmailById(btn){
 }
 
 function generateSwapEmail(sw){
+  // A BLP swap has its own email (days given and received), not the full link swap one
+  if(sw&&sw.scope==='blp'){ generateBlpSwapEmail(sw); return; }
   const myName=S.myName||'(your name)';
   let text='';
   if(sw.scope==='day'){
@@ -7136,6 +7138,7 @@ function generateSwapEmail(sw){
   try{ ok=document.execCommand('copy'); }catch(e){}
   document.body.removeChild(ta);
   if(!ok&&navigator.clipboard){ navigator.clipboard.writeText(text).catch(()=>{}); ok=true; }
+  window.__lastEmail=text;
   toast(ok?'Email copied to clipboard':'Copy failed — check clipboard');
 }
 
@@ -7158,8 +7161,7 @@ function renderBlpSwapEmailCards(){
     const wcDate=parseDate(sw.wc);
     const card=document.createElement('div');
     card.className='swap-email-card';
-    const myNewBlp=(sw.blpRecvIdxs||[]).map(function(i){ return DAY3N[i]; }).join('/');
-    const theirNewBlp=(sw.blpGiveIdxs||[]).map(function(i){ return DAY3N[i]; }).join('/');
+    const nd=blpSwapNewDays(sw), myNewBlp=nd.mine, theirNewBlp=nd.theirs;
     card.innerHTML=
       '<div style="font-size:12px;font-weight:800;">W/C '+fmtDDMM(wcDate)+
         ' &nbsp;<span style="color:#6366f1;font-weight:700;">BLP Swap</span>'+
@@ -7400,28 +7402,26 @@ function renderBlpEmailCards(){
   } catch(e){ console.error('renderBlpEmailCards error:',e); }
 }
 
-function generateBlpEmail(btn){
-  const id=btn.getAttribute('data-blpid');
-  const sw=S.swaps.find(function(s){ return s.id===id; });
-  if(!sw) return;
-  const myName=S.myName||'Driver';
+// A BLP swap's new rest days: mine = my roster's BLP/SLP days minus those given, plus the day received; theirs = the days I gave
+function blpSwapNewDays(sw){
   const DAY3N=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-  const wcStr=fmtDDMM(parseDate(sw.wc));
-  // My NEW BLP days = original BLP days minus given, plus received
   const mon=getMonday(parseDate(sw.wc));
-  const link=getLinkForWeek(mon);
-  const origBlpIdxs=[];
-  for(let i=0;i<7;i++){
-    const sh=parseShift(getRaw(link,i,mon));
-    if(sh.typeKey==='blp'||sh.typeKey==='slp') origBlpIdxs.push(i);
-  }
-  const myNewBlp=origBlpIdxs
-    .filter(function(i){ return !(sw.blpGiveIdxs||[]).includes(i); })
-    .concat(sw.blpRecvIdx!=null?[sw.blpRecvIdx]:[])
-    .map(function(i){ return DAY3N[i]; }).join('/');
-  const theirNewBlp=(sw.blpGiveIdxs||[]).map(function(i){ return DAY3N[i]; }).join('/');
-
-  const text='Hi ROSTER\n\nCould I please request a BLP swap between myself and '+sw.driver+'\nfor the week commencing '+wcStr+'.\n\n'+myName+' - BLP now '+myNewBlp+'\n'+sw.driver+' - BLP now '+theirNewBlp+'\n\nThanks for your help in advance.\n\nRegards,\n'+myName;
+  const link=sw.linkGiven||getLinkForWeek(mon);
+  const orig=[];
+  for(let i=0;i<7;i++){ const sh=parseShift(getRaw(link,i,mon)); if(sh.typeKey==='blp'||sh.typeKey==='slp') orig.push(i); }
+  const give=sw.blpGiveIdxs||[];
+  const mine=orig.filter(function(i){ return give.indexOf(i)<0; }).concat(sw.blpRecvIdx!=null&&orig.indexOf(sw.blpRecvIdx)<0?[sw.blpRecvIdx]:[]).sort();
+  return {mine:mine.map(function(i){ return DAY3N[i]; }).join('/')||'—', theirs:give.map(function(i){ return DAY3N[i]; }).join('/')||'—'};
+}
+function generateBlpEmail(btn){
+  const sw=S.swaps.find(function(s){ return s.id===btn.getAttribute('data-blpid'); });
+  if(sw) generateBlpSwapEmail(sw);
+}
+function generateBlpSwapEmail(sw){
+  const myName=S.myName||'Driver', driver=sw.driver||'(driver)';
+  const d0=parseDate(sw.wc), wcStr=fmtDDMM(d0)+'/'+String(d0.getFullYear()).slice(2);
+  const nd=blpSwapNewDays(sw);
+  const text='Hi ROSTER\n\nCould I please request a BLP swap between myself and '+driver+'\nfor the week commencing '+wcStr+'.\n\n'+myName+' - BLP now '+nd.mine+'\n'+driver+' - BLP now '+nd.theirs+'\n\nThanks for your help in advance.\n\nRegards,\n'+myName;
   const ta=document.createElement('textarea');
   ta.value=text; ta.setAttribute('readonly','');
   ta.style.cssText='position:fixed;top:0;left:0;width:2em;height:2em;opacity:0;';
@@ -7429,6 +7429,7 @@ function generateBlpEmail(btn){
   let ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
   document.body.removeChild(ta);
   if(!ok&&navigator.clipboard){ navigator.clipboard.writeText(text).catch(function(){}); ok=true; }
+  window.__lastEmail=text;
   toast(ok?'BLP swap email copied ✓':'Copy failed');
 }
 
