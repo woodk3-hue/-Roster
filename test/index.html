@@ -7161,7 +7161,8 @@ function renderBlpSwapEmailCards(){
     const wcDate=parseDate(sw.wc);
     const card=document.createElement('div');
     card.className='swap-email-card';
-    const nd=blpSwapNewDays(sw), myNewBlp=nd.mine, theirNewBlp=nd.theirs;
+    const g=(sw.blpGiveIdxs||[]).slice().sort().map(function(i){ return DAY3N[i]; }).join('/')||'?', r=sw.blpRecvIdx!=null?DAY3N[sw.blpRecvIdx]:'?';
+    const myNewBlp=g+' → '+r, theirNewBlp=r+' → '+g;
     card.innerHTML=
       '<div style="font-size:12px;font-weight:800;">W/C '+fmtDDMM(wcDate)+
         ' &nbsp;<span style="color:#6366f1;font-weight:700;">BLP Swap</span>'+
@@ -7420,8 +7421,12 @@ function generateBlpEmail(btn){
 function generateBlpSwapEmail(sw){
   const myName=S.myName||'Driver', driver=sw.driver||'(driver)';
   const d0=parseDate(sw.wc), wcStr=fmtDDMM(d0)+'/'+String(d0.getFullYear()).slice(2);
-  const nd=blpSwapNewDays(sw);
-  const text='Hi ROSTER\n\nCould I please request a BLP swap between myself and '+driver+'\nfor the week commencing '+wcStr+'.\n\n'+myName+' - BLP now '+nd.mine+'\n'+driver+' - BLP now '+nd.theirs+'\n\nThanks for your help in advance.\n\nRegards,\n'+myName;
+  // Each driver's BLP moves: mine from the day(s) I give to the day I receive; theirs the other way
+  const DAYN=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+  const dayStr=function(i){ return DAYN[i]+' '+fmtDDMM(addDays(d0,i)); };
+  const give=(sw.blpGiveIdxs||[]).slice().sort(), recv=sw.blpRecvIdx;
+  const gTxt=give.length?give.map(dayStr).join(' and '):'(day)', rTxt=recv!=null?dayStr(recv):'(day)';
+  const text='Hi ROSTER\n\nCould I please request a BLP swap between myself and '+driver+' for the week commencing '+wcStr+'.\n\n'+myName+' - BLP '+gTxt+' to '+rTxt+'\n'+driver+' - BLP '+rTxt+' to '+gTxt+'\n\nThanks for your help in advance.\n\nRegards,\n'+myName;
   const ta=document.createElement('textarea');
   ta.value=text; ta.setAttribute('readonly','');
   ta.style.cssText='position:fixed;top:0;left:0;width:2em;height:2em;opacity:0;';
