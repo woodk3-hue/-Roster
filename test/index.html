@@ -1052,6 +1052,7 @@ details.show-more{margin:4px 0 10px;}
 .a2hs-step{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;margin-bottom:8px;border-radius:12px;background:var(--surface);border:1px solid var(--border);font-size:14px;line-height:1.45;}
 .a2hs-n{flex:0 0 26px;height:26px;border-radius:50%;background:var(--accent);color:#000;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px;}
 .a2hs-note{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.45);font-size:12.5px;line-height:1.45;}
+.report-fixed-card{border-color:rgba(22,163,74,.55);background:rgba(22,163,74,.10);}
 .whats-new-attn{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.16);border:1.5px solid #f59e0b;color:var(--text);font-size:14px;font-weight:800;line-height:1.4;}
 .whats-new{margin-bottom:10px;border-color:var(--accent);}
 .lg-head{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:8px 0 4px;}
@@ -1279,6 +1280,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   </div>
   <!-- Backup reminder (shown by updateBackupReminder) -->
   <div id="whats-new"></div>
+  <div id="report-fixed"></div>
   <div id="dash-roster-change" class="owner-only"></div>
   <div id="dash-week" class="owner-only"></div>
   <div id="partner-today"></div>
@@ -1996,7 +1998,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <button class="btn btn-sm" style="width:100%;margin-bottom:12px;" onclick="showA2hs(true)">📲 How to save as an app on your phone</button>
     <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Experiencing an issue? Send a report.</div>
     <textarea class="form-textarea" id="report-text" placeholder="Describe the problem…" style="margin-bottom:8px;"></textarea>
-    <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Your report and name are sent to the app's developer.</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Your report and name are sent to the app's developer. When it's fixed you'll get a note on your Home screen.</div>
     <button class="btn btn-accent btn-sm" style="width:100%;" onclick="submitErrorReport()">📨 Send Report</button>
   </div>
 
@@ -3390,6 +3392,7 @@ function checkPin(){
     if(ps) ps.style.display='none';
     initApp();
     registerUser();
+    setTimeout(checkFixedReports,2500);
   } else {
     if(err) err.style.display='block';
     if(input){ input.value=''; input.style.border='1px solid #ef4444';
@@ -3438,8 +3441,9 @@ function adminShowUsers(){
     firebase.database().ref('usage').once('value',function(snap){
       const all=Object.values(snap.val()||{});
       const mine=localStorage.getItem('usage_owner')==='1';
-      const rows=all.filter(function(u){ return !u.owner; });
-      const ownerN=all.length-rows.length;
+      const real=all.filter(function(u){ return u.lastSeen||u.firstSeen; });
+      const rows=real.filter(function(u){ return !u.owner; });
+      const ownerN=real.length-rows.length;
       const btn='<button class="btn btn-sm" style="width:100%;margin-top:12px;" onclick="adminMarkOwnPhone('+(mine?'false':'true')+')">'+(mine?'Count this phone again':'🙋 Don\'t count this phone (it\'s mine)')+'</button>'+
         '<div style="font-size:10px;color:var(--muted);margin-top:4px;">'+(ownerN?ownerN+' phone'+(ownerN>1?'s':'')+' marked as yours '+(ownerN>1?'are':'is')+' left out of these numbers. ':'')+'Each phone is counted once; the test version is never counted.</div>';
       if(!rows.length){ el.innerHTML='<div style="color:var(--muted);">No check-ins yet (other than yours).</div>'+btn; return; }
@@ -3525,7 +3529,8 @@ function adminShowErrors(){
           '<div style="font-weight:700;font-size:11px;color:#ef4444;">'+(r.type||'Error')+'</div>'+
           '<div style="font-size:11px;">'+(r.msg||'').slice(0,100)+'</div>'+
           '<div style="font-size:10px;color:var(--muted);">'+(r.user||'?')+' · '+(r.ts?r.ts.slice(0,16).replace('T',' '):'?')+'</div>'+
-          '<button data-errid="'+r.id+'" onclick="resolveError(this)" style="font-size:10px;padding:2px 8px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);cursor:pointer;margin-top:4px;">✓ Resolve</button>'+
+          '<button data-errid="'+r.id+'" data-dev="'+escHtml(r.deviceId||'')+'" data-msg="'+escHtml((r.msg||'').slice(0,120))+'" onclick="resolveError(this)" style="font-size:10px;padding:2px 8px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);cursor:pointer;margin-top:4px;">✓ Resolve'+(r.deviceId?' &amp; tell them':'')+'</button>'+
+          (r.deviceId?'':'<span style="font-size:10px;color:var(--muted);margin-left:6px;">sent before replies were added, so they can\'t be told</span>')+
           '</div>';
       }).join('');
     });
@@ -3533,9 +3538,41 @@ function adminShowErrors(){
 }
 
 function resolveError(btn){
-  const id=btn.getAttribute('data-errid');
-  try{ firebase.database().ref('errors/'+id).remove(); }catch(e){}
-  adminShowErrors(); toast('Error resolved ✓');
+  const id=btn.getAttribute('data-errid'), dev=btn.getAttribute('data-dev'), msg=btn.getAttribute('data-msg')||'';
+  const done=function(told){ try{ firebase.database().ref('errors/'+id).remove(); }catch(e){} adminShowErrors(); toast(told?'Resolved ✓ They\'ll see it next time they open the app':'Error resolved ✓'); };
+  if(!dev){ done(false); return; }
+  // A short message for them (shown on their Home screen once)
+  const note=prompt('Message for them (shown once on their Home screen):','Thanks for letting me know, this is fixed now.');
+  if(note===null) return;
+  try{
+    firebase.database().ref('usage/'+dev+'/fixed/'+id).set({msg:msg,note:String(note).slice(0,300),ts:new Date().toISOString()})
+      .then(function(){ done(true); })
+      .catch(function(e){ console.warn(e); toast('Couldn\'t send the message to them (the database refused). Report kept.'); });
+  }catch(e){ toast('Couldn\'t send the message to them'); }
+}
+// This phone's anonymous ID (also used by the daily usage check-in)
+function getDeviceId(){
+  let id=localStorage.getItem('device_id');
+  if(!id){ id='dev_'+Math.random().toString(36).substr(2,12); localStorage.setItem('device_id',id); }
+  return id;
+}
+// On opening: if this phone has sent a report, see whether it's been marked fixed
+function checkFixedReports(){
+  try{
+    if(!(+localStorage.getItem('reports_open')>0)) return;
+    if(!initFirebase()) return;
+    const ref=fbDb.ref('usage/'+getDeviceId()+'/fixed');
+    ref.once('value',function(snap){
+      const v=snap.val(); if(!v) return;
+      const items=Object.keys(v).map(function(k){ return v[k]; });
+      try{ localStorage.setItem('reports_open',String(Math.max(0,(+localStorage.getItem('reports_open')||0)-items.length))); }catch(e){}
+      const el=document.getElementById('report-fixed');
+      if(el) el.innerHTML='<div class="card report-fixed-card"><div style="display:flex;align-items:center;margin-bottom:6px;"><b>✅ Your report has been looked at</b><button onclick="document.getElementById(\'report-fixed\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;" aria-label="Close">×</button></div>'+
+        items.map(function(it){ return '<div style="font-size:13px;line-height:1.45;margin-top:6px;">'+(it.note?escHtml(it.note):'Marked as fixed.')+(it.msg?'<div style="font-size:11px;color:var(--muted);margin-top:2px;">You wrote: “'+escHtml(it.msg)+(it.msg.length>=120?'…':'')+'”</div>':'')+'</div>'; }).join('')+
+        '<div style="font-size:11px;color:var(--muted);margin-top:8px;">— Kim</div></div>';
+      ref.remove().catch(function(){});
+    });
+  }catch(e){}
 }
 
 function submitErrorReport(){
@@ -3544,10 +3581,10 @@ function submitErrorReport(){
   if(!msg){ toast('Enter a description'); return; }
   try{
     firebase.database().ref('errors').push({
-      type:'User Report',msg:msg,user:S.myName||'Unknown',
+      type:'User Report',msg:msg,user:S.myName||'Unknown',deviceId:getDeviceId(),
       device:navigator.userAgent.slice(0,60),
       ts:new Date().toISOString(),screen:currentScreen||'unknown'
-    }).then(function(){ toast('Report sent ✓'); if(ta) ta.value=''; });
+    }).then(function(){ toast('Report sent ✓ You\'ll get a note here when it\'s fixed'); if(ta) ta.value=''; try{ localStorage.setItem('reports_open',String((+localStorage.getItem('reports_open')||0)+1)); }catch(e){} });
   }catch(e){ toast('Could not send — check connection'); }
 }
 
@@ -10682,6 +10719,7 @@ function initApp(){
     if(ps) ps.style.display='none';
     initApp();
     registerUser();
+    setTimeout(checkFixedReports,2500);
   }
 })();
 </script>
