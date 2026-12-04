@@ -2163,7 +2163,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">Start Time</label>
-        <input type="time" class="form-input" id="sm-start" oninput="updateShiftDuration()">
+        <input type="time" class="form-input" id="sm-start" oninput="smStartChanged();updateShiftDuration()" onchange="smStartChanged();updateShiftDuration()">
       </div>
       <div class="form-group">
         <label class="form-label">Finish Time</label>
@@ -6881,6 +6881,20 @@ function openShiftModal(ds){
   document.getElementById('sm-end').value=ov.end||'';
   document.getElementById('sm-job').value=ov.job||'';
   (function(){ const h=document.getElementById('sm-jobcard-hint'); if(h) h.textContent=''; })();
+  // On a rostered day with nothing typed yet, fill in the roster's job and (from its job card) the finish,
+  // so editing a day doesn't mean typing them again. They clear if the start is changed to another shift.
+  (function(){
+    const js=document.getElementById('sm-job'), es=document.getElementById('sm-end'), ss=document.getElementById('sm-start');
+    js.dataset.pre=''; es.dataset.pre=''; ss.dataset.rostered='';
+    const rosterStart=plainDay&&(sh.typeKey==='normal'||sh.typeKey==='swap')?(sh.time||''):'';
+    if(!rosterStart||!sh.job) return;
+    ss.dataset.rostered=rosterStart;
+    if(ov.start&&ov.start!==rosterStart) return;            // already changed to a different shift
+    if(!ov.job){ const jb=jobBase(sh.job); js.value=jb; js.dataset.pre=jb; }
+    const card=jobCardFor(ov.job||sh.job);
+    if(!ov.end&&card&&card.off){ es.value=card.off; es.dataset.pre=card.off; }
+    const h=document.getElementById('sm-jobcard-hint'); if(h&&(js.dataset.pre||es.dataset.pre)) h.textContent='✓ Filled from your roster'+(card?' and job card ('+(card.on||rosterStart)+'–'+card.off+')':'');
+  })();
   document.getElementById('sm-guards').value=ov.guards||'';
   document.getElementById('sm-notes').value=ov.notes||'';
   document.getElementById('sm-agreed').checked=ruleAcksFor(ds).length>0;
@@ -6914,6 +6928,18 @@ function onShiftTypeChange(){
   (function(){const _ge=document.getElementById('sm-single-day-swap-fields');if(_ge)_ge.style.display=(t==='single_day_swap')?'block':'none';})();
 }
 
+// Start moved off the rostered time: the roster's job (and its finish) no longer apply, unless you typed them
+function smStartChanged(){
+  const ss=document.getElementById('sm-start'), js=document.getElementById('sm-job'), es=document.getElementById('sm-end');
+  if(!ss||!ss.dataset.rostered) return;
+  const st=timeVal('sm-start');
+  if(st&&st!==ss.dataset.rostered){
+    let cleared=false;
+    if(js.dataset.pre&&js.value===js.dataset.pre){ js.value=''; js.dataset.pre=''; cleared=true; }
+    if(es.dataset.pre&&es.value===es.dataset.pre){ es.value=''; es.dataset.pre=''; cleared=true; }
+    const h=document.getElementById('sm-jobcard-hint'); if(cleared&&h) h.textContent='Start changed, so the rostered job and finish were cleared. Type the new ones if you know them.';
+  }
+}
 function updateShiftDuration(){
   if(document.getElementById('sm-alt-kind')&&document.getElementById('sm-alt-kind').value) onAltChange();
   const s=timeVal('sm-start');
