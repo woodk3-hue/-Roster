@@ -4834,9 +4834,9 @@ function cboDayCounts(start,days){
       if(f.start!=null){ st=f.start; en=f.end!=null?f.end:f.start+8*3600000; }
       else { st=dayStart+6*3600000; en=dayStart+14*3600000; }  // spare day, no times yet: assume a day shift
     }
-    // 32 hours off restarts the count, but only across a whole day with no shift (payroll keeps
-    // counting shifts on back-to-back days, even with a long break between them)
-    if(lastEnd!=null&&dayOff&&st-lastEnd>=GAP) n=0;
+    // A break of 32 hours or more between shifts restarts the count (a day a shift only finishes on
+    // doesn't stop that)
+    if(lastEnd!=null&&st-lastEnd>=GAP) n=0;
     n++; lastEnd=en; dayOff=false;
     out.push({ds:ds,n:n,kind:k,end:en});
   }
