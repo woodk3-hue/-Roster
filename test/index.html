@@ -6564,21 +6564,23 @@ function blpWindowHtml(ds){
     '<div style="margin-top:4px;font-size:11px;color:var(--muted);">12 hours between shifts at your home depot (EBA 82.1). Guide only.</div></div>';
 }
 // "What if I'm brought forward?" stays hidden until the owner has confirmed how payroll pays it
-const BROUGHT_FWD_READY=false;
+const BROUGHT_FWD_READY=true;
 // Working day: what being brought forward (an earlier sign-on) means
 function broughtFwdHtml(ds){
   if(!BROUGHT_FWD_READY) return '';
   return '<details class="show-more" style="margin-top:8px;"><summary>⏪ What if I\'m brought forward?</summary>'+
     '<div style="font-size:12px;color:var(--muted);margin:4px 0 6px;">Type the new sign-on time the roster gave you.</div>'+
-    '<input type="time" class="form-input" id="bf-time" oninput="broughtFwdCalc(\''+ds+'\')" style="max-width:160px;">'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;"><div><div class="form-label">New sign-on</div><input type="time" class="form-input" id="bf-time" oninput="broughtFwdCalc(\''+ds+'\')" onchange="broughtFwdCalc(\''+ds+'\')" style="max-width:150px;"></div>'+
+    '<div><div class="form-label">New finish (if you know it)</div><input type="time" class="form-input" id="bf-end" oninput="broughtFwdCalc(\''+ds+'\')" onchange="broughtFwdCalc(\''+ds+'\')" style="max-width:150px;"></div></div>'+
     '<div id="bf-out" style="margin-top:8px;font-size:12.5px;line-height:1.5;"></div></details>';
 }
 function broughtFwdCalc(ds){
-  const out=document.getElementById('bf-out'), v=(document.getElementById('bf-time')||{}).value;
+  const out=document.getElementById('bf-out'), v=timeVal('bf-time'), vEnd=timeVal('bf-end');
   if(!out) return; if(!v){ out.innerHTML=''; return; }
   const f=ruleDayFacts(ds); if(!f.work){ out.innerHTML=''; return; }
   const sm=parseTime(f.startStr), nm=parseTime(v);
-  let diff=sm-nm; if(diff<-720) diff+=1440; if(diff>720) diff-=1440;
+  // A new sign-on more than 6 hours after the rostered time is the evening before (brought forward onto the day before)
+  let diff=sm-nm; if(diff<-360) diff+=1440; if(diff>1440) diff-=1440;
   if(diff<=0){ out.innerHTML='<span style="color:var(--muted);">That isn\'t earlier than your rostered '+escHtml(f.startStr)+' sign-on. A later sign-on is "deferred" (Edit Shift → Roster alteration).</span>'; return; }
   const credit=altCredit('brought',f.startStr,v);
   const newStart=f.start-diff*60000, dayStart=parseDate(ds).getTime();
@@ -6601,24 +6603,28 @@ function broughtFwdCalc(ds){
   const r2=function(h){ return Math.round(h*100)/100; };
   const over2=diff>120?'<div style="color:#fca5a5;">Brought forward more than 2 hours: that\'s only allowed if you agree (EBA 90.7).</div>':'';
   if(ontoLeis){
-    // Split at midnight: on the BLP 175% (67.9), then the brought-forward time on your working day 50% credited (91.5)
+    // Brought forward onto a BLP/SLP (owner-confirmed): new sign-on to midnight is paid at the BLP rate plus
+    // 50% of those hours again at the BLP rate; midnight to the finish is worked time credited to the cycle;
+    // midnight to the rostered sign-on (the brought-forward time on your working day) is 50% credited (91.5)
     const MAXS=9*3600000;
-    let finish=f.end!=null?f.end:null, capped=false;
-    if(finish!=null&&finish-newStart>MAXS){ finish=newStart+MAXS; capped=true; }
-    const onBlp=(dayStart-newStart)/3600000;
-    const altMins=Math.round((f.start-dayStart)/60000);
-    const altCred=Math.max(altMins,60)*0.5/60;
-    const restH=finish!=null?Math.max(0,(finish-f.start)/3600000):null;
-    const fin=finish!=null?new Date(finish):null;
+    let finish;
+    if(vEnd){ let e=parseTime(vEnd)*60000+dayStart; if(e<=newStart) e+=86400000; if(e-newStart>86400000) e-=86400000; finish=e; }
+    else finish=f.end!=null?newStart+(f.end-f.start):newStart+8*3600000;  // the same length of shift, moved earlier
+    let capped=false; if(finish-newStart>MAXS){ finish=newStart+MAXS; capped=true; }
+    const onBlp=Math.max(0,(Math.min(dayStart,finish)-newStart)/3600000), extra=onBlp*0.5;
+    const altMins=Math.max(0,Math.round((f.start-dayStart)/60000));
+    const altCred=altMins?Math.max(altMins,60)*0.5/60:0;
+    const postMid=Math.max(0,(finish-dayStart)/3600000);
+    const fin=new Date(finish), finStr=pad(fin.getHours())+':'+pad(fin.getMinutes());
     const blpWord=parseShift(getRaw(getLinkForWeek(getMonday(parseDate(prevDs))),dayIdx(parseDate(prevDs)),prevDs)).typeKey==='slp'?'SLP':'BLP';
-    out.innerHTML='<div>Brought forward <b>'+gapWords(diff)+'</b> ('+escHtml(f.startStr)+' → '+escHtml(v)+' on '+ruleDayName(prevDs)+', your '+blpWord+').</div>'+
-      '<div style="margin-top:4px;">• <b>'+escHtml(v)+' to midnight: '+r2(onBlp)+'h at 175%</b>'+money(onBlp)+'. Worked on your '+blpWord+', not credited (67.9).</div>'+
-      '<div>• <b>Midnight to '+escHtml(f.startStr)+': '+r2(altCred)+'h credited</b> to your cycle: 50% of the '+gapWords(altMins)+' brought forward'+(altMins<60?' (under 1 hour counts as 1 hour)':'')+' (91.4–91.5).</div>'+
-      (restH!=null?'<div>• <b>'+escHtml(f.startStr)+' to '+pad(fin.getHours())+':'+pad(fin.getMinutes())+'</b>: your shift as normal, '+r2(restH)+'h credited.</div>':'')+
-      (capped?'<div style="color:#fca5a5;">The longest shift is 9 hours, so you\'d finish by <b>'+pad(fin.getHours())+':'+pad(fin.getMinutes())+'</b> instead of '+escHtml(f.endStr)+'.</div>':'')+
+    out.innerHTML='<div>Brought forward <b>'+gapWords(diff)+'</b> ('+escHtml(f.startStr)+' → '+escHtml(v)+' on '+ruleDayName(prevDs)+', your '+blpWord+'). Shift '+escHtml(v)+'–'+finStr+(vEnd?'':' (same length as rostered)')+'.</div>'+
+      '<div style="margin-top:4px;">• <b>'+escHtml(v)+' to midnight: '+r2(onBlp)+'h at the '+blpWord+' rate</b> (175%), <b>plus '+r2(extra)+'h</b> (50% of it) at the '+blpWord+' rate'+(cph?' ≈ '+fmt$((onBlp+extra)*cph*1.75):'')+'. Not credited to your cycle.</div>'+
+      (postMid>0?'<div>• <b>Midnight to '+finStr+': '+r2(postMid)+'h worked</b>, credited to your cycle.</div>':'')+
+      (altCred?'<div>• <b>Midnight to '+escHtml(f.startStr)+': '+r2(altCred)+'h credited</b> to your cycle: 50% of the '+gapWords(altMins)+' brought forward on '+ruleDayName(ds)+(altMins<60?' (under 1 hour counts as 1 hour)':'')+' (91.4–91.5).</div>':'')+
+      (capped?'<div style="color:#fca5a5;">The longest shift is 9 hours, so you\'d finish by <b>'+finStr+'</b>.</div>':'')+
       over2+rest+
       '<div style="font-size:11px;color:var(--muted);margin-top:4px;">Guide only. Check your payslip; tell the app\'s maker if payroll pays it differently. Only applies when the roster changes it, not if you asked (91.10).</div>'+
-      '<button class="btn btn-sm btn-accent" style="margin-top:6px;" onclick="recordBroughtFwd(\''+ds+'\',\''+v+'\',\''+f.startStr+'\')">Record it in Edit Shift</button>';
+      '<button class="btn btn-sm btn-accent" style="margin-top:6px;" onclick="recordBroughtFwdOntoLeis(\''+ds+'\',\''+v+'\',\''+finStr+'\',\''+f.startStr+'\','+r2(extra)+','+r2(altCred)+')">Record it on both days</button>';
     return;
   }
   const cap9=(f.end!=null&&f.end-newStart>9*3600000)?(function(){ const x=new Date(newStart+9*3600000); return '<div style="color:#fca5a5;">The longest shift is 9 hours, so you\'d finish by <b>'+pad(x.getHours())+':'+pad(x.getMinutes())+'</b> instead of '+escHtml(f.endStr)+'.</div>'; })():'';
@@ -6628,6 +6634,19 @@ function broughtFwdCalc(ds){
     rest+
     '<div style="font-size:11px;color:var(--muted);margin-top:4px;">Only applies when the roster changes it within 58 hours, not if you asked for it (91.10).</div>'+
     '<button class="btn btn-sm btn-accent" style="margin-top:6px;" onclick="recordBroughtFwd(\''+ds+'\',\''+v+'\',\''+f.startStr+'\')">Record it in Edit Shift</button>';
+}
+// Brought forward onto a BLP: the BLP day gets the worked time to midnight (paid at the BLP rate) plus the
+// extra 50% as a leisure-day credit; the working day gets midnight to the finish plus the 50% cycle credit
+function recordBroughtFwdOntoLeis(ds,newT,finT,origT,extraH,credH){
+  if(syncRole==='partner'&&!p2EditsOwn()){ toast('Partner view — cannot edit shifts'); return; }
+  const prevDs=fmtDate(addDays(parseDate(ds),-1)), pv=S.days[prevDs]||{}, cur=S.days[ds]||{};
+  if((pv.start||cur.start)&&!confirm('This replaces the times already saved on '+ruleDayName(prevDs)+' and '+ruleDayName(ds)+'. Carry on?')) return;
+  const note='Brought forward from '+ruleDayName(ds)+' '+origT;
+  S.days[prevDs]=Object.assign({},pv,{type:'blp_worked',start:newT,end:'00:00',alt:{kind:'brought',orig:origT,credit:extraH},notes:pv.notes?pv.notes:note});
+  const keepType=cur.type&&['swap','blp_given'].includes(cur.type)?cur.type:'normal';
+  S.days[ds]=Object.assign({},cur,{type:keepType,start:'00:00',end:finT,alt:{kind:'brought',orig:origT,credit:credH},notes:cur.notes?cur.notes:'Started '+newT+' on '+ruleDayName(prevDs)+' (brought forward)'});
+  saveState(); refreshAllScreens();
+  toast('Saved on '+ruleDayName(prevDs)+' and '+ruleDayName(ds)+' ✓');
 }
 function recordBroughtFwd(ds,newT,origT){
   openShiftModal(ds);
