@@ -7214,17 +7214,39 @@ function keepDayAsBLP(){
   toast('Day kept as BLP');
 }
 
+// What a day looks like with nothing typed in, when a swap covers it (null if none)
+function swapResetFor(ds,ov){
+  const d=parseDate(ds), monStr=fmtDate(getMonday(d)), idx=dayIdx(d);
+  const blank={start:'',end:'',job:'',guards:'',notes:''};
+  const asSwap=function(from,to,who){ return Object.assign({type:'swap',swapFrom:from,swapTo:to,swapPartner:who||''},blank); };
+  const sws=(S.swaps||[]).filter(function(sw){ return sw.wc===monStr; });
+  for(let i=0;i<sws.length;i++){
+    const sw=sws[i];
+    if(sw.scope==='blp'){
+      if((sw.blpGiveIdxs||[]).indexOf(idx)>-1) return Object.assign({type:'blp_given',swapPartner:sw.driver||''},blank,{notes:'BLP given to '+(sw.driver||'')+' (BLP swap)'});
+      if(blpRecvList(sw).indexOf(idx)>-1) return Object.assign({type:'blp_kept',swapPartner:sw.driver||''},blank,{notes:'BLP received from '+(sw.driver||'')});
+    }
+  }
+  for(let i=0;i<sws.length;i++){
+    const sw=sws[i];
+    if(sw.scope==='week') return asSwap(sw.linkGiven,sw.linkReceived,sw.driver);
+    if(SWAP_PART[sw.scope]&&idx<=SWAP_PART[sw.scope].to) return asSwap(sw.linkGiven,sw.linkReceived,sw.driver);
+    if(sw.scope==='day'&&(sw.dayIdx||0)===idx) return asSwap(sw.linkGiven,sw.linkReceived,sw.driver);
+  }
+  // Anything else that was saved as part of a swap keeps its links
+  if(ov&&ov.swapFrom&&ov.swapTo) return asSwap(ov.swapFrom,ov.swapTo,ov.swapPartner);
+  return null;
+}
 function resetShift(){
   const ds=shiftModalDate;
   if(syncRole==='partner'&&!p2EditsOwn()) return;
   if(p2EditsOwn()) setTimeout(function(){ sendPartnerDay(ds); },0);
   if(S.days[ds]){
     S.bin.push({id:uid(),kind:'shift',data:{date:ds,...S.days[ds]},deletedAt:new Date().toISOString()});
-    // If day belongs to a week swap, restore clean swap state not original roster
-    const mon=getMonday(parseDate(ds));
-    const weekSwap=S.swaps.find(function(sw){ return sw.wc===fmtDate(mon)&&sw.scope==='week'; });
-    if(weekSwap){
-      S.days[ds]={type:'swap',swapFrom:weekSwap.linkGiven,swapTo:weekSwap.linkReceived,swapPartner:weekSwap.driver||'',start:'',end:'',job:'',guards:'',notes:''};
+    // A day in a swap (whole week, Mon–Fri / Mon–Sat, single day or BLP swap) goes back to the swap, not your own roster
+    const clean=swapResetFor(ds,S.days[ds]);
+    if(clean){
+      S.days[ds]=clean;
       toast('Reset to swapped roster');
     } else {
       delete S.days[ds];
