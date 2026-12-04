@@ -2196,8 +2196,8 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       </select>
       <div id="sm-alt-fields" style="display:none;margin-top:8px;">
         <div class="form-row">
-          <div class="form-group" id="sm-alt-orig-row"><label class="form-label">Rostered sign-on</label><input type="time" class="form-input" id="sm-alt-orig" oninput="onAltChange()"></div>
-          <div class="form-group"><label class="form-label">Hours credited</label><input type="number" step="0.01" min="0" class="form-input" id="sm-alt-credit"></div>
+          <div class="form-group" id="sm-alt-orig-row"><label class="form-label" id="sm-alt-orig-label">Rostered sign-on</label><input type="time" class="form-input" id="sm-alt-orig" oninput="onAltChange()"></div>
+          <div class="form-group"><label class="form-label" id="sm-alt-credit-label">Hours credited</label><input type="number" step="0.01" min="0" class="form-input" id="sm-alt-credit"></div>
         </div>
         <div id="sm-alt-hint" style="font-size:11px;color:var(--muted);line-height:1.4;"></div>
         <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px;"><input type="checkbox" id="sm-alt-claim" checked> Add it to my Claims list</label>
@@ -5017,10 +5017,26 @@ function onAltChange(auto){
   box.style.display=kind?'block':'none';
   document.getElementById('sm-alt-orig-row').style.display=(kind==='brought'||kind==='deferred')?'':'none';
   if(!kind) return;
-  const c=altCredit(kind,timeVal('sm-alt-orig'),timeVal('sm-start'));
-  const cr=document.getElementById('sm-alt-credit');
-  if(auto!==false&&c!=null) cr.value=(Math.round(c*100)/100);
   const leis=shiftModalDate&&dayIsLeisureRoster(shiftModalDate);
+  const lab=document.getElementById('sm-alt-orig-label'); if(lab) lab.textContent='Rostered sign-on';
+  const clab=document.getElementById('sm-alt-credit-label'); if(clab) clab.textContent=leis?'Extra hours at the BLP rate':'Hours credited';
+  const cr=document.getElementById('sm-alt-credit');
+  // Brought forward onto this BLP/SLP from the next day's shift: the next day's rostered sign-on is what moved
+  if(kind==='brought'&&leis){
+    const bf=bfOntoLeisFromModal();
+    if(lab) lab.textContent=bf.nextName+'\'s rostered sign-on';
+    const o=document.getElementById('sm-alt-orig'); if(o&&!o.value&&bf.nextRostered) o.value=bf.nextRostered;
+    const b2=bfOntoLeisFromModal();
+    if(auto!==false&&b2.ok) cr.value=b2.extra;
+    document.getElementById('sm-alt-hint').innerHTML=b2.ok
+      ?'Brought forward onto your BLP from '+b2.nextName+'\'s '+escHtml(b2.orig)+' shift:<br>• '+escHtml(b2.start)+' to midnight: <b>'+b2.onBlp+'h at the BLP rate, plus '+b2.extra+'h</b> (50%) at the BLP rate (the hours above).'+
+        (b2.postMid?'<br>• Midnight to '+escHtml(b2.end)+': <b>'+b2.postMid+'h worked</b> on '+b2.nextName+', credited to your cycle.':'')+
+        '<br>• Midnight to '+escHtml(b2.orig)+': <b>'+b2.credit+'h credited</b> on '+b2.nextName+' (50% of the time brought forward).<br><b>Save</b> puts each part on the right day.'
+      :'Brought forward onto your BLP: type your start and finish above, and '+escHtml(bf.nextName)+'\'s rostered sign-on here.';
+    return;
+  }
+  const c=altCredit(kind,timeVal('sm-alt-orig'),timeVal('sm-start'));
+  if(auto!==false&&c!=null) cr.value=(Math.round(c*100)/100);
   const hints={brought:'EBA 91.4–91.5: 50% of the time brought forward (less than 1 hour counts as 1 hour). Not sure how yours is paid? Change the hours to match your payslip.',
     deferred:'EBA 91.7: all of the first 2 hours later, plus 50% of anything beyond 2 hours.',
     cancel4:'EBA 91.11: cancelled and not re-booked within 8 hours of your rostered sign-on.',
@@ -6637,6 +6653,22 @@ function broughtFwdCalc(ds){
 }
 // Brought forward onto a BLP: the BLP day gets the worked time to midnight (paid at the BLP rate) plus the
 // extra 50% as a leisure-day credit; the working day gets midnight to the finish plus the 50% cycle credit
+// Edit Shift on a BLP/SLP with 'Brought forward': the parts of a shift moved onto it from the next day
+function bfOntoLeisFromModal(){
+  const ds=shiftModalDate, nextDs=fmtDate(addDays(parseDate(ds),1)), nf=ruleDayFacts(nextDs);
+  const nextRaw=parseShift(getRaw(getLinkForWeek(getMonday(parseDate(nextDs))),dayIdx(parseDate(nextDs)),nextDs));
+  const r={nextDs:nextDs,nextName:ruleDayName(nextDs),nextRostered:nextRaw.time||nf.startStr||'',ok:false};
+  const st=timeVal('sm-start'), en=timeVal('sm-end'), orig=timeVal('sm-alt-orig');
+  if(!st||!en||!orig) return r;
+  const sm=parseTime(st), em=parseTime(en), om=parseTime(orig);
+  const r2=function(h){ return Math.round(h*100)/100; };
+  const endNext=em<=sm;                                  // finishes after midnight
+  r.ok=true; r.start=st; r.end=en; r.orig=orig;
+  r.onBlp=r2(((endNext?1440:em)-sm)/60); r.extra=r2(r.onBlp*0.5);
+  r.postMid=endNext?r2(em/60):0;
+  r.credit=r2(Math.max(om,60)*0.5/60);
+  return r;
+}
 function recordBroughtFwdOntoLeis(ds,newT,finT,origT,extraH,credH){
   if(syncRole==='partner'&&!p2EditsOwn()){ toast('Partner view — cannot edit shifts'); return; }
   const prevDs=fmtDate(addDays(parseDate(ds),-1)), pv=S.days[prevDs]||{}, cur=S.days[ds]||{};
@@ -6998,6 +7030,18 @@ function saveShift(){
   const job=document.getElementById('sm-job').value.trim();
   const guards=document.getElementById('sm-guards').value.trim();
   const notes=document.getElementById('sm-notes').value.trim();
+  // Brought forward onto this BLP from the next day: save the BLP part here and the rest on the next day
+  if(document.getElementById('sm-alt-kind').value==='brought'&&dayIsLeisureRoster(ds)&&start&&end){
+    const bf=bfOntoLeisFromModal();
+    if(bf.ok){
+      if(bf.postMid>0){
+        closeShiftModal();
+        recordBroughtFwdOntoLeis(bf.nextDs,start,end,bf.orig,+document.getElementById('sm-alt-credit').value||bf.extra,bf.credit);
+        const o=S.days[ds]; if(o){ if(guards) o.guards=guards; if(notes) o.notes=notes; if(job) o.job=job; saveState(); }
+        return;
+      }
+    }
+  }
 
 
   let cboBefore=[]; try{ cboBefore=cboDay11List(); }catch(e){}
