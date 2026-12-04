@@ -5017,6 +5017,12 @@ function onAltChange(auto){
   box.style.display=kind?'block':'none';
   document.getElementById('sm-alt-orig-row').style.display=(kind==='brought'||kind==='deferred')?'':'none';
   if(!kind) return;
+  const crl=document.getElementById('sm-alt-credit');
+  if(crl&&crl.dataset.locked==='1'&&kind==='brought'){
+    const ov0=S.days[shiftModalDate]||{}, o=(ov0.alt&&ov0.alt.orig)||'';
+    document.getElementById('sm-alt-hint').innerHTML='Your rostered '+escHtml(o)+' shift was brought forward to '+ruleDayName(fmtDate(addDays(parseDate(shiftModalDate),-1)))+'. This credit stays as it is.<br>• Back to your own link: leave this day as <b>Incoming</b>.<br>• Agreed to work a late shift today: choose <b>Normal / As Rostered</b> and enter its times.';
+    return;
+  }
   const leis=shiftModalDate&&dayIsLeisureRoster(shiftModalDate);
   const lab=document.getElementById('sm-alt-orig-label'); if(lab) lab.textContent='Rostered sign-on';
   const clab=document.getElementById('sm-alt-credit-label'); if(clab) clab.textContent=leis?'Extra hours at the BLP rate':'Hours credited';
@@ -5031,7 +5037,7 @@ function onAltChange(auto){
     document.getElementById('sm-alt-hint').innerHTML=b2.ok
       ?'Brought forward onto your BLP from '+b2.nextName+'\'s '+escHtml(b2.orig)+' shift:<br>• '+escHtml(b2.start)+' to midnight: <b>'+b2.onBlp+'h at the BLP rate, plus '+b2.extra+'h</b> (50%) at the BLP rate (the hours above).'+
         (b2.postMid?'<br>• Midnight to '+escHtml(b2.end)+': <b>'+b2.postMid+'h worked</b> on '+b2.nextName+', credited to your cycle.':'')+
-        '<br>• Midnight to '+escHtml(b2.orig)+': <b>'+b2.credit+'h credited</b> on '+b2.nextName+' (50% of the time brought forward).<br><b>Save</b> puts each part on the right day.'
+        '<br>• Midnight to '+escHtml(b2.orig)+': <b>'+b2.credit+'h credited</b> on '+b2.nextName+' (50% of the time brought forward).<br><b>Save</b> puts each part on the right day. '+b2.nextName+' becomes <b>Incoming</b> (back to your own link). If you agreed to work a late shift that day, open it afterwards and enter it.'
       :'Brought forward onto your BLP: type your start and finish above, and '+escHtml(bf.nextName)+'\'s rostered sign-on here.';
     return;
   }
@@ -6640,6 +6646,7 @@ function broughtFwdCalc(ds){
       (postMid>0?'<div>• <b>Midnight to '+finStr+': '+r2(postMid)+'h worked</b>, credited to your cycle.</div>':'')+
       (altCred?'<div>• <b>Midnight to '+escHtml(f.startStr)+': '+r2(altCred)+'h credited</b> to your cycle: 50% of the '+gapWords(altMins)+' brought forward on '+ruleDayName(ds)+(altMins<60?' (under 1 hour counts as 1 hour)':'')+' (91.4–91.5).</div>':'')+
       (capped?'<div style="color:#fca5a5;">The longest shift is 9 hours, so you\'d finish by <b>'+finStr+'</b>.</div>':'')+
+      '<div>• '+ruleDayName(ds)+' becomes <b>Incoming</b>: you go back to your own link. If you agreed to work a late shift that day, open it afterwards and enter it.</div>'+
       over2+rest+
       '<div style="font-size:11px;color:var(--muted);margin-top:4px;">Guide only. Check your payslip; tell the app\'s maker if payroll pays it differently. Only applies when the roster changes it, not if you asked (91.10).</div>'+
       '<button class="btn btn-sm btn-accent" style="margin-top:6px;" onclick="recordBroughtFwdOntoLeis(\''+ds+'\',\''+v+'\',\''+finStr+'\',\''+f.startStr+'\','+r2(extra)+','+r2(altCred)+')">Record it on both days</button>';
@@ -6958,6 +6965,8 @@ function openShiftModal(ds){
   document.getElementById('sm-alt-orig').value=alt.orig||sh.time||'';
   document.getElementById('sm-alt-credit').value=alt.credit!=null?alt.credit:'';
   document.getElementById('sm-alt-claim').checked=!alt.kind;
+  // The day a shift was brought forward from: its credit is fixed (a late shift worked today doesn't change it)
+  document.getElementById('sm-alt-credit').dataset.locked=(alt.kind==='brought'&&ov.bfType!==undefined)?'1':'';
   onAltChange(false);
 
   onShiftTypeChange();
@@ -7053,6 +7062,11 @@ function saveShift(){
   if(existingOv.type==='swap'&&(!type||type==='normal')){
     d.type='swap'; d.swapFrom=existingOv.swapFrom; d.swapTo=existingOv.swapTo; d.swapPartner=existingOv.swapPartner;
     if(existingOv.before) d.before=existingOv.before;
+  }
+  // The day a shift was brought forward from, now with a late shift you agreed to: keep its swap and the marker
+  if(existingOv.bfType!==undefined){
+    d.bfType=existingOv.bfType;
+    if(existingOv.bfType==='swap'&&(!type||type==='normal')){ d.type='swap'; d.swapFrom=existingOv.swapFrom; d.swapTo=existingOv.swapTo; d.swapPartner=existingOv.swapPartner; if(existingOv.before) d.before=existingOv.before; }
   }
   // A BLP-swap day stays one (a given-away BLP is a working day, not BLP worked at 175%)
   if((!type||type==='normal')&&(existingOv.type==='blp_given'||existingOv.type==='blp_kept')){
