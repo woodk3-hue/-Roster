@@ -5989,7 +5989,9 @@ function renderDashShift(which){
     return;
   }
   if(info.typeKey==='incoming'){
-    el.innerHTML='<div style="font-size:13px;font-weight:700;color:var(--muted);">Incoming</div><div style="font-size:10px;color:var(--muted);">No shift today. Still counts as a day in a row (CBO).</div>';
+    const bo=S.days[ds]; const bfd=bo&&bo.alt&&bo.alt.kind==='brought';
+    el.innerHTML=bfd?'<div style="font-size:13px;font-weight:700;color:var(--muted);">Brought forward</div><div style="font-size:10px;color:var(--muted);">Your '+escHtml(bo.alt.orig||'')+' shift was worked the day before. '+(+bo.alt.credit||0)+'h credited. Still counts as a day in a row (CBO).</div>'
+      :'<div style="font-size:13px;font-weight:700;color:var(--muted);">Incoming</div><div style="font-size:10px;color:var(--muted);">No shift today. Still counts as a day in a row (CBO).</div>';
     return;
   }
   if(['al','lsl','sick','family','repro','lwop'].includes(info.typeKey)){
@@ -6366,7 +6368,7 @@ function renderCalCell(d, otherMonth){
   } else if(tk==='ph_booked_off'){
     inner+='<div class="cal-badge" style="background:#78350f;color:#fde68a;font-size:9px;padding:1px 4px;border-radius:3px;margin-bottom:2px;">PH Off</div>';
   } else if(['al','lsl','afp','afa','blp','slp','sl','family','repro','lwop','blp_worked','slp_worked','mbo','cbo','incoming'].includes(tk)){
-    const labels={al:'AL',lsl:'LSL',afp:'AFP',afa:'AFA',blp:'BLP',slp:'SLP',sl:'SL',family:'FL',repro:'Repo Leave',lwop:'LWOP',blp_worked:'BLP✓',slp_worked:'SLP✓',mbo:'MBO',cbo:'CBO',incoming:'INC'};
+    const labels={al:'AL',lsl:'LSL',afp:'AFP',afa:'AFA',blp:'BLP',slp:'SLP',sl:'SL',family:'FL',repro:'Repo Leave',lwop:'LWOP',blp_worked:'BLP✓',slp_worked:'SLP✓',mbo:'MBO',cbo:'CBO',incoming:(ovForCell&&ovForCell.alt&&ovForCell.alt.kind==='brought')?'Brought fwd':'INC'};
     const bcls={al:'b-al',lsl:'b-lsl',afp:'b-afp',afa:'b-afa',blp:'b-blp',slp:'b-slp',sl:'b-sl',family:'b-sl',repro:'b-sl',lwop:'b-al',blp_worked:'b-am1',slp_worked:'b-slp',mbo:'b-mbo',cbo:'b-cbo',incoming:'b-mbo'};
     inner+='<div class="cal-badge '+bcls[tk]+'">'+labels[tk]+'</div>';
   } else if(tk==='swap'){
@@ -6674,9 +6676,11 @@ function recordBroughtFwdOntoLeis(ds,newT,finT,origT,extraH,credH){
   const prevDs=fmtDate(addDays(parseDate(ds),-1)), pv=S.days[prevDs]||{}, cur=S.days[ds]||{};
   if((pv.start||cur.start)&&!confirm('This replaces the times already saved on '+ruleDayName(prevDs)+' and '+ruleDayName(ds)+'. Carry on?')) return;
   const note='Brought forward from '+ruleDayName(ds)+' '+origT;
-  S.days[prevDs]=Object.assign({},pv,{type:'blp_worked',start:newT,end:'00:00',alt:{kind:'brought',orig:origT,credit:extraH},notes:pv.notes?pv.notes:note});
-  const keepType=cur.type&&['swap','blp_given'].includes(cur.type)?cur.type:'normal';
-  S.days[ds]=Object.assign({},cur,{type:keepType,start:'00:00',end:finT,alt:{kind:'brought',orig:origT,credit:credH},notes:cur.notes?cur.notes:'Started '+newT+' on '+ruleDayName(prevDs)+' (brought forward)'});
+  // The whole shift sits on the BLP day (175% to midnight, the hours after midnight credited, as for any BLP
+  // shift running into a working day). The working day has no shift of its own, just the 50% credit; it
+  // still counts as a day in a row (the shift ran into it). A swap day keeps its swap details.
+  S.days[prevDs]=Object.assign({},pv,{type:'blp_worked',start:newT,end:finT,alt:{kind:'brought',orig:origT,credit:extraH},notes:pv.notes?pv.notes:note});
+  S.days[ds]=Object.assign({},cur,{type:'incoming',bfType:cur.type||'',start:'',end:'',job:'',alt:{kind:'brought',orig:origT,credit:credH},notes:cur.notes?cur.notes:'Shift brought forward to '+ruleDayName(prevDs)+' '+newT});
   saveState(); refreshAllScreens();
   toast('Saved on '+ruleDayName(prevDs)+' and '+ruleDayName(ds)+' ✓');
 }
@@ -7034,12 +7038,10 @@ function saveShift(){
   if(document.getElementById('sm-alt-kind').value==='brought'&&dayIsLeisureRoster(ds)&&start&&end){
     const bf=bfOntoLeisFromModal();
     if(bf.ok){
-      if(bf.postMid>0){
-        closeShiftModal();
-        recordBroughtFwdOntoLeis(bf.nextDs,start,end,bf.orig,+document.getElementById('sm-alt-credit').value||bf.extra,bf.credit);
-        const o=S.days[ds]; if(o){ if(guards) o.guards=guards; if(notes) o.notes=notes; if(job) o.job=job; saveState(); }
-        return;
-      }
+      closeShiftModal();
+      recordBroughtFwdOntoLeis(bf.nextDs,start,end,bf.orig,+document.getElementById('sm-alt-credit').value||bf.extra,bf.credit);
+      const o=S.days[ds]; if(o){ if(guards) o.guards=guards; if(notes) o.notes=notes; if(job) o.job=job; saveState(); }
+      return;
     }
   }
 
