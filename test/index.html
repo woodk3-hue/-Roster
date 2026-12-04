@@ -6592,7 +6592,34 @@ function blpWindowHtml(ds){
     else cboIf='<div style="margin-top:6px;">✓ Working this day wouldn\'t put you on CBO (it would be day '+n+' in a row).</div>';
   }catch(e){}
   return '<div class="rest-next" style="margin-top:10px;">🕑 <b>If you pick up a shift on this day</b><div style="margin-top:4px;">'+lines.join('<br>')+'</div>'+room+cboIf+
-    '<div style="margin-top:4px;font-size:11px;color:var(--muted);">12 hours between shifts at your home depot (EBA 82.1). Guide only.</div></div>';
+    '<div style="margin-top:4px;font-size:11px;color:var(--muted);">12 hours between shifts at your home depot (EBA 82.1). Guide only.</div></div>'+
+    bfOntoBlpInfoHtml(ds,earliest);
+}
+// BLP day: what happens if tomorrow's shift is brought forward onto it (owner-confirmed rule)
+function bfOntoBlpInfoHtml(ds,earliest){
+  if(!BROUGHT_FWD_READY) return '';
+  const d=parseDate(ds), dayStart=d.getTime(), dayEnd=addDays(d,1).getTime();
+  const nextDs=fmtDate(addDays(d,1)), nf=ruleDayFacts(nextDs);
+  if(!nf.work||nf.start==null||dayIsLeisureRoster(nextDs)) return '';
+  const hm=function(ms){ const x=new Date(ms); return pad(x.getHours())+':'+pad(x.getMinutes()); };
+  const nn=ruleDayName(nextDs), toMid=Math.round((nf.start-dayEnd)/60000);
+  const len=nf.end!=null?nf.end-nf.start:null;
+  const earliestTxt=earliest>dayStart&&earliest<dayEnd?' The earliest you could sign on today is <b>'+hm(earliest)+'</b> (12 hours after your last shift).':'';
+  return '<div class="rest-next" style="margin-top:10px;">⏪ <b>If your '+nn+' '+escHtml(nf.startStr)+' shift is brought forward onto this BLP</b>'+
+    '<div style="margin-top:4px;">It would start this evening, before midnight.'+earliestTxt+'</div>'+
+    (toMid>120?'<div style="margin-top:4px;">That\'s more than 2 hours earlier than rostered, so <b>only if you agree</b> (EBA 90.7).</div>':'')+
+    '<div style="margin-top:6px;"><b>How it\'s paid</b><br>• Sign-on to midnight: at the <b>BLP rate (175%)</b>, <b>plus 50%</b> of those hours again at the BLP rate. Not credited to your cycle.<br>'+
+      '• Midnight to your finish: worked time, credited to your cycle.<br>'+
+      '• Midnight to '+escHtml(nf.startStr)+' (your rostered start): <b>50% credited</b> to your cycle'+(toMid<60?' (under 1 hour counts as 1 hour)':' ('+fmtH(Math.max(toMid,60)*0.5/60)+')')+'.</div>'+
+    '<div style="margin-top:6px;"><b>'+nn+'</b> then becomes <b>Incoming</b>: you go back to your own link, unless you agree to work a later normal shift that day.</div>'+
+    (len?'<div style="margin-top:4px;">The shift keeps its length ('+gapWords(Math.round(len/60000))+'); 9 hours is the longest.</div>':'')+
+    '<button class="btn btn-sm btn-accent" style="margin-top:8px;" onclick="openBfCalcFor(\''+nextDs+'\')">⏪ Work out a bring-forward</button>'+
+    '<div style="margin-top:4px;font-size:11px;color:var(--muted);">Guide only. Check your payslip.</div></div>';
+}
+// Jump to the next day's panel with the brought-forward calculator open
+function openBfCalcFor(ds){
+  try{ if(dayPanelDate===ds) renderDayPanel(ds); else tapCalDay(ds); }catch(e){ return; }
+  setTimeout(function(){ const t=document.getElementById('bf-time'); if(!t) return; const det=t.closest('details'); if(det) det.open=true; det&&det.scrollIntoView({behavior:'smooth',block:'center'}); try{ t.focus(); }catch(e){} },80);
 }
 // "What if I'm brought forward?" stays hidden until the owner has confirmed how payroll pays it
 const BROUGHT_FWD_READY=true;
