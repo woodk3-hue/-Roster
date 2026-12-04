@@ -1440,12 +1440,13 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <span id="day-panel-title-text">—</span>
     <button class="btn btn-icon btn-sm" onclick="closeDayPanel()">✕</button>
   </div>
-  <div id="day-panel-content"></div>
-  <div id="day-panel-appts"></div>
-  <div style="margin-top:10px;display:flex;gap:8px;">
+  <!-- Actions first, so they aren't lost under the rule checks -->
+  <div class="day-panel-actions" style="margin:2px 0 12px;display:flex;gap:8px;">
     <button class="btn btn-accent" style="flex:1;" id="day-panel-edit-btn">Edit Shift</button>
     <button class="btn" onclick="openApptModal(dayPanelDate)">+ Event</button>
   </div>
+  <div id="day-panel-content"></div>
+  <div id="day-panel-appts"></div>
 </div>
 
 <!-- ═══════════════════════════════════════
