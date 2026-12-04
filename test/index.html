@@ -1053,6 +1053,9 @@ details.show-more{margin:4px 0 10px;}
 .a2hs-n{flex:0 0 26px;height:26px;border-radius:50%;background:var(--accent);color:#000;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px;}
 .a2hs-note{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.45);font-size:12.5px;line-height:1.45;}
 .report-fixed-card{border-color:rgba(22,163,74,.55);background:rgba(22,163,74,.10);}
+.bf-next{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--border);font-size:12.5px;}
+.bf-opt{display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer;}
+.bf-opt input{margin-top:3px;}
 .whats-new-attn{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.16);border:1.5px solid #f59e0b;color:var(--text);font-size:14px;font-weight:800;line-height:1.4;}
 .whats-new{margin-bottom:10px;border-color:var(--accent);}
 .lg-head{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:8px 0 4px;}
@@ -2200,6 +2203,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
           <div class="form-group"><label class="form-label" id="sm-alt-credit-label">Hours credited</label><input type="number" step="0.01" min="0" class="form-input" id="sm-alt-credit"></div>
         </div>
         <div id="sm-alt-hint" style="font-size:11px;color:var(--muted);line-height:1.4;"></div>
+        <div id="sm-bf-next" class="bf-next" style="display:none;"></div>
         <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px;"><input type="checkbox" id="sm-alt-claim" checked> Add it to my Claims list</label>
       </div>
     </div>
@@ -5028,8 +5032,11 @@ function onAltChange(auto){
   const clab=document.getElementById('sm-alt-credit-label'); if(clab) clab.textContent=leis?'Extra hours at the BLP rate':'Hours credited';
   const cr=document.getElementById('sm-alt-credit');
   // Brought forward onto this BLP/SLP from the next day's shift: the next day's rostered sign-on is what moved
+  const nx=document.getElementById('sm-bf-next');
+  if(nx&&!(kind==='brought'&&leis)) nx.style.display='none';
   if(kind==='brought'&&leis){
     const bf=bfOntoLeisFromModal();
+    if(nx){ if(nx.dataset.ds!==shiftModalDate){ nx.innerHTML=bfNextChoiceHtml('smbf',bf.nextName); nx.dataset.ds=shiftModalDate; } nx.style.display='block'; }
     if(lab) lab.textContent=bf.nextName+'\'s rostered sign-on';
     const o=document.getElementById('sm-alt-orig'); if(o&&!o.value&&bf.nextRostered) o.value=bf.nextRostered;
     const b2=bfOntoLeisFromModal();
@@ -5037,7 +5044,7 @@ function onAltChange(auto){
     document.getElementById('sm-alt-hint').innerHTML=b2.ok
       ?'Brought forward onto your BLP from '+b2.nextName+'\'s '+escHtml(b2.orig)+' shift:<br>• '+escHtml(b2.start)+' to midnight: <b>'+b2.onBlp+'h at the BLP rate, plus '+b2.extra+'h</b> (50%) at the BLP rate (the hours above).'+
         (b2.postMid?'<br>• Midnight to '+escHtml(b2.end)+': <b>'+b2.postMid+'h worked</b> on '+b2.nextName+', credited to your cycle.':'')+
-        '<br>• Midnight to '+escHtml(b2.orig)+': <b>'+b2.credit+'h credited</b> on '+b2.nextName+' (50% of the time brought forward).<br><b>Save</b> puts each part on the right day. '+b2.nextName+' becomes <b>Incoming</b> (back to your own link). If you agreed to work a late shift that day, open it afterwards and enter it.'
+        '<br>• Midnight to '+escHtml(b2.orig)+': <b>'+b2.credit+'h credited</b> on '+b2.nextName+' (50% of the time brought forward).<br><b>Save</b> puts each part on the right day. Choose what happens on '+b2.nextName+' below.'
       :'Brought forward onto your BLP: type your start and finish above, and '+escHtml(bf.nextName)+'\'s rostered sign-on here.';
     return;
   }
@@ -6596,10 +6603,12 @@ function broughtFwdHtml(ds){
     '<div style="font-size:12px;color:var(--muted);margin:4px 0 6px;">Type the new sign-on time the roster gave you.</div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;"><div><div class="form-label">New sign-on</div><input type="time" class="form-input" id="bf-time" oninput="broughtFwdCalc(\''+ds+'\')" onchange="broughtFwdCalc(\''+ds+'\')" style="max-width:150px;"></div>'+
     '<div><div class="form-label">New finish (if you know it)</div><input type="time" class="form-input" id="bf-end" oninput="broughtFwdCalc(\''+ds+'\')" onchange="broughtFwdCalc(\''+ds+'\')" style="max-width:150px;"></div></div>'+
-    '<div id="bf-out" style="margin-top:8px;font-size:12.5px;line-height:1.5;"></div></details>';
+    '<div id="bf-out" style="margin-top:8px;font-size:12.5px;line-height:1.5;"></div>'+
+    '<div id="bf-next" class="bf-next" style="display:none;">'+bfNextChoiceHtml('calbf',ruleDayName(ds))+'</div></details>';
 }
 function broughtFwdCalc(ds){
   const out=document.getElementById('bf-out'), v=timeVal('bf-time'), vEnd=timeVal('bf-end');
+  { const nb=document.getElementById('bf-next'), bt=document.getElementById('bf-rec'); if(nb) nb.style.display='none'; if(bt) bt.remove(); }
   if(!out) return; if(!v){ out.innerHTML=''; return; }
   const f=ruleDayFacts(ds); if(!f.work){ out.innerHTML=''; return; }
   const sm=parseTime(f.startStr), nm=parseTime(v);
@@ -6646,10 +6655,13 @@ function broughtFwdCalc(ds){
       (postMid>0?'<div>• <b>Midnight to '+finStr+': '+r2(postMid)+'h worked</b>, credited to your cycle.</div>':'')+
       (altCred?'<div>• <b>Midnight to '+escHtml(f.startStr)+': '+r2(altCred)+'h credited</b> to your cycle: 50% of the '+gapWords(altMins)+' brought forward on '+ruleDayName(ds)+(altMins<60?' (under 1 hour counts as 1 hour)':'')+' (91.4–91.5).</div>':'')+
       (capped?'<div style="color:#fca5a5;">The longest shift is 9 hours, so you\'d finish by <b>'+finStr+'</b>.</div>':'')+
-      '<div>• '+ruleDayName(ds)+' becomes <b>Incoming</b>: you go back to your own link. If you agreed to work a late shift that day, open it afterwards and enter it.</div>'+
+      '<div>• '+ruleDayName(ds)+': choose <b>Incoming</b> (back to your own link) or a later normal shift you agreed to, below.</div>'+
       over2+rest+
       '<div style="font-size:11px;color:var(--muted);margin-top:4px;">Guide only. Check your payslip; tell the app\'s maker if payroll pays it differently. Only applies when the roster changes it, not if you asked (91.10).</div>'+
-      '<button class="btn btn-sm btn-accent" style="margin-top:6px;" onclick="recordBroughtFwdOntoLeis(\''+ds+'\',\''+v+'\',\''+finStr+'\',\''+f.startStr+'\','+r2(extra)+','+r2(altCred)+')">Record it on both days</button>';
+      '';
+    { const nb=document.getElementById('bf-next'); if(nb) nb.style.display='block';
+      let bt=document.getElementById('bf-rec'); if(!bt&&nb){ bt=document.createElement('button'); bt.id='bf-rec'; bt.className='btn btn-sm btn-accent'; bt.style.marginTop='8px'; bt.textContent='Record it on both days'; nb.parentNode.appendChild(bt); }
+      if(bt) bt.onclick=function(){ const late=bfNextChoice('calbf'); if(late===false){ toast('Enter the start and finish of the later shift'); return; } recordBroughtFwdOntoLeis(ds,v,finStr,f.startStr,r2(extra),r2(altCred),late); }; }
     return;
   }
   const cap9=(f.end!=null&&f.end-newStart>9*3600000)?(function(){ const x=new Date(newStart+9*3600000); return '<div style="color:#fca5a5;">The longest shift is 9 hours, so you\'d finish by <b>'+pad(x.getHours())+':'+pad(x.getMinutes())+'</b> instead of '+escHtml(f.endStr)+'.</div>'; })():'';
@@ -6662,6 +6674,27 @@ function broughtFwdCalc(ds){
 }
 // Brought forward onto a BLP: the BLP day gets the worked time to midnight (paid at the BLP rate) plus the
 // extra 50% as a leisure-day credit; the working day gets midnight to the finish plus the 50% cycle credit
+// The day after a shift brought forward onto a BLP: Incoming (back to your own link), or a later normal
+// shift you agreed to work. pfx keeps the Edit Shift and calculator copies apart.
+function bfNextChoiceHtml(pfx,nextName){
+  return '<div class="form-label" style="margin-top:8px;">'+escHtml(nextName)+'</div>'+
+    '<label class="bf-opt"><input type="radio" name="'+pfx+'-next" value="inc" checked onchange="bfNextToggle(\''+pfx+'\')"> <span><b>Incoming</b>: back to my own link</span></label>'+
+    '<label class="bf-opt"><input type="radio" name="'+pfx+'-next" value="late" onchange="bfNextToggle(\''+pfx+'\')"> <span><b>I agreed to work a later normal shift</b></span></label>'+
+    '<div id="'+pfx+'-late" style="display:none;gap:8px;margin:4px 0 0 26px;flex-wrap:wrap;">'+
+      '<div><div class="form-label">Start</div><input type="time" class="form-input" id="'+pfx+'-late-start" style="max-width:140px;"></div>'+
+      '<div><div class="form-label">Finish</div><input type="time" class="form-input" id="'+pfx+'-late-end" style="max-width:140px;"></div></div>';
+}
+function bfNextToggle(pfx){
+  const late=(document.querySelector('input[name="'+pfx+'-next"]:checked')||{}).value==='late';
+  const b=document.getElementById(pfx+'-late'); if(b) b.style.display=late?'flex':'none';
+}
+// null = Incoming; {start,end} = a later shift; false = later shift picked but times missing
+function bfNextChoice(pfx){
+  const late=(document.querySelector('input[name="'+pfx+'-next"]:checked')||{}).value==='late';
+  if(!late) return null;
+  const st=timeVal(pfx+'-late-start'), en=timeVal(pfx+'-late-end');
+  return st&&en?{start:st,end:en}:false;
+}
 // Edit Shift on a BLP/SLP with 'Brought forward': the parts of a shift moved onto it from the next day
 function bfOntoLeisFromModal(){
   const ds=shiftModalDate, nextDs=fmtDate(addDays(parseDate(ds),1)), nf=ruleDayFacts(nextDs);
@@ -6678,7 +6711,7 @@ function bfOntoLeisFromModal(){
   r.credit=r2(Math.max(om,60)*0.5/60);
   return r;
 }
-function recordBroughtFwdOntoLeis(ds,newT,finT,origT,extraH,credH){
+function recordBroughtFwdOntoLeis(ds,newT,finT,origT,extraH,credH,late){
   if(syncRole==='partner'&&!p2EditsOwn()){ toast('Partner view — cannot edit shifts'); return; }
   const prevDs=fmtDate(addDays(parseDate(ds),-1)), pv=S.days[prevDs]||{}, cur=S.days[ds]||{};
   if((pv.start||cur.start)&&!confirm('This replaces the times already saved on '+ruleDayName(prevDs)+' and '+ruleDayName(ds)+'. Carry on?')) return;
@@ -6687,6 +6720,10 @@ function recordBroughtFwdOntoLeis(ds,newT,finT,origT,extraH,credH){
   // shift running into a working day). The working day has no shift of its own, just the 50% credit; it
   // still counts as a day in a row (the shift ran into it). A swap day keeps its swap details.
   S.days[prevDs]=Object.assign({},pv,{type:'blp_worked',start:newT,end:finT,alt:{kind:'brought',orig:origT,credit:extraH},notes:pv.notes?pv.notes:note});
+  if(late&&late.start&&late.end){
+    // A later normal shift you agreed to work on your rostered day (the swap stays a swap)
+    S.days[ds]=Object.assign({},cur,{type:cur.type==='swap'?'swap':'normal',bfType:cur.type||'',start:late.start,end:late.end,job:'',alt:{kind:'brought',orig:origT,credit:credH},notes:cur.notes?cur.notes:'Agreed later shift after working '+ruleDayName(prevDs)+' '+newT+' (brought forward)'});
+  } else
   S.days[ds]=Object.assign({},cur,{type:'incoming',bfType:cur.type||'',start:'',end:'',job:'',alt:{kind:'brought',orig:origT,credit:credH},notes:cur.notes?cur.notes:'Shift brought forward to '+ruleDayName(prevDs)+' '+newT});
   saveState(); refreshAllScreens();
   toast('Saved on '+ruleDayName(prevDs)+' and '+ruleDayName(ds)+' ✓');
@@ -7047,8 +7084,10 @@ function saveShift(){
   if(document.getElementById('sm-alt-kind').value==='brought'&&dayIsLeisureRoster(ds)&&start&&end){
     const bf=bfOntoLeisFromModal();
     if(bf.ok){
+      const late=bfNextChoice('smbf');
+      if(late===false){ toast('Enter the start and finish of the later shift on '+bf.nextName); return; }
       closeShiftModal();
-      recordBroughtFwdOntoLeis(bf.nextDs,start,end,bf.orig,+document.getElementById('sm-alt-credit').value||bf.extra,bf.credit);
+      recordBroughtFwdOntoLeis(bf.nextDs,start,end,bf.orig,+document.getElementById('sm-alt-credit').value||bf.extra,bf.credit,late);
       const o=S.days[ds]; if(o){ if(guards) o.guards=guards; if(notes) o.notes=notes; if(job) o.job=job; saveState(); }
       return;
     }
