@@ -8839,6 +8839,8 @@ function renderClaims(){
       (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?'other depot':c.depot==='Relief'?'overnight relief':c.depot)+(c.hours?' '+c.hours+'h':''):'')+(c.type==='brought'&&c.hours?' · '+c.hours+'h payment':'')+
       (c.amount?' · '+fmt$(+c.amount):'')+(c.submitted?(c.payFn?' · paid Wed '+fmtDDMM(addDays(parseDate(c.payFn),16)):''):(c.planSub?' · submit on '+fmtDDMM(parseDate(c.planSub))+' → paid Wed '+fmtDDMM(claimPayFor(c.planSub).payday):''));
     div.appendChild(metaRow);
+    if(!(+c.amount>0)&&c.type!=='deferred'&&!(c.type==='brought'&&!c.hours)){ const na=document.createElement('div'); na.style.cssText='font-size:12px;color:var(--red,#ef4444);margin-top:4px;'; na.textContent='No amount yet, so it isn\'t in your pay estimate. Tap Edit to add it'+(c.type==='outdepot'?' (choose the depot).':'.'); div.appendChild(na); }
+    else if(+c.amount>0&&!c.submitted){ const na=document.createElement('div'); na.style.cssText='font-size:12px;color:var(--muted);margin-top:4px;'; na.textContent='Not in your pay estimate until you tap ✓ Mark Submitted.'; div.appendChild(na); }
 
     // Action buttons row
     const btnRow=document.createElement('div');
@@ -9453,6 +9455,7 @@ function calcPayProjection(offsetFortnights){
   const fnKey0=fmtDate(start);
   // Only paid once the exception sheet is submitted
   const fnClaimsAll=(S.claims||[]).filter(function(c){ return +c.amount>0&&(c.payFn||fmtDate(fnStartFor(c.date)))===fnKey0; });
+  const claimsNoAmtN=(S.claims||[]).filter(function(c){ return !(+c.amount>0)&&(c.type==='outdepot'||c.type==='meal')&&(c.payFn||fmtDate(fnStartFor(c.date)))===fnKey0; }).length;
   const fnClaims=fnClaimsAll.filter(function(c){ return c.submitted; });
   const claimsPending=fnClaimsAll.filter(function(c){ return !c.submitted; });
   const claimsPendingN=claimsPending.length, claimsPendingGross=claimsPending.reduce(function(t,c){ return t+(+c.amount); },0);
@@ -9511,7 +9514,7 @@ function calcPayProjection(offsetFortnights){
   return {
     baseGross,missing,blpHrs,blpGross,blpSatHrs,blpSatGross,blpSunHrs,blpSunGross,blpOrdHrs,blpOrdGross,satHrs,satGross,sunHrs,sunGross,
     phHrs,phGross,phLabHrs,phLabGross,phLabLeisHrs,phLabLeisGross,alWkndHrs,alWkndGross,lslHrs,lslGross,alSatHrs,alSunHrs,alSatGross,alSunGross,totalGross,
-    cyc,excessHrs,excessGross,altLeisHrs,altLeisGross,altPaidHrs,altPaidGross,claimsGross,claimsN:fnClaims.length,claimLines,claimsPendingN,claimsPendingGross,calcV:PAY_CALC_V,
+    cyc,excessHrs,excessGross,altLeisHrs,altLeisGross,altPaidHrs,altPaidGross,claimsGross,claimsN:fnClaims.length,claimLines,claimsPendingN,claimsPendingGross,claimsNoAmtN,calcV:PAY_CALC_V,
     fleetPre,salarySac,volSuper,qri,totalPreTax,
     fnTax,mediLevy,totalTax,
     sgSuper,oteGross,superRate,resc,totalSuper,
@@ -9632,6 +9635,7 @@ function renderPayProjection(){
   if(p.altPaidHrs>0) html+=payRow('Brought forward (under 1 hour)',p.altPaidHrs.toFixed(2),'',fmt$(p.altPaidGross),'var(--early)');
   if(p.claimLines) p.claimLines.forEach(function(L){ html+=payRow(L.label+(L.n>1?' ('+L.n+')':''),L.hrs?L.hrs.toFixed(2):'','',fmt$(L.gross),'var(--early)'); });
   else if(p.claimsGross>0) html+=payRow('Claims ('+p.claimsN+' exception sheet'+(p.claimsN>1?'s':'')+')','','',fmt$(p.claimsGross),'var(--early)');
+  if(p.claimsNoAmtN>0) html+='<div style="font-size:11px;color:var(--red,#ef4444);margin:4px 0 6px;">'+p.claimsNoAmtN+' claim'+(p.claimsNoAmtN>1?'s have':' has')+' no amount yet, so '+(p.claimsNoAmtN>1?'they aren\'t':'it isn\'t')+' counted. <a href="#" onclick="showScreen(\'claims\');return false;" style="color:var(--accent);">Open Claims and tap Edit</a></div>';
   if(p.claimsPendingN>0) html+='<div style="font-size:11px;color:var(--muted);margin:4px 0 6px;">Not counted: '+p.claimsPendingN+' claim'+(p.claimsPendingN>1?'s':'')+' ('+fmt$(p.claimsPendingGross)+') set for this pay, but the exception sheet isn\'t marked submitted yet. <a href="#" onclick="showScreen(\'claims\');return false;" style="color:var(--accent);">Claims</a></div>';
   html+='<div style="font-size:11px;color:var(--muted);padding:6px 0;cursor:pointer;" onclick="showCycleInfo(\''+fmtDate(p.cyc.start)+'\')">Cycle '+fmtDDMM(p.cyc.start)+'–'+fmtDDMM(p.cyc.end)+': <b>'+fmtH(p.cyc.total)+'</b> of '+p.cyc.target+'h credited'+(p.cyc.excess>0?' · '+fmtH(p.cyc.excess)+' over (paid at the end of the cycle)':'')+' ⓘ</div>';
 
