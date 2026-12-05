@@ -10886,7 +10886,7 @@ document.querySelectorAll('.owner-note-text').forEach(function(el){ el.textConte
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='Attention! New feature: claims (out depot, meal, deferment…) now show in the pay estimator. Read for more info.';
+const WHATS_NEW_ATTENTION='Attention! New feature: your claims (Out Depot, meal, deferment and more) now show in the pay estimator. Read below for more information.';
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
