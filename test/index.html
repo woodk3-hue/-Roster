@@ -10828,7 +10828,7 @@ const WHATS_NEW=[
   'Claims now have an amount and go into your pay estimate, each type on its own line. They only count once you mark the exception sheet submitted.',
   'Pick the date you\'ll hand in the exception sheet: the claim shows which fortnight and pay day it will be paid in, and the Dashboard reminds you on that day (and tells you the next pay if you miss the Sunday cut-off).',
   'Meal claims fill in the EBA meal allowance for the meal\'s date ($48.38 now, $49.83 from 1 March 2027). You can still type your own amount.',
-  'Out Depot claims (EBA clause 78): Robina, Nambour and Gympie 2 hours (or your actual travel time if longer), any other depot 1 hour, and Nambour/Gympie overnight relief 1 hour for each journey. Paid at your flat rate on the day you travelled.',
+  'Out Depot claims (EBA clause 78): Robina, Nambour and Gympie 2 hours (or your actual travel time if longer), any other depot 1 hour, and Nambour/Gympie overnight relief 1 hour for each journey. Paid at your flat rate on the day you travelled. For any other depot, type which one (e.g. Shorncliffe).',
   'Brought forward and deferred: the payment and the cycle time only count once that day\'s exception sheet is marked submitted. You can add a claim straight from Edit Shift.',
   'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
 ];
@@ -10886,7 +10886,7 @@ document.querySelectorAll('.owner-note-text').forEach(function(el){ el.textConte
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='Attention! Claims and roster alterations are only paid once you mark the exception sheet submitted. Please read.';
+const WHATS_NEW_ATTENTION='Attention! New feature: your claims (Out Depot, meal, deferment and more) now show in the pay estimator. Read below for more information.';
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
