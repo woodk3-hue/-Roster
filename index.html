@@ -3248,7 +3248,7 @@ let S = {
   settings: {
     cph:0, otMult:1.5, guarHrs:76, cycleHrs:80.43,
     satLoad:150, sunLoad:200, blpRate:175, excessRate:170, phRate:150, taxRate:32,
-    superRate:12, salarySacPct:0, voluntarySuper:0,
+    superRate:12.75, salarySacPct:0, voluntarySuper:0,
     fleetPre:0, qri:0
   },
   leave: { al:0, lsl:0, pc:0 },
@@ -4032,7 +4032,8 @@ function loadState(){
       { const c=+S.settings.cph||0;
         if(Math.abs(c-66.504)<0.002||Math.abs(c-66.5)<0.0005){ S.settings.cph=70.0042; S.settings.rateUpdatedNine=true; }
         else if(Math.abs(c-62.512)<0.002){ S.settings.cph=65.8021; S.settings.rateUpdatedNine=true; }
-        S.settings.guarHrs=76; }
+        S.settings.guarHrs=76;
+        if(!S.settings.superRate||+S.settings.superRate===12) S.settings.superRate=12.75; }
       if(p.leave) Object.assign(S.leave, p.leave);
       if(p.stats) S.stats = p.stats;
       if(p.dismissedAlerts) S.dismissedAlerts = p.dismissedAlerts;
@@ -9173,6 +9174,8 @@ function savePaySetting(key, val){
   renderPayProjection();
 }
 
+// "2026–27" style tax year for a date (years start 1 July)
+function taxYearLabel(d){ const x=d?parseDate(fmtDate(d)):today(); const y=x.getMonth()>=6?x.getFullYear():x.getFullYear()-1; return y+'–'+String(y+1).slice(2); }
 function calcAnnualTax(fnTaxable,payDate){
   // ATO Schedule 1 Scale 2 (tax-free threshold claimed). Weekly formula y = a·x − b, where
   // x = weekly equivalent earnings (cents ignored) + 99c; weekly amount rounded to the dollar, × 2 for a fortnight
@@ -9223,7 +9226,7 @@ function masterRosterHours(ds){
 }
 
 // Bumped when the pay maths changes, so saved Pay History estimates are worked out again once
-const PAY_CALC_V=10;
+const PAY_CALC_V=11;
 function calcPayProjection(offsetFortnights){
   const fn=getFortnightDates(offsetFortnights||0);
   const start=fn.start, end=fn.end;
@@ -9355,8 +9358,11 @@ function calcPayProjection(offsetFortnights){
   const totalTax=fnTax;
 
   // ── SUPER ──
-  const superRate=(S.settings.superRate||12)/100;
-  const sgSuper=baseGross*superRate;               // SG on ordinary time only
+  // Employer super: 12.75% of ordinary time earnings, which include weekend and public holiday penalties
+  // but not BLP/SLP worked or excess time (matches the owner's payslip: 12.75% × (ordinary + Sat + Sun penalties))
+  const superRate=(S.settings.superRate||12.75)/100;
+  const oteGross=baseGross+satGross+sunGross+alWkndGross+phGross+phLabGross;
+  const sgSuper=oteGross*superRate;
   const resc=salarySac+volSuper;                   // Reportable employer super contributions
   const totalSuper=sgSuper+volSuper;
 
@@ -9369,7 +9375,7 @@ function calcPayProjection(offsetFortnights){
     cyc,excessHrs,excessGross,altLeisHrs,altLeisGross,altPaidHrs,altPaidGross,calcV:PAY_CALC_V,
     fleetPre,salarySac,volSuper,qri,totalPreTax,
     fnTax,mediLevy,totalTax,
-    sgSuper,resc,totalSuper,
+    sgSuper,oteGross,superRate,resc,totalSuper,
     netPay,taxableIncome,
     cph,guar,ratesBefore:rates.before,
     fn
@@ -9541,7 +9547,7 @@ function renderPayProjection(){
   // Tax
   html+='<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Tax</div>';
   html+=row('Taxable Income',fmt$(p.taxableIncome),'After pre-tax deductions','')+
-        row('Income Tax','-'+fmt$(p.fnTax),'ATO 2025-26 brackets','#ef4444')+
+        row('Income Tax','-'+fmt$(p.fnTax),'ATO '+taxYearLabel(p.fn&&p.fn.end)+' tax table','#ef4444')+
         '<div style="display:flex;justify-content:space-between;padding:6px 0;margin-bottom:8px;">'+
           '<div style="font-size:12px;font-weight:700;">Total Tax</div>'+
           '<div style="font-size:13px;font-weight:700;color:#ef4444;">-'+fmt$(p.totalTax)+'</div>'+
@@ -9549,7 +9555,7 @@ function renderPayProjection(){
 
   // Super
   html+='<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Superannuation</div>';
-  html+=row('SG Super ('+S.settings.superRate+'%)',fmt$(p.sgSuper),'Employer — on ordinary time','#0d9488')+
+  html+=row('SG Super ('+(S.settings.superRate||12.75)+'%)',fmt$(p.sgSuper),'Employer — on ordinary time and weekend / PH penalties','#0d9488')+
         '<div style="display:flex;justify-content:space-between;padding:6px 0;margin-bottom:8px;">'+
           '<div style="font-size:12px;font-weight:700;">Total Super</div>'+
           '<div style="font-size:13px;font-weight:700;color:#0d9488;">'+fmt$(p.sgSuper)+'</div>'+
@@ -10207,9 +10213,9 @@ function renderPayHistory(){
       dhtml+='<div style="margin-top:8px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Deductions</div>';
       preDeds.forEach(function(d){ dhtml+=drow(d.name||'Pre-Tax','-'+fmt$(d.amount),'Pre-tax','#ef4444'); });
       postDeds.forEach(function(d){ dhtml+=drow(d.name||'Post-Tax','-'+fmt$(d.amount),'Post-tax','#ef4444'); });
-      dhtml+=drow('Income Tax','-'+fmt$(p.fnTax),'ATO brackets','#ef4444');
+      dhtml+=drow('Income Tax','-'+fmt$(p.fnTax),'ATO '+taxYearLabel(p.fn&&p.fn.end)+' tax table','#ef4444');
       dhtml+='<div style="margin-top:8px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Super</div>';
-      dhtml+=drow('SG Super',fmt$(p.sgSuper),'Employer 12%','#0d9488');
+      dhtml+=drow('SG Super',fmt$(p.sgSuper),'Employer '+(p.superRate?Math.round(p.superRate*10000)/100:12.75)+'%','#0d9488');
       dhtml+='<div style="display:flex;justify-content:space-between;padding:8px 0;margin-top:4px;">'+
         '<div style="font-size:12px;font-weight:800;">Projected Net</div>'+
         '<div style="font-size:14px;font-weight:900;color:var(--early);">'+fmt$(p.netPay)+'</div></div>';
