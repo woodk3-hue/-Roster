@@ -5035,7 +5035,7 @@ function cycleHours(start){
       // …except the hours after midnight when it runs into a weekday working day
       const bpm=blpHoursIntoCycle(ds); r.worked+=bpm; r.blpPostMid+=bpm;
     }
-    if(ov&&ov.alt&&ov.alt.credit){ if(dayIsLeisureRoster(ds)) r.leisureAlt+=+ov.alt.credit; else r.alt+=+ov.alt.credit; }
+    if(ov&&ov.alt&&ov.alt.credit){ if(!altCreditCounts(ds,ov)) r.altPending=(r.altPending||0)+(+ov.alt.credit); else if(dayIsLeisureRoster(ds)) r.leisureAlt+=+ov.alt.credit; else r.alt+=+ov.alt.credit; }
   }
   r.total=r.worked+r.leave+r.alt;
   r.excess=Math.max(0,r.total-r.target);
@@ -5048,6 +5048,7 @@ function cycleSummaryText(c){
     (c.blpPostMid?'  (includes '+fmtH(c.blpPostMid)+' of BLP/SLP worked after midnight into a day that isn\'t a BLP/SLP)\n':'')+
     'Leave ('+(fmtDate(c.start)>=nineDayFromDs()?'8.44h':'8h')+' a day): '+fmtH(c.leave)+'\n'+
     'Roster alterations: '+fmtH(c.alt)+'\n'+
+    (c.altPending?'  (not yet counted: '+fmtH(c.altPending)+' waiting on exception sheets — counts once marked submitted)\n':'')+
     'Total credited: '+fmtH(c.total)+' of '+c.target+'h\n'+
     (c.excess>0?'Over by '+fmtH(c.excess)+' — paid as excess time ('+(S.settings.excessRate||170)+'%) at the end of the cycle.':'Not over '+c.target+'h, so no extra pay.')+
     (c.leisureAlt?'\n\nAlterations on leisure days: '+fmtH(c.leisureAlt)+' paid at 175% (not credited).':'')+
@@ -5879,7 +5880,12 @@ function renderDash(){
   });
 
   // Once: brought-forward payments recorded before they rode on a claim get their claim
-  if(!S.altClaimsV){ try{ Object.keys(S.days||{}).forEach(function(ds){ const o=S.days[ds]; if(o&&o.alt&&+o.alt.paid>0) syncAltClaim(ds,o.job||'','1-hour payment (EBA 91)'); }); S.altClaimsV=1; saveState(); }catch(e){} }
+  if((S.altClaimsV||0)<2){ try{ const cyc0=fmtDate(cycleStartFor(now));
+    Object.keys(S.days||{}).forEach(function(ds){ const o=S.days[ds]; if(!o||!o.alt||(o.alt.kind!=='brought'&&o.alt.kind!=='deferred')||!(+o.alt.paid>0||+o.alt.credit>0)) return;
+      const had=(S.claims||[]).some(function(c){ return c.date===ds&&c.type===o.alt.kind; });
+      const c=syncAltClaim(ds,o.job||'',+o.alt.paid>0?'1-hour payment (EBA 91)':'Credit '+o.alt.credit+'h (EBA 91)');
+      if(c&&!had&&ds<cyc0){ c.submitted=true; c.subDate=ds; delete c.planSub; c.payFn=claimPayFor(ds).fn; } });
+    S.altClaimsV=2; saveState(); }catch(e){} }
   // Exception sheet reminders: on the day you planned to submit (and after, until it's in)
   (function(){
     const td=fmtDate(now), CL={meal:'Meal Claim',outdepot:'Out Depot',brought:'Brought Forward',deferred:'Deferred',emergency:'Emergency Working'};
@@ -6847,7 +6853,8 @@ function recordBroughtFwdOntoLeis(ds,newT,finT,origT,extraH,credH,late,paidH){
     S.days[ds]=Object.assign({},cur,{type:cur.type==='swap'?'swap':'normal',bfType:cur.type||'',start:late.start,end:late.end,job:'',alt:{kind:'brought',orig:origT,credit:credH,paid:paidH||0},notes:cur.notes?cur.notes:'Agreed later shift after working '+ruleDayName(prevDs)+' '+newT+' (brought forward)'});
   } else
   S.days[ds]=Object.assign({},cur,{type:'incoming',bfType:cur.type||'',start:'',end:'',job:'',alt:{kind:'brought',orig:origT,credit:credH,paid:paidH||0},notes:cur.notes?cur.notes:'Shift brought forward to '+ruleDayName(prevDs)+' '+newT});
-  if(paidH>0) syncAltClaim(ds,'','1-hour payment (EBA 91)');
+  if(extraH>0) syncAltClaim(prevDs,'','Brought forward onto BLP: '+extraH+'h extra at the BLP rate (EBA 91)');
+  if(paidH>0||credH>0) syncAltClaim(ds,'',paidH>0?'1-hour payment (EBA 91)':'Credit '+credH+'h (EBA 91)');
   saveState(); refreshAllScreens();
   toast('Saved on '+ruleDayName(prevDs)+' and '+ruleDayName(ds)+' ✓');
 }
@@ -8913,6 +8920,13 @@ function renderClaims(){
 
 // Pay fortnight (cycle-aligned) holding a date, and the fortnights a claim could be paid in
 function fnStartFor(ds){ const a=parseDate(cycleAnchorDs()), d=parseDate(ds); return addDays(a,Math.floor(Math.round((d-a)/86400000)/14)*14); }
+// Brought forward / deferred credit (cycle time, or extra hours at the BLP rate) only counts once its
+// exception sheet (the claim for that day) is marked submitted.
+function altCreditCounts(ds,ov){
+  ov=ov||S.days[ds]; if(!ov||!ov.alt) return false;
+  if(ov.alt.kind!=='brought'&&ov.alt.kind!=='deferred') return true;
+  return (S.claims||[]).some(function(c){ return c.date===ds&&c.type===ov.alt.kind&&c.submitted; });
+}
 // Brought forward / deferred: the alteration's claim. A brought forward of up to 1 hour is a 1-hour payment
 // (175% on a leisure day) that rides on this claim, so it's only paid once the exception sheet is submitted.
 function syncAltClaim(ds,job,notes){
@@ -9433,7 +9447,7 @@ function calcPayProjection(offsetFortnights){
   const excessGross=excessHrs*cph*((S.settings.excessRate||170)/100);  // excess time is 170% (EBA 67.1)
   // Alterations on leisure days: paid at 175%, not credited (EBA 91.2/91.13)
   let altLeisHrs=0;
-  for(let dd=new Date(start);dd<=end;dd=addDays(dd,1)){ const ods=fmtDate(dd), oov=S.days[ods]; if(oov&&oov.alt&&oov.alt.credit&&dayIsLeisureRoster(ods)) altLeisHrs+=+oov.alt.credit; }
+  for(let dd=new Date(start);dd<=end;dd=addDays(dd,1)){ const ods=fmtDate(dd), oov=S.days[ods]; if(oov&&oov.alt&&oov.alt.credit&&dayIsLeisureRoster(ods)&&altCreditCounts(ods,oov)) altLeisHrs+=+oov.alt.credit; }
   const altLeisGross=altLeisHrs*cph*1.75;
   // Claims (exception sheets) with an amount, paid in the fortnight chosen for them
   const fnKey0=fmtDate(start);
