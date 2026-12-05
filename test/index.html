@@ -2246,8 +2246,9 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <select class="form-select" id="cm-depot" onchange="onClaimDepotChange()">
           <option value="Robina">Robina (2 hours)</option>
           <option value="Nambour">Nambour (2 hours)</option>
-          <option value="Gympie">Gympie (3 hours)</option>
+          <option value="Gympie">Gympie (2 hours)</option>
           <option value="Other">Other depot (1 hour)</option>
+          <option value="Relief">Nambour/Gympie overnight relief (1 hour each journey)</option>
         </select>
       </div>
       <div class="form-group">
@@ -2255,7 +2256,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <input type="number" class="form-input" id="cm-hours" step="0.25" min="0" inputmode="decimal" oninput="onClaimHoursChange()">
       </div>
     </div>
-    <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot: a stand-alone payment at your hourly rate (not cycle time). Robina and Nambour 2 hours, Gympie 3, any other depot 1.</div>
+    <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot (cl. 78): a stand-alone payment at your flat hourly rate (not cycle time), when the sign-on depot is further away than your home depot. Robina, Nambour and Gympie 2 hours, or your actual travel time if it is more than 2 hours (change Hours paid). Any other depot 1 hour. Relieving at Nambour or Gympie with an overnight stay: 1 hour for the forward journey and 1 hour for the return journey (one claim for each).</div>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">Amount ($)</label>
@@ -8815,7 +8816,7 @@ function renderClaims(){
     const metaRow=document.createElement('div');
     metaRow.className='claim-meta';
     metaRow.textContent=c.date+(c.job?' · '+c.job:'')+(c.incident?' · Inc# '+c.incident:'')+(c.submitted&&c.subDate?' · Submitted '+c.subDate:'')+
-      (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?'other depot':c.depot)+(c.hours?' '+c.hours+'h':''):'')+
+      (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?'other depot':c.depot==='Relief'?'overnight relief':c.depot)+(c.hours?' '+c.hours+'h':''):'')+
       (c.amount?' · '+fmt$(+c.amount):'')+(c.payFn?' · paid Wed '+fmtDDMM(addDays(parseDate(c.payFn),16)):'');
     div.appendChild(metaRow);
 
@@ -8906,8 +8907,8 @@ function fillClaimPayFn(dateStr,chosen){
   if(chosen&&chosen<fmtDate(f0)) opts='<option value="'+chosen+'">'+fmtDDMM(parseDate(chosen))+'–'+fmtDDMM(addDays(parseDate(chosen),13))+'</option>'+opts;
   sel.innerHTML=opts; sel.value=chosen&&sel.querySelector('option[value="'+chosen+'"]')?chosen:fmtDate(f0);
 }
-// Out depot: stand-alone hours by depot (owner confirmed; Gympie to be checked)
-const OUTDEPOT_HRS={Robina:2,Nambour:2,Gympie:3,Other:1};
+// Out depot (EBA 2024 cl. 78.4–78.6): stand-alone hours by depot
+const OUTDEPOT_HRS={Robina:2,Nambour:2,Gympie:2,Other:1,Relief:1};
 function claimRateFor(payFn){ try{ return payRatesFor(parseDate(payFn||fmtDate(today()))).cph; }catch(e){ return S.settings.cph||70.0042; } }
 function onClaimDepotChange(){
   const d=document.getElementById('cm-depot').value, h=document.getElementById('cm-hours');
