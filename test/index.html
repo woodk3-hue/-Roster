@@ -2198,7 +2198,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <div id="sm-alt-hint" style="font-size:11px;color:var(--muted);line-height:1.4;"></div>
         <div id="sm-bf-next" class="bf-next" style="display:none;"></div>
         <label id="sm-alt-notice-row" style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px;"><input type="checkbox" id="sm-alt-notice" checked onchange="onAltChange()"> I was told less than 58 hours before the rostered time</label>
-        <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px;"><input type="checkbox" id="sm-alt-claim" checked> Add it to my Claims list</label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px;"><input type="checkbox" id="sm-alt-claim" checked> Add it to my Claims list (payments are only made once the exception sheet is in)</label>
       </div>
     </div>
     <div class="modal-footer">
@@ -5878,6 +5878,8 @@ function renderDash(){
     }
   });
 
+  // Once: brought-forward payments recorded before they rode on a claim get their claim
+  if(!S.altClaimsV){ try{ Object.keys(S.days||{}).forEach(function(ds){ const o=S.days[ds]; if(o&&o.alt&&+o.alt.paid>0) syncAltClaim(ds,o.job||'','1-hour payment (EBA 91)'); }); S.altClaimsV=1; saveState(); }catch(e){} }
   // Exception sheet reminders: on the day you planned to submit (and after, until it's in)
   (function(){
     const td=fmtDate(now), CL={meal:'Meal Claim',outdepot:'Out Depot',brought:'Brought Forward',deferred:'Deferred',emergency:'Emergency Working'};
@@ -6845,6 +6847,7 @@ function recordBroughtFwdOntoLeis(ds,newT,finT,origT,extraH,credH,late,paidH){
     S.days[ds]=Object.assign({},cur,{type:cur.type==='swap'?'swap':'normal',bfType:cur.type||'',start:late.start,end:late.end,job:'',alt:{kind:'brought',orig:origT,credit:credH,paid:paidH||0},notes:cur.notes?cur.notes:'Agreed later shift after working '+ruleDayName(prevDs)+' '+newT+' (brought forward)'});
   } else
   S.days[ds]=Object.assign({},cur,{type:'incoming',bfType:cur.type||'',start:'',end:'',job:'',alt:{kind:'brought',orig:origT,credit:credH,paid:paidH||0},notes:cur.notes?cur.notes:'Shift brought forward to '+ruleDayName(prevDs)+' '+newT});
+  if(paidH>0) syncAltClaim(ds,'','1-hour payment (EBA 91)');
   saveState(); refreshAllScreens();
   toast('Saved on '+ruleDayName(prevDs)+' and '+ruleDayName(ds)+' ✓');
 }
@@ -7266,10 +7269,7 @@ function saveShift(){
 
   // Alteration claim: brought forward / deferred go on the Claims list once
   if(d.alt&&document.getElementById('sm-alt-claim').checked){
-    const ctype=d.alt.kind==='brought'?'brought':d.alt.kind==='deferred'?'deferred':'emergency';
-    if(!S.claims.some(function(c){ return c.date===ds&&c.type===ctype; }))
-      S.claims.push({id:uid(),type:ctype,date:ds,job:job||'',incident:'',submitted:false,subDate:'',notes:(d.alt.kind.indexOf('cancel')===0?'Cancelled working — ':'')+'Credit '+d.alt.credit+'h (EBA 91)'});
-    if(typeof updateClaimsBadge==='function') updateClaimsBadge();
+    syncAltClaim(ds,job,(d.alt.kind.indexOf('cancel')===0?'Cancelled working — ':'')+(+d.alt.paid>0?'1-hour payment (EBA 91)':'Credit '+d.alt.credit+'h (EBA 91)'));
   }
 
   // Auto-deduct sick leave hours from Personal balance
@@ -8829,7 +8829,7 @@ function renderClaims(){
     const metaRow=document.createElement('div');
     metaRow.className='claim-meta';
     metaRow.textContent=c.date+(c.job?' · '+c.job:'')+(c.incident?' · Inc# '+c.incident:'')+(c.submitted&&c.subDate?' · Submitted '+c.subDate:'')+
-      (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?'other depot':c.depot==='Relief'?'overnight relief':c.depot)+(c.hours?' '+c.hours+'h':''):'')+
+      (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?'other depot':c.depot==='Relief'?'overnight relief':c.depot)+(c.hours?' '+c.hours+'h':''):'')+(c.type==='brought'&&c.hours?' · '+c.hours+'h payment':'')+
       (c.amount?' · '+fmt$(+c.amount):'')+(c.submitted?(c.payFn?' · paid Wed '+fmtDDMM(addDays(parseDate(c.payFn),16)):''):(c.planSub?' · submit on '+fmtDDMM(parseDate(c.planSub))+' → paid Wed '+fmtDDMM(claimPayFor(c.planSub).payday):''));
     div.appendChild(metaRow);
 
@@ -8913,6 +8913,23 @@ function renderClaims(){
 
 // Pay fortnight (cycle-aligned) holding a date, and the fortnights a claim could be paid in
 function fnStartFor(ds){ const a=parseDate(cycleAnchorDs()), d=parseDate(ds); return addDays(a,Math.floor(Math.round((d-a)/86400000)/14)*14); }
+// Brought forward / deferred: the alteration's claim. A brought forward of up to 1 hour is a 1-hour payment
+// (175% on a leisure day) that rides on this claim, so it's only paid once the exception sheet is submitted.
+function syncAltClaim(ds,job,notes){
+  const ov=S.days[ds]; if(!ov||!ov.alt) return null;
+  const ctype=ov.alt.kind==='brought'?'brought':ov.alt.kind==='deferred'?'deferred':'emergency';
+  if(!S.claims) S.claims=[];
+  let c=S.claims.find(function(x){ return x.date===ds&&x.type===ctype; });
+  if(!c){ c={id:uid(),type:ctype,date:ds,job:job||'',incident:'',submitted:false,subDate:'',planSub:fmtDate(today())>ds?fmtDate(today()):ds,notes:notes||''}; S.claims.push(c); }
+  if(!c.submitted){
+    const ph=+ov.alt.paid||0;
+    if(ph>0){ c.hours=ph; c.amount=Math.round(ph*claimRateFor(fmtDate(fnStartFor(ds)))*(dayIsLeisureRoster(ds)?1.75:1)*100)/100; c.payFn=claimPayFor(c.planSub||ds).fn; }
+    else { delete c.hours; if(c.autoAmt) c.amount=null; }
+    c.autoAmt=ph>0;
+  }
+  if(typeof updateClaimsBadge==='function') updateClaimsBadge();
+  return c;
+}
 // Claims are paid in the pay for the fortnight the exception sheet is submitted in.
 // Cut-off: the last day (Sunday) of that fortnight; pay day is the Wednesday after.
 function claimPayFor(subDs){ const st=fnStartFor(subDs), en=addDays(st,13); return {fn:fmtDate(st),start:st,end:en,cutoff:en,payday:addDays(en,3)}; }
@@ -8945,7 +8962,7 @@ function onClaimHoursChange(){
 // Meal allowance (EBA 2024 cl. 74), by the date of the meal
 const MEAL_ALLOWANCE=[['2024-03-01',44.73],['2025-03-01',46.74],['2026-03-01',48.38],['2027-03-01',49.83]];
 function mealAllowanceFor(ds){ let a=''; MEAL_ALLOWANCE.forEach(function(r){ if((ds||fmtDate(today()))>=r[0]) a=r[1]; }); return a; }
-function claimAmtFor(type,ds){ if(type==='meal') return mealAllowanceFor(ds); return (S.settings.claimAmt&&S.settings.claimAmt[type]!=null)?S.settings.claimAmt[type]:''; }
+function claimAmtFor(type,ds){ if(type==='meal') return mealAllowanceFor(ds); if(type==='brought'||type==='deferred') return ''; return (S.settings.claimAmt&&S.settings.claimAmt[type]!=null)?S.settings.claimAmt[type]:''; }
 function refreshMealAmt(){ const a=document.getElementById('cm-amount'); if(!a||document.getElementById('cm-type').value!=='meal') return; if(a.value===''||a.dataset.auto==='1'){ a.value=mealAllowanceFor(document.getElementById('cm-date').value); a.dataset.auto='1'; a.dataset.typed=''; } }
 function openClaimModal(){
   if(syncRole==='partner'){ toast('Partner view — view only'); return; }
@@ -9002,7 +9019,7 @@ function saveClaim(){
   const payFn=document.getElementById('cm-payfn').value||fmtDate(fnStartFor(date));
   if(!date){ toast('Enter a date'); return; }
   const od=type==='outdepot', depot=od?document.getElementById('cm-depot').value:undefined, hours=od?(parseFloat(document.getElementById('cm-hours').value)||0):undefined;
-  if(!od&&type!=='meal'&&amount!=null&&!isNaN(amount)){ if(!S.settings.claimAmt) S.settings.claimAmt={}; S.settings.claimAmt[type]=amount; }
+  if(!od&&type!=='meal'&&type!=='brought'&&type!=='deferred'&&amount!=null&&!isNaN(amount)){ if(!S.settings.claimAmt) S.settings.claimAmt={}; S.settings.claimAmt[type]=amount; }
   if(editClaimId){
     const idx=S.claims.findIndex(c=>c.id===editClaimId);
     if(idx>-1) S.claims[idx]={...S.claims[idx],type,date,job,incident,submitted,subDate,planSub,amount,payFn,depot,hours};
@@ -9427,14 +9444,14 @@ function calcPayProjection(offsetFortnights){
   const claimsPendingN=claimsPending.length, claimsPendingGross=claimsPending.reduce(function(t,c){ return t+(+c.amount); },0);
   const claimsGross=fnClaims.reduce(function(t,c){ return t+(+c.amount); },0);
   // Each claim type is its own payment line on the estimate (Out Depot, Meal Claim, ...)
-  const CLAIM_LINE_LABELS={outdepot:'Out Depot',meal:'Meal Claim',brought:'Brought Forward claim',deferred:'Deferred claim',emergency:'Emergency Working'};
+  const CLAIM_LINE_LABELS={outdepot:'Out Depot',meal:'Meal Claim',brought:'Brought Forward (1-hour payment)',deferred:'Deferred claim',emergency:'Emergency Working'};
   const claimLines=[];
   fnClaims.forEach(function(c){ const k=CLAIM_LINE_LABELS[c.type]?c.type:'other'; let L=claimLines.find(function(x){ return x.type===k; });
     if(!L){ L={type:k,label:CLAIM_LINE_LABELS[k]||'Other claim',n:0,hrs:0,gross:0}; claimLines.push(L); }
-    L.n++; L.gross+=+c.amount; if(k==='outdepot') L.hrs+=(+c.hours||0); });
+    L.n++; L.gross+=+c.amount; L.hrs+=(+c.hours||0); });
   // Brought forward up to 1 hour: a 1-hour payment (not cycle time); 175% on a leisure day
   let altPaidHrs=0, altPaidGross=0;
-  for(let dd=new Date(start);dd<=end;dd=addDays(dd,1)){ const ods=fmtDate(dd), oov=S.days[ods]; if(oov&&oov.alt&&+oov.alt.paid>0){ altPaidHrs+=+oov.alt.paid; altPaidGross+=+oov.alt.paid*cph*(dayIsLeisureRoster(ods)?1.75:1); } }
+  // (now paid through its Brought Forward claim, once the exception sheet is submitted — see syncAltClaim)
 
   // ── GROSS EARNINGS ──
   const guar=rates.guar;
