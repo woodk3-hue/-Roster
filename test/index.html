@@ -8917,7 +8917,7 @@ function onClaimDepotChange(){
 function onClaimHoursChange(){
   if(document.getElementById('cm-type').value!=='outdepot') return;
   const h=parseFloat(document.getElementById('cm-hours').value)||0, a=document.getElementById('cm-amount');
-  a.value=h?(Math.round(h*claimRateFor(document.getElementById('cm-payfn').value)*100)/100):''; a.dataset.typed='';
+  a.value=h?(Math.round(h*claimRateFor(fmtDate(fnStartFor(document.getElementById('cm-date').value||fmtDate(today()))))*100)/100):''; a.dataset.typed='';
 }
 // Meal allowance (EBA 2024 cl. 74), by the date of the meal
 const MEAL_ALLOWANCE=[['2024-03-01',44.73],['2025-03-01',46.74],['2026-03-01',48.38],['2027-03-01',49.83]];
