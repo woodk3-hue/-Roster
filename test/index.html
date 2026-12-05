@@ -2263,18 +2263,15 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <input type="number" class="form-input" id="cm-amount" step="0.01" min="0" inputmode="decimal" placeholder="optional" oninput="this.dataset.typed='1';this.dataset.auto='';">
       </div>
       <div class="form-group">
-        <label class="form-label">Paid in</label>
-        <select class="form-select" id="cm-payfn"></select>
+        <label class="form-label" id="cm-subdate-label">I'll submit it on</label>
+        <input type="date" class="form-input" id="cm-subdate" onchange="updateClaimPayInfo()">
+        <input type="hidden" id="cm-payfn">
       </div>
     </div>
-    <div style="font-size:11px;color:var(--muted);margin:-6px 0 12px;">Claims are paid in the fortnight the exception sheet goes in. Pick a later pay if you'll hand it in later. The amount is only added to that fortnight's pay estimate once you tick <b>Exception sheet submitted</b>: nothing is paid until the form is in.</div>
+    <div id="cm-payinfo" style="font-size:12px;margin:-6px 0 12px;padding:8px 10px;border-radius:8px;background:var(--surface2,rgba(127,127,127,.12));"></div>
     <div class="form-group" style="display:flex;align-items:center;gap:10px;">
       <input type="checkbox" id="cm-submitted" style="width:18px;height:18px;">
       <label for="cm-submitted" class="form-label" style="margin:0;text-transform:none;letter-spacing:0;font-size:13px;">Exception sheet submitted</label>
-    </div>
-    <div id="cm-subdate-wrap" class="form-group" style="display:none;">
-      <label class="form-label">Submission Date</label>
-      <input type="date" class="form-input" id="cm-subdate">
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeClaimModal()">Cancel</button>
@@ -5881,7 +5878,23 @@ function renderDash(){
     }
   });
 
-  if(openClaims>0) alerts.push({dot:'dot-red',msg:openClaims+' unsubmitted claim'+(openClaims>1?'s':'')+' pending.',pri:3});
+  // Exception sheet reminders: on the day you planned to submit (and after, until it's in)
+  (function(){
+    const td=fmtDate(now), CL={meal:'Meal Claim',outdepot:'Out Depot',brought:'Brought Forward',deferred:'Deferred',emergency:'Emergency Working'};
+    let generic=0;
+    S.claims.forEach(function(c){
+      if(c.submitted) return;
+      if(!c.planSub){ generic++; return; }
+      if(c.planSub>td) return;
+      const P=claimPayFor(c.planSub), late=td>fmtDate(P.cutoff), P2=late?claimPayFor(td):P;
+      const what=(CL[c.type]||'Claim')+' ('+fmtDDMM(parseDate(c.date))+(c.amount?', '+fmt$(+c.amount):'')+')';
+      const msg='📝 '+(late?'You missed the Sun '+fmtDDMM(P.cutoff)+' cut-off for your ':'Submit your ')+what+' exception sheet'+
+        (late?'. Hand it in by Sun '+fmtDDMM(P2.cutoff)+' to be paid Wed '+fmtDDMM(P2.payday)+'.':(c.planSub===td?' today':' by Sun '+fmtDDMM(P.cutoff))+' to be paid Wed '+fmtDDMM(P.payday)+'.')+
+        ' <a href="#" onclick="showScreen(\'claims\');return false;" style="color:var(--accent);">Claims</a>';
+      alerts.push({dot:late?'dot-red':'dot-orange',msg:msg,pri:1,key:'claimsub-'+c.id+'-'+P2.fn});
+    });
+    if(generic>0) alerts.push({dot:'dot-red',msg:generic+' unsubmitted claim'+(generic>1?'s':'')+' pending.',pri:3});
+  })();
 
 
   // CBO alert — consecutive days (EBA 96): sick counts, leave resets, 32 hours off restarts
@@ -6175,7 +6188,7 @@ function openClaimFromShift(){
   // Opens over Edit Shift (your edits stay), with the shift's date and job filled in
   const ds=shiftModalDs, job=(document.getElementById('sm-job')||{}).value||'';
   openClaimModal();
-  if(ds){ document.getElementById('cm-date').value=ds; fillClaimPayFn(ds,null); refreshMealAmt(); }
+  if(ds){ document.getElementById('cm-date').value=ds; fillClaimPayFn(ds); refreshMealAmt(); }
   if(job) document.getElementById('cm-job').value=job;
 }
 
@@ -8817,7 +8830,7 @@ function renderClaims(){
     metaRow.className='claim-meta';
     metaRow.textContent=c.date+(c.job?' · '+c.job:'')+(c.incident?' · Inc# '+c.incident:'')+(c.submitted&&c.subDate?' · Submitted '+c.subDate:'')+
       (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?'other depot':c.depot==='Relief'?'overnight relief':c.depot)+(c.hours?' '+c.hours+'h':''):'')+
-      (c.amount?' · '+fmt$(+c.amount):'')+(c.payFn?(c.submitted?' · paid Wed ':' · paid once submitted (Wed ')+fmtDDMM(addDays(parseDate(c.payFn),16))+(c.submitted?'':')'):'');
+      (c.amount?' · '+fmt$(+c.amount):'')+(c.submitted?(c.payFn?' · paid Wed '+fmtDDMM(addDays(parseDate(c.payFn),16)):''):(c.planSub?' · submit on '+fmtDDMM(parseDate(c.planSub))+' → paid Wed '+fmtDDMM(claimPayFor(c.planSub).payday):''));
     div.appendChild(metaRow);
 
     // Action buttons row
@@ -8842,6 +8855,7 @@ function renderClaims(){
         if(idx>-1){
           S.claims[idx].submitted=true;
           S.claims[idx].subDate=fmtDate(today());
+          S.claims[idx].payFn=claimPayFor(fmtDate(today())).fn; delete S.claims[idx].planSub;
           saveState(); renderClaims(); try{ renderPayProjection(); }catch(e){} toast('Claim marked as submitted');
         }
       };
@@ -8899,13 +8913,22 @@ function renderClaims(){
 
 // Pay fortnight (cycle-aligned) holding a date, and the fortnights a claim could be paid in
 function fnStartFor(ds){ const a=parseDate(cycleAnchorDs()), d=parseDate(ds); return addDays(a,Math.floor(Math.round((d-a)/86400000)/14)*14); }
-function fillClaimPayFn(dateStr,chosen){
-  const sel=document.getElementById('cm-payfn'); if(!sel) return;
-  const f0=fnStartFor(dateStr||fmtDate(today()));
-  let opts=''; for(let k=0;k<6;k++){ const st=addDays(f0,14*k), en=addDays(st,13), pd=addDays(en,3), v=fmtDate(st);
-    opts+='<option value="'+v+'">'+fmtDDMM(st)+'–'+fmtDDMM(en)+' · paid Wed '+fmtDDMM(pd)+(k===0?' (same fortnight)':'')+'</option>'; }
-  if(chosen&&chosen<fmtDate(f0)) opts='<option value="'+chosen+'">'+fmtDDMM(parseDate(chosen))+'–'+fmtDDMM(addDays(parseDate(chosen),13))+'</option>'+opts;
-  sel.innerHTML=opts; sel.value=chosen&&sel.querySelector('option[value="'+chosen+'"]')?chosen:fmtDate(f0);
+// Claims are paid in the pay for the fortnight the exception sheet is submitted in.
+// Cut-off: the last day (Sunday) of that fortnight; pay day is the Wednesday after.
+function claimPayFor(subDs){ const st=fnStartFor(subDs), en=addDays(st,13); return {fn:fmtDate(st),start:st,end:en,cutoff:en,payday:addDays(en,3)}; }
+function fillClaimPayFn(dateStr){ // the claim's date changed: you can't submit before the work
+  const sd=document.getElementById('cm-subdate'); if(!sd) return;
+  if(dateStr&&(!sd.value||sd.value<dateStr)&&!document.getElementById('cm-submitted').checked) sd.value=dateStr>fmtDate(today())?dateStr:fmtDate(today());
+  updateClaimPayInfo();
+}
+function updateClaimPayInfo(){
+  const sd=document.getElementById('cm-subdate'), info=document.getElementById('cm-payinfo'), hid=document.getElementById('cm-payfn'); if(!sd||!info) return;
+  const sub=document.getElementById('cm-submitted').checked;
+  document.getElementById('cm-subdate-label').textContent=sub?'Submitted on':"I'll submit it on";
+  if(!sd.value){ info.innerHTML='Pick the date you\'ll hand in the exception sheet.'; hid.value=''; return; }
+  const P=claimPayFor(sd.value); hid.value=P.fn;
+  info.innerHTML=(sub?'✓ Paid':'Will be paid')+' in the <b>'+fmtDDMM(P.start)+'–'+fmtDDMM(P.end)+'</b> fortnight · pay day <b>Wed '+fmtDDMM(P.payday)+'</b>'+
+    (sub?'':'<br><span style="color:var(--muted);">Hand it in by <b>Sun '+fmtDDMM(P.cutoff)+'</b> for that pay. You\'ll get a reminder on the Dashboard on '+DAY3[dayIdx(parseDate(sd.value))]+' '+fmtDDMM(parseDate(sd.value))+'. Nothing is added to your pay estimate until you tick Submitted.</span>');
 }
 // Out depot (EBA 2024 cl. 78.4–78.6): stand-alone hours by depot
 const OUTDEPOT_HRS={Robina:2,Nambour:2,Gympie:2,Other:1,Relief:1};
@@ -8937,18 +8960,16 @@ function openClaimModal_real(id){
   document.getElementById('cm-job').value=c.job||'';
   document.getElementById('cm-incident').value=c.incident||'';
   document.getElementById('cm-submitted').checked=c.submitted||false;
-  document.getElementById('cm-subdate').value=c.subDate||'';
+  document.getElementById('cm-subdate').value=c.submitted?(c.subDate||fmtDate(today())):(c.planSub||(c.payFn&&c.payFn>fmtDate(fnStartFor(fmtDate(today())))?c.payFn:'')||((c.date||'')>fmtDate(today())?c.date:fmtDate(today())));
   document.getElementById('cm-amount').value=(c.amount!=null&&c.amount!=='')?c.amount:claimAmtFor(c.type||'meal',c.date||fmtDate(today()));
   document.getElementById('cm-amount').dataset.typed='';
   document.getElementById('cm-amount').dataset.auto=(c.amount!=null&&c.amount!=='')?'':'1';
   document.getElementById('cm-depot').value=c.depot||'Robina';
   document.getElementById('cm-hours').value=c.hours!=null?c.hours:'';
-  fillClaimPayFn(c.date||fmtDate(today()),c.payFn);
-  document.getElementById('cm-date').onchange=function(){ fillClaimPayFn(this.value,null); onClaimHoursChange(); refreshMealAmt(); };
-  document.getElementById('cm-payfn').onchange=onClaimHoursChange;
+  document.getElementById('cm-date').onchange=function(){ fillClaimPayFn(this.value); onClaimHoursChange(); refreshMealAmt(); };
   onClaimTypeChange();
-  toggleClaimSubDate();
   document.getElementById('cm-submitted').onchange=toggleClaimSubDate;
+  updateClaimPayInfo();
   (function(){const _m=document.getElementById('claim-modal');if(_m){_m.style.display='flex';_m.classList.add('open');}})();
 }
 function editClaim(id){ openClaimModal(id); }
@@ -8965,9 +8986,9 @@ function onClaimTypeChange(){
   (function(){const _ge=document.getElementById('cm-incident-wrap');if(_ge)_ge.style.display=need?'':'none';})();
 }
 function toggleClaimSubDate(){
-  const sub=document.getElementById('cm-submitted').checked;
-  (function(){const _ge=document.getElementById('cm-subdate-wrap');if(_ge)_ge.style.display=sub?'':'none';})();
-  if(sub&&!document.getElementById('cm-subdate').value) document.getElementById('cm-subdate').value=fmtDate(today());
+  const sub=document.getElementById('cm-submitted').checked, sd=document.getElementById('cm-subdate');
+  if(sub&&(!sd.value||sd.value>fmtDate(today()))) sd.value=fmtDate(today());
+  updateClaimPayInfo();
 }
 
 function saveClaim(){
@@ -8976,7 +8997,7 @@ function saveClaim(){
   const job=document.getElementById('cm-job').value.trim();
   const incident=document.getElementById('cm-incident').value.trim();
   const submitted=document.getElementById('cm-submitted').checked;
-  const subDate=document.getElementById('cm-subdate').value;
+  const sdV=document.getElementById('cm-subdate').value, subDate=submitted?sdV:'', planSub=submitted?'':sdV;
   const amtV=document.getElementById('cm-amount').value, amount=amtV===''?null:Math.round(parseFloat(amtV)*100)/100;
   const payFn=document.getElementById('cm-payfn').value||fmtDate(fnStartFor(date));
   if(!date){ toast('Enter a date'); return; }
@@ -8984,12 +9005,12 @@ function saveClaim(){
   if(!od&&type!=='meal'&&amount!=null&&!isNaN(amount)){ if(!S.settings.claimAmt) S.settings.claimAmt={}; S.settings.claimAmt[type]=amount; }
   if(editClaimId){
     const idx=S.claims.findIndex(c=>c.id===editClaimId);
-    if(idx>-1) S.claims[idx]={...S.claims[idx],type,date,job,incident,submitted,subDate,amount,payFn,depot,hours};
+    if(idx>-1) S.claims[idx]={...S.claims[idx],type,date,job,incident,submitted,subDate,planSub,amount,payFn,depot,hours};
   } else {
-    S.claims.push({id:uid(),type,date,job,incident,submitted,subDate,amount,payFn,depot,hours});
+    S.claims.push({id:uid(),type,date,job,incident,submitted,subDate,planSub,amount,payFn,depot,hours});
   }
   saveState(); closeClaimModal(); renderClaims(); try{ renderPayProjection(); }catch(e){}
-  toast('Claim saved'+(amount?(submitted?' · paid '+fmtDDMM(addDays(parseDate(payFn),16)):' · tick Submitted when the form is in to count it in your pay'):''));
+  toast('Claim saved · '+(submitted?'paid Wed '+fmtDDMM(addDays(parseDate(payFn),16)):(planSub?'reminder set for '+fmtDDMM(parseDate(planSub)):'not submitted yet')));
 }
 
 // ═══════════════════════════════════════════════════════════
