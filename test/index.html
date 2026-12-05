@@ -5014,8 +5014,12 @@ function cycleSummaryText(c){
 }
 function showCycleInfo(ds){ alert(cycleSummaryText(cycleHours(cycleStartFor(parseDate(ds))))); }
 // EBA 91: hours credited for a roster alteration
-// Brought forward (EBA 91.4–91.5): up to 1 hour earlier pays 1 hour; from 1 hour 1 minute, 50% of the time (owner confirmed)
-function bfCreditHrs(mins){ return mins<=0?0:(mins<=60?1:mins*0.5/60); }
+// Brought forward (EBA 91.4–91.5, owner confirmed): up to 1 hour earlier is a 1-hour PAYMENT (not cycle time);
+// from 1 hour 1 minute, 50% of the whole time is credited to the cycle
+function bfCreditHrs(mins){ return mins>60?mins*0.5/60:0; }
+function bfPaidHrs(mins){ return mins>0&&mins<=60?1:0; }
+// Minutes between a rostered and new sign-on (either way, within 12 hours)
+function altMinutes(origStart,newStart){ const o=parseTime(origStart), n=parseTime(newStart); if(o==null||n==null) return null; let d=n-o; if(d>720) d-=1440; if(d<-720) d+=1440; return Math.abs(d); }
 // Roster alterations are only paid when the change is made within 58 hours of the rostered time (91.10)
 function altNoticeOk(id){ const c=document.getElementById(id); return !c||c.checked; }
 function altCredit(kind,origStart,newStart){
@@ -5065,11 +5069,14 @@ function onAltChange(auto){
     document.getElementById('sm-alt-hint').innerHTML=b2.ok
       ?'Brought forward onto your BLP from '+b2.nextName+'\'s '+escHtml(b2.orig)+' shift:<br>• '+escHtml(b2.start)+' to midnight: <b>'+b2.onBlp+'h at the BLP rate, plus '+b2.extra+'h</b> (50%) at the BLP rate (the hours above).'+
         (b2.postMid?'<br>• Midnight to '+escHtml(b2.end)+': <b>'+b2.postMid+'h worked</b> on '+b2.nextName+', credited to your cycle.':'')+
-        '<br>• Midnight to '+escHtml(b2.orig)+': <b>'+b2.credit+'h credited</b> on '+b2.nextName+' (50% of the time brought forward).<br><b>Save</b> puts each part on the right day. Choose what happens on '+b2.nextName+' below.'
+        (b2.paid?'<br>• Midnight to '+escHtml(b2.orig)+': <b>a 1-hour payment</b> on '+b2.nextName+' (brought forward up to 1 hour; paid, not cycle time).':'<br>• Midnight to '+escHtml(b2.orig)+': <b>'+b2.credit+'h credited</b> on '+b2.nextName+' (50% of the time brought forward).')+'<br><b>Save</b> puts each part on the right day. Choose what happens on '+b2.nextName+' below.'
       :'Brought forward onto your BLP: type your start and finish above, and '+escHtml(bf.nextName)+'\'s rostered sign-on here.';
     return;
   }
   const c=altCredit(kind,timeVal('sm-alt-orig'),timeVal('sm-start'));
+  const bm=kind==='brought'?altMinutes(timeVal('sm-alt-orig'),timeVal('sm-start')):null, asPaid=bm!=null&&bm>0&&bm<=60;
+  { const cl=document.getElementById('sm-alt-credit-label'); if(cl&&!leis) cl.textContent=asPaid?'Hours paid (not cycle time)':'Hours credited'; }
+  if(asPaid){ if(auto!==false) cr.value=1; document.getElementById('sm-alt-hint').textContent='EBA 91.4: brought forward up to 1 hour is a 1-hour payment. It\'s paid, not added to your cycle hours.'+(leis?' On a leisure day it\'s paid at 175%.':''); return; }
   if(auto!==false&&c!=null) cr.value=(Math.round(c*100)/100);
   const hints={brought:'EBA 91.4–91.5: up to 1 hour earlier pays 1 hour; more than that, 50% of the time brought forward. Not sure how yours is paid? Change the hours to match your payslip.',
     deferred:'EBA 91.7: all of the first 2 hours later, plus 50% of anything beyond 2 hours.',
@@ -6631,7 +6638,7 @@ function bfOntoBlpInfoHtml(ds,earliest){
     (toMid>120?'<div style="margin-top:4px;">That\'s more than 2 hours earlier than rostered, so <b>only if you agree</b> (EBA 90.7).</div>':'')+
     '<div style="margin-top:6px;"><b>How it\'s paid</b><br>• Sign-on to midnight: at the <b>BLP rate (175%)</b>, <b>plus 50%</b> of those hours again at the BLP rate. Not credited to your cycle.<br>'+
       '• Midnight to your finish: worked time, credited to your cycle.<br>'+
-      '• Midnight to '+escHtml(nf.startStr)+' (your rostered start): <b>50% credited</b> to your cycle'+' ('+fmtH(bfCreditHrs(toMid))+(toMid<=60?', up to 1 hour pays 1 hour':'')+')'+'.</div>'+
+      (toMid<=60?'• Midnight to '+escHtml(nf.startStr)+' (your rostered start): <b>a 1-hour payment</b> (up to 1 hour brought forward; paid, not cycle time).</div>':'• Midnight to '+escHtml(nf.startStr)+' (your rostered start): <b>50% credited</b> to your cycle ('+fmtH(bfCreditHrs(toMid))+').</div>')+
     '<div style="margin-top:6px;"><b>'+nn+'</b> then becomes <b>Incoming</b>: you go back to your own link, unless you agree to work a later normal shift that day.</div>'+
     (len?'<div style="margin-top:4px;">The shift keeps its length ('+gapWords(Math.round(len/60000))+'); 9 hours is the longest.</div>':'')+
     '<button class="btn btn-sm btn-accent" style="margin-top:8px;" onclick="openBfCalcFor(\''+nextDs+'\')">⏪ Work out a bring-forward</button>'+
@@ -6664,7 +6671,7 @@ function broughtFwdCalc(ds){
   // A new sign-on more than 6 hours after the rostered time is the evening before (brought forward onto the day before)
   let diff=sm-nm; if(diff<-360) diff+=1440; if(diff>1440) diff-=1440;
   if(diff<=0){ out.innerHTML='<span style="color:var(--muted);">That isn\'t earlier than your rostered '+escHtml(f.startStr)+' sign-on. A later sign-on is "deferred" (Edit Shift → Roster alteration).</span>'; return; }
-  const credit=altNoticeOk('bf-notice')?altCredit('brought',f.startStr,v):0;
+  const credit=altNoticeOk('bf-notice')?altCredit('brought',f.startStr,v):0, paidBf=altNoticeOk('bf-notice')?bfPaidHrs(diff):0;
   const lateNote=altNoticeOk('bf-notice')?'':'<div style="color:#fca5a5;">Told more than 58 hours before, so <b>no alteration payment</b> (EBA 91.10). The hours you work are still paid as normal.</div>';
   const newStart=f.start-diff*60000, dayStart=parseDate(ds).getTime();
   const prevDs=fmtDate(addDays(parseDate(ds),-1)), pf=ruleDayFacts(prevDs);
@@ -6697,7 +6704,7 @@ function broughtFwdCalc(ds){
     const onBlp=Math.max(0,(Math.min(dayStart,finish)-newStart)/3600000), extra=altNoticeOk('bf-notice')?onBlp*0.5:0;
     const altMins=Math.max(0,Math.round((f.start-dayStart)/60000));
     const notice=altNoticeOk('bf-notice');
-    const altCred=notice?bfCreditHrs(altMins):0;
+    const altCred=notice?bfCreditHrs(altMins):0, altPaid=notice?bfPaidHrs(altMins):0;
     const postMid=Math.max(0,(finish-dayStart)/3600000);
     const fin=new Date(finish), finStr=pad(fin.getHours())+':'+pad(fin.getMinutes());
     const blpWord=parseShift(getRaw(getLinkForWeek(getMonday(parseDate(prevDs))),dayIdx(parseDate(prevDs)),prevDs)).typeKey==='slp'?'SLP':'BLP';
@@ -6705,7 +6712,8 @@ function broughtFwdCalc(ds){
       lateNote+
       '<div style="margin-top:4px;">• <b>'+escHtml(v)+' to midnight: '+r2(onBlp)+'h at the '+blpWord+' rate</b> (175%)'+(extra?', <b>plus '+r2(extra)+'h</b> (50% of it) at the '+blpWord+' rate':'')+(cph?' ≈ '+fmt$((onBlp+extra)*cph*1.75):'')+'. Not credited to your cycle.</div>'+
       (postMid>0?'<div>• <b>Midnight to '+finStr+': '+r2(postMid)+'h worked</b>, credited to your cycle.</div>':'')+
-      (altCred?'<div>• <b>Midnight to '+escHtml(f.startStr)+': '+r2(altCred)+'h credited</b> to your cycle: 50% of the '+gapWords(altMins)+' brought forward on '+ruleDayName(ds)+(altMins<=60?' (up to 1 hour pays 1 hour)':'')+' (91.4–91.5).</div>':'')+
+      (altCred?'<div>• <b>Midnight to '+escHtml(f.startStr)+': '+r2(altCred)+'h credited</b> to your cycle: 50% of the '+gapWords(altMins)+' brought forward on '+ruleDayName(ds)+' (91.4–91.5).</div>':'')+
+      (altPaid?'<div>• <b>Midnight to '+escHtml(f.startStr)+': a 1-hour payment</b>'+(cph?' ≈ '+fmt$(cph):'')+' (brought forward up to 1 hour on '+ruleDayName(ds)+'; paid, not cycle time) (91.4).</div>':'')+
       (capped?'<div style="color:#fca5a5;">The longest shift is 9 hours, so you\'d finish by <b>'+finStr+'</b>.</div>':'')+
       '<div>• '+ruleDayName(ds)+': choose <b>Incoming</b> (back to your own link) or a later normal shift you agreed to, below.</div>'+
       over2+rest+
@@ -6713,13 +6721,15 @@ function broughtFwdCalc(ds){
       '';
     { const nb=document.getElementById('bf-next'); if(nb) nb.style.display='block';
       let bt=document.getElementById('bf-rec'); if(!bt&&nb){ bt=document.createElement('button'); bt.id='bf-rec'; bt.className='btn btn-sm btn-accent'; bt.style.marginTop='8px'; bt.textContent='Record it on both days'; nb.parentNode.appendChild(bt); }
-      if(bt) bt.onclick=function(){ const late=bfNextChoice('calbf'); if(late===false){ toast('Enter the start and finish of the later shift'); return; } recordBroughtFwdOntoLeis(ds,v,finStr,f.startStr,r2(extra),r2(altCred),late); }; }
+      if(bt) bt.onclick=function(){ const late=bfNextChoice('calbf'); if(late===false){ toast('Enter the start and finish of the later shift'); return; } recordBroughtFwdOntoLeis(ds,v,finStr,f.startStr,r2(extra),r2(altCred),late,altPaid); }; }
     return;
   }
   const cap9=(f.end!=null&&f.end-newStart>9*3600000)?(function(){ const x=new Date(newStart+9*3600000); return '<div style="color:#fca5a5;">The longest shift is 9 hours, so you\'d finish by <b>'+pad(x.getHours())+':'+pad(x.getMinutes())+'</b> instead of '+escHtml(f.endStr)+'.</div>'; })():'';
   out.innerHTML='<div>Brought forward <b>'+gapWords(diff)+'</b> ('+escHtml(f.startStr)+' → '+escHtml(v)+').</div>'+lateNote+over2+cap9+
-    (leis?'<div>On a leisure day it\'s <b>paid at 175%</b> instead of credited: about <b>'+(Math.round(credit*100)/100)+'h</b>'+(cph?' (≈ '+fmt$(credit*cph*1.75)+')':'')+'.</div>'
-      :'<div>You get <b>'+(Math.round(credit*100)/100)+'h credited</b> to your cycle hours: 50% of the time brought forward'+(diff<=60?' (up to 1 hour pays 1 hour)':'')+' (EBA 91.4–91.5). It only adds to your pay if the cycle goes over its total (excess time).</div>')+
+    (!altNoticeOk('bf-notice')?''
+      :paidBf?'<div>Brought forward up to 1 hour: <b>a 1-hour payment</b>'+(cph?' (≈ '+fmt$(cph*(leis?1.75:1))+')':'')+(leis?' at 175% (leisure day)':'')+'. It\'s paid, not added to your cycle hours (EBA 91.4).</div>'
+      :leis?'<div>On a leisure day it\'s <b>paid at 175%</b> instead of credited: about <b>'+(Math.round(credit*100)/100)+'h</b>'+(cph?' (≈ '+fmt$(credit*cph*1.75)+')':'')+'.</div>'
+      :'<div>You get <b>'+(Math.round(credit*100)/100)+'h credited</b> to your cycle hours: 50% of the whole time brought forward (EBA 91.4–91.5). It only adds to your pay if the cycle goes over its total (excess time).</div>')+
     rest+
     '<div style="font-size:11px;color:var(--muted);margin-top:4px;">Only applies when the roster changes it within 58 hours, not if you asked for it (91.10).</div>'+
     '<button class="btn btn-sm btn-accent" style="margin-top:6px;" onclick="recordBroughtFwd(\''+ds+'\',\''+v+'\',\''+f.startStr+'\')">Record it in Edit Shift</button>';
@@ -6762,11 +6772,11 @@ function bfOntoLeisFromModal(){
   r.onBlp=r2(((endNext?1440:em)-sm)/60); r.extra=r2(r.onBlp*0.5);
   r.postMid=endNext?r2(em/60):0;
   r.notice=altNoticeOk('sm-alt-notice');
-  r.credit=r.notice?r2(bfCreditHrs(om)):0;
+  r.credit=r.notice?r2(bfCreditHrs(om)):0; r.paid=r.notice?bfPaidHrs(om):0;
   if(!r.notice) r.extra=0;
   return r;
 }
-function recordBroughtFwdOntoLeis(ds,newT,finT,origT,extraH,credH,late){
+function recordBroughtFwdOntoLeis(ds,newT,finT,origT,extraH,credH,late,paidH){
   if(syncRole==='partner'&&!p2EditsOwn()){ toast('Partner view — cannot edit shifts'); return; }
   const prevDs=fmtDate(addDays(parseDate(ds),-1)), pv=S.days[prevDs]||{}, cur=S.days[ds]||{};
   if((pv.start||cur.start)&&!confirm('This replaces the times already saved on '+ruleDayName(prevDs)+' and '+ruleDayName(ds)+'. Carry on?')) return;
@@ -6777,9 +6787,9 @@ function recordBroughtFwdOntoLeis(ds,newT,finT,origT,extraH,credH,late){
   S.days[prevDs]=Object.assign({},pv,{type:'blp_worked',start:newT,end:finT,alt:{kind:'brought',orig:origT,credit:extraH},notes:pv.notes?pv.notes:note});
   if(late&&late.start&&late.end){
     // A later normal shift you agreed to work on your rostered day (the swap stays a swap)
-    S.days[ds]=Object.assign({},cur,{type:cur.type==='swap'?'swap':'normal',bfType:cur.type||'',start:late.start,end:late.end,job:'',alt:{kind:'brought',orig:origT,credit:credH},notes:cur.notes?cur.notes:'Agreed later shift after working '+ruleDayName(prevDs)+' '+newT+' (brought forward)'});
+    S.days[ds]=Object.assign({},cur,{type:cur.type==='swap'?'swap':'normal',bfType:cur.type||'',start:late.start,end:late.end,job:'',alt:{kind:'brought',orig:origT,credit:credH,paid:paidH||0},notes:cur.notes?cur.notes:'Agreed later shift after working '+ruleDayName(prevDs)+' '+newT+' (brought forward)'});
   } else
-  S.days[ds]=Object.assign({},cur,{type:'incoming',bfType:cur.type||'',start:'',end:'',job:'',alt:{kind:'brought',orig:origT,credit:credH},notes:cur.notes?cur.notes:'Shift brought forward to '+ruleDayName(prevDs)+' '+newT});
+  S.days[ds]=Object.assign({},cur,{type:'incoming',bfType:cur.type||'',start:'',end:'',job:'',alt:{kind:'brought',orig:origT,credit:credH,paid:paidH||0},notes:cur.notes?cur.notes:'Shift brought forward to '+ruleDayName(prevDs)+' '+newT});
   saveState(); refreshAllScreens();
   toast('Saved on '+ruleDayName(prevDs)+' and '+ruleDayName(ds)+' ✓');
 }
@@ -7055,7 +7065,7 @@ function openShiftModal(ds){
   const alt=ov.alt||{};
   document.getElementById('sm-alt-kind').value=alt.kind||'';
   document.getElementById('sm-alt-orig').value=alt.orig||sh.time||'';
-  document.getElementById('sm-alt-credit').value=alt.credit!=null?alt.credit:'';
+  document.getElementById('sm-alt-credit').value=+alt.paid>0?alt.paid:(alt.credit!=null?alt.credit:'');
   document.getElementById('sm-alt-claim').checked=!alt.kind;
   { const nb=document.getElementById('sm-alt-notice'); if(nb) nb.checked=!(alt.noticeLate); }
   // The day a shift was brought forward from: its credit is fixed (a late shift worked today doesn't change it)
@@ -7143,7 +7153,7 @@ function saveShift(){
       const late=bfNextChoice('smbf');
       if(late===false){ toast('Enter the start and finish of the later shift on '+bf.nextName); return; }
       closeShiftModal();
-      recordBroughtFwdOntoLeis(bf.nextDs,start,end,bf.orig,+document.getElementById('sm-alt-credit').value||bf.extra,bf.credit,late);
+      recordBroughtFwdOntoLeis(bf.nextDs,start,end,bf.orig,+document.getElementById('sm-alt-credit').value||bf.extra,bf.credit,late,bf.paid);
       const o=S.days[ds]; if(o){ if(guards) o.guards=guards; if(notes) o.notes=notes; if(job) o.job=job; saveState(); }
       return;
     }
@@ -7172,6 +7182,8 @@ function saveShift(){
     const cr=parseFloat(document.getElementById('sm-alt-credit').value);
     d.alt={kind:altKind,orig:document.getElementById('sm-alt-orig').value,credit:isNaN(cr)?0:cr};
     if((altKind==='brought'||altKind==='deferred')&&!altNoticeOk('sm-alt-notice')){ d.alt.credit=0; d.alt.noticeLate=true; }
+    // Brought forward up to 1 hour: that number is a payment, not cycle time
+    else if(altKind==='brought'){ const bm=altMinutes(d.alt.orig,start); if(bm!=null&&bm>0&&bm<=60){ d.alt.paid=d.alt.credit; d.alt.credit=0; } }
   }
 
   if(type==='single_day_swap'){
@@ -9196,7 +9208,7 @@ function masterRosterHours(ds){
 }
 
 // Bumped when the pay maths changes, so saved Pay History estimates are worked out again once
-const PAY_CALC_V=9;
+const PAY_CALC_V=10;
 function calcPayProjection(offsetFortnights){
   const fn=getFortnightDates(offsetFortnights||0);
   const start=fn.start, end=fn.end;
@@ -9294,6 +9306,9 @@ function calcPayProjection(offsetFortnights){
   let altLeisHrs=0;
   for(let dd=new Date(start);dd<=end;dd=addDays(dd,1)){ const ods=fmtDate(dd), oov=S.days[ods]; if(oov&&oov.alt&&oov.alt.credit&&dayIsLeisureRoster(ods)) altLeisHrs+=+oov.alt.credit; }
   const altLeisGross=altLeisHrs*cph*1.75;
+  // Brought forward up to 1 hour: a 1-hour payment (not cycle time); 175% on a leisure day
+  let altPaidHrs=0, altPaidGross=0;
+  for(let dd=new Date(start);dd<=end;dd=addDays(dd,1)){ const ods=fmtDate(dd), oov=S.days[ods]; if(oov&&oov.alt&&+oov.alt.paid>0){ altPaidHrs+=+oov.alt.paid; altPaidGross+=+oov.alt.paid*cph*(dayIsLeisureRoster(ods)?1.75:1); } }
 
   // ── GROSS EARNINGS ──
   const guar=rates.guar;
@@ -9309,7 +9324,7 @@ function calcPayProjection(offsetFortnights){
   const alSatGross=alSatHrs*cph*0.50, alSunGross=alSunHrs*cph*1.00;  // AL on rostered weekend (EBA 67.6)
   const alWkndGross=alSatGross+alSunGross;
   const lslGross=lslHrs*cph;  // LSL at 100%, no loading — already inside the guaranteed hours, so shown but not added again
-  const totalGross=baseGross+blpGross+satGross+sunGross+phGross+phLabGross+phLabLeisGross+alWkndGross+excessGross+altLeisGross+blpSatGross+blpSunGross+blpOrdGross;
+  const totalGross=baseGross+blpGross+satGross+sunGross+phGross+phLabGross+phLabLeisGross+alWkndGross+excessGross+altLeisGross+altPaidGross+blpSatGross+blpSunGross+blpOrdGross;
 
   // ── PRE-TAX DEDUCTIONS — from customDeductions ──
   const preDeds=(S.customDeductions||[]).filter(function(d){ return d.taxType==='pre'; });
@@ -9336,7 +9351,7 @@ function calcPayProjection(offsetFortnights){
   return {
     baseGross,missing,blpHrs,blpGross,blpSatHrs,blpSatGross,blpSunHrs,blpSunGross,blpOrdHrs,blpOrdGross,satHrs,satGross,sunHrs,sunGross,
     phHrs,phGross,phLabHrs,phLabGross,phLabLeisHrs,phLabLeisGross,alWkndHrs,alWkndGross,lslHrs,lslGross,alSatHrs,alSunHrs,alSatGross,alSunGross,totalGross,
-    cyc,excessHrs,excessGross,altLeisHrs,altLeisGross,calcV:PAY_CALC_V,
+    cyc,excessHrs,excessGross,altLeisHrs,altLeisGross,altPaidHrs,altPaidGross,calcV:PAY_CALC_V,
     fleetPre,salarySac,volSuper,qri,totalPreTax,
     fnTax,mediLevy,totalTax,
     sgSuper,resc,totalSuper,
@@ -9454,6 +9469,7 @@ function renderPayProjection(){
   if(p.lslHrs>0) html+=payRow('Long Service Leave (in ord time)',p.lslHrs.toFixed(2),'100%',fmt$(p.lslGross),'var(--muted)');
   if(p.excessHrs>0) html+=payRow('Excess time (cycle over '+p.cyc.target+'h)',p.excessHrs.toFixed(2),(S.settings.excessRate||170)+'%',fmt$(p.excessGross),'var(--early)');
   if(p.altLeisHrs>0) html+=payRow('Alteration on leisure day',p.altLeisHrs.toFixed(2),'175%',fmt$(p.altLeisGross),'var(--early)');
+  if(p.altPaidHrs>0) html+=payRow('Brought forward (under 1 hour)',p.altPaidHrs.toFixed(2),'',fmt$(p.altPaidGross),'var(--early)');
   html+='<div style="font-size:11px;color:var(--muted);padding:6px 0;cursor:pointer;" onclick="showCycleInfo(\''+fmtDate(p.cyc.start)+'\')">Cycle '+fmtDDMM(p.cyc.start)+'–'+fmtDDMM(p.cyc.end)+': <b>'+fmtH(p.cyc.total)+'</b> of '+p.cyc.target+'h credited'+(p.cyc.excess>0?' · '+fmtH(p.cyc.excess)+' over (paid at the end of the cycle)':'')+' ⓘ</div>';
 
   html+='<div style="display:flex;justify-content:space-between;padding:8px 0;margin-bottom:8px;">'+
@@ -10166,6 +10182,7 @@ function renderPayHistory(){
       if(p.lslHrs>0) dhtml+=drow('Long Service Leave (in the 80h)',fmt$(p.lslGross),p.lslHrs.toFixed(2)+'h','var(--muted)');
       if(p.excessHrs>0) dhtml+=drow('Excess Time',fmt$(p.excessGross),p.excessHrs.toFixed(2)+'h · cycle over '+(p.cyc&&p.cyc.target||160)+'h','var(--early)');
       if(p.altLeisHrs>0) dhtml+=drow('Alterations on leisure days 175%',fmt$(p.altLeisGross),p.altLeisHrs.toFixed(2)+'h','var(--early)');
+      if(p.altPaidHrs>0) dhtml+=drow('Brought forward under 1 hour',fmt$(p.altPaidGross),p.altPaidHrs.toFixed(2)+'h','var(--early)');
       dhtml+=drow('Total Gross',fmt$(p.totalGross),'','var(--accent)');
 
       dhtml+='<div style="margin-top:8px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Deductions</div>';
