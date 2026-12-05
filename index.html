@@ -4811,6 +4811,12 @@ function ackRuleIssues(ds,on){
 
 // Consecutive-day count for a CBO (EBA 96.1): worked days, short-term sick and reproductive leave days count (96.4);
 // annual, long service and family/carer's leave, LWOP, MBO and CBO restart it; so do 32 hours off
+// The roster cell for a day as worked (a swapped link counts), ignoring what's been typed on the day
+function rosterRawFor(ds){
+  const d=parseDate(ds), mon=getMonday(d), ov=S.days[ds];
+  const ws=(S.swaps||[]).find(function(sw){ return sw.wc===fmtDate(mon)&&sw.scope==='week'; });
+  return getRaw(ov&&ov.swapTo&&['swap','blp_given','blp_kept'].includes(ov.type)?ov.swapTo:(ws?ws.linkReceived:getLinkForWeek(mon)),dayIdx(d),ds);
+}
 function cboDayKind(ds){
   const pl=(S.plannedLeave||[]).find(function(l){ return ds>=l.start&&ds<=(l.end||l.start); });
   if(pl) return pl.type==='sl'?'sick':'reset';
@@ -4820,7 +4826,10 @@ function cboDayKind(ds){
   if(tk==='incoming') return 'incoming';
   // A spare / available day (AM1–3, PM1–3, AFA, AFP) is a working day even before times are typed in
   const f=ruleDayFacts(ds);
-  return (f.work||f.att)?'work':'off';
+  if(f.work||f.att) return 'work';
+  // An SLP you don't work restarts the count (owner confirmed), whatever the break
+  if(parseShift(rosterRawFor(ds)).typeKey==='slp') return 'reset';
+  return 'off';
 }
 function cboDayCounts(start,days){
   const out=[]; let n=0, lastEnd=null, dayOff=false;
@@ -4834,6 +4843,13 @@ function cboDayCounts(start,days){
     if(k==='incoming'||(k==='off'&&lastEnd!=null&&lastEnd>dayStart)){ n++; out.push({ds:ds,n:n,kind:'incoming',end:lastEnd!=null?lastEnd:dayStart}); continue; }
     if(k==='off'){ dayOff=true; continue; }
     let st=dayStart, en=dayStart+86400000;
+    // A sick day counts as a day, at its rostered times (or the times typed, for part of a shift)
+    if(k==='sick'){
+      const ov=S.days[ds]||{}, rf=ruleRawFacts(ds,rosterRawFor(ds));
+      if(ov.start&&ov.end){ const a=parseTime(ov.start), b=parseTime(ov.end); st=dayStart+a*60000; en=dayStart+(b<=a?b+1440:b)*60000; }
+      else if(rf.start!=null){ st=rf.start; en=rf.end!=null?rf.end:rf.start+8*3600000; }
+      else { st=dayStart+6*3600000; en=dayStart+14*3600000; }   // spare / no times: assume a day shift
+    }
     if(k==='work'){
       const f=ruleDayFacts(ds);
       if(f.start!=null){ st=f.start; en=f.end!=null?f.end:f.start+8*3600000; }
