@@ -4927,6 +4927,14 @@ function payRatesFor(fnStart){
   if(guar<80&&fmtDate(fnStart)<nineDayFromDs()) return {cph:Math.round(cph*guar/80*1e4)/1e4,guar:80,before:true};
   return {cph:cph,guar:guar,before:false};
 }
+// Hours a day of leave counts for (taken off the balance, credited to the cycle): 8, and 8.44 from the
+// nine-day fortnight (76h over 9 days; owner confirmed from the payslip)
+function leaveDayHrs(when){ const ds=typeof when==='string'?when:fmtDate(when||today()); return ds>=nineDayFromDs()?8.44:8; }
+// Leave hours for the chargeable days in a date range (each day at its own rate)
+function leaveHoursBetween(startStr,endStr){
+  let h=0; for(let d=parseDate(startStr),e=parseDate(endStr);d<=e;d=addDays(d,1)){ const ds=fmtDate(d); if(calcChargeableDays(ds,ds)>0) h+=leaveDayHrs(ds); }
+  return Math.round(h*100)/100;
+}
 function ordHrsPerDay(when){ return fmtDate(when||today())>=nineDayFromDs()?76/9:80.43/10; }
 // A shift worked on a day off (BLP/SLP): paid on its own at the leisure rate and not credited to the
 // cycle. Either marked BLP/SLP Worked, or times typed on a day that is a BLP/SLP on the roster you're
@@ -4970,11 +4978,11 @@ function cycleHours(start){
     const d=addDays(start,i), ds=fmtDate(d), ov=S.days[ds]||null, sh=getEffectiveShift(ds);
     const onLeave=(S.plannedLeave||[]).some(function(l){ return ds>=l.start&&ds<=(l.end||l.start); });
     if(onLeave||CYCLE_LEAVE_CREDIT.includes(sh.typeKey)){
-      // Leave is credited at 8 hours a day, as payroll does (fewer if only part of a shift was taken);
-      // none on a rostered BLP/SLP
+      // Leave is credited at a leave day's hours, as payroll does (8, or 8.44 from the nine-day fortnight;
+      // fewer if only part of a shift was taken); none on a rostered BLP/SLP
       if(!dayIsLeisureRoster(ds)){
-        const part=(ov&&ov.start&&ov.end&&!onLeave)?(calcHrs(ov.start,ov.end)||0):0;
-        r.leave+=part>0?Math.min(part,8):8;
+        const part=(ov&&ov.start&&ov.end&&!onLeave)?(calcHrs(ov.start,ov.end)||0):0, full=leaveDayHrs(ds);
+        r.leave+=part>0?Math.min(part,full):full;
       }
     } else {
       const f=ruleDayFacts(ds);
@@ -4996,7 +5004,7 @@ function cycleSummaryText(c){
   return 'Cycle '+fmtDDMM(c.start)+'–'+fmtDDMM(c.end)+'\n\n'+
     'Shifts and available days: '+fmtH(c.worked)+(c.est?' (includes '+c.est+' day'+(c.est>1?'s':'')+' with no times yet, counted at the roster average of '+fmtH(avgShiftHours())+')':'')+'\n'+
     (c.blpPostMid?'  (includes '+fmtH(c.blpPostMid)+' of BLP/SLP worked after midnight into a day that isn\'t a BLP/SLP)\n':'')+
-    'Leave (8h a day): '+fmtH(c.leave)+'\n'+
+    'Leave ('+(fmtDate(c.start)>=nineDayFromDs()?'8.44h':'8h')+' a day): '+fmtH(c.leave)+'\n'+
     'Roster alterations: '+fmtH(c.alt)+'\n'+
     'Total credited: '+fmtH(c.total)+' of '+c.target+'h\n'+
     (c.excess>0?'Over by '+fmtH(c.excess)+' — paid as excess time ('+(S.settings.excessRate||170)+'%) at the end of the cycle.':'Not over '+c.target+'h, so no extra pay.')+
@@ -8869,7 +8877,7 @@ function saveClaim(){
 function renderPay(){
   if(runLeaveAuto()) saveState();
   const cph=S.settings.cph||66.50;
-  const hpd=ordHrsPerDay();
+  const hpd=leaveDayHrs();
   const alInput=document.getElementById('pay-al-input');
   const lslInput=document.getElementById('pay-lsl-input');
   const pcInput=document.getElementById('pay-pc-input');
@@ -8998,8 +9006,7 @@ function calcLeaveImpact(){
       var startStr=lv.start; var endStr=lv.end||lv.start;
       // Only count future portion
       var effectiveStart=parseDate(startStr)<now?fmtDate(now):startStr;
-      var chargeableDays=calcChargeableDays(effectiveStart,endStr);
-      var hrs=chargeableDays*8;
+      var hrs=leaveHoursBetween(effectiveStart,endStr);
       if(lv.type==='al') impact.al+=hrs;
       else impact.lsl+=hrs;
     } else if(lv.type==='sl'){
@@ -9050,12 +9057,12 @@ function runLeaveAuto(){
       });
       changed=true;
     }
-    // Annual / long service leave taken on this day: 8 hours a chargeable day (same as the projection)
+    // Annual / long service leave taken on this day: a leave day's hours (8, or 8.44 from the nine-day fortnight)
     const ov=S.days[ds];
     const lv=(S.plannedLeave||[]).find(function(l){ return (l.type==='al'||l.type==='lsl')&&ds>=l.start&&ds<=(l.end||l.start); });
     const lt=lv?lv.type:(ov&&(ov.type==='al'||ov.type==='lsl')?ov.type:null);
     if(lt&&calcChargeableDays(ds,ds)>0){
-      S.leaveAdj.push({id:uid(),leaveType:lt,type:'leave-taken',dir:'decrease',hours:8,date:ds,auto:true,
+      S.leaveAdj.push({id:uid(),leaveType:lt,type:'leave-taken',dir:'decrease',hours:leaveDayHrs(ds),date:ds,auto:true,
         reason:(lt==='al'?'Annual':'Long service')+' leave taken '+fmtDDMM(d)});
       changed=true;
     }
@@ -9759,7 +9766,7 @@ function renderPlannedLeave(){
     let impactLine='';
     if(lv.type==='al'||lv.type==='lsl'){
       const chargeable=calcChargeableDays(lv.start,lv.end||lv.start);
-      const impactHrs=chargeable*8;
+      const impactHrs=leaveHoursBetween(lv.start,lv.end||lv.start);
       impactLine='<div style="font-size:11px;color:var(--muted);margin-top:3px;">'+
         'Calendar Days: '+calDays+
         ' &nbsp;·&nbsp; Chargeable: '+chargeable+' days ('+impactHrs+'h)'+
