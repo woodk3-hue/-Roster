@@ -2240,6 +2240,23 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <label class="form-label">Incident Number</label>
       <input type="text" class="form-input" id="cm-incident" placeholder="Required for this claim type">
     </div>
+    <div id="cm-depot-wrap" class="form-row" style="display:none;">
+      <div class="form-group">
+        <label class="form-label">Depot</label>
+        <select class="form-select" id="cm-depot" onchange="onClaimDepotChange()">
+          <option value="Robina">Robina (2 hours)</option>
+          <option value="Nambour">Nambour (2 hours)</option>
+          <option value="Gympie">Gympie (2 hours)</option>
+          <option value="Other">Other depot (1 hour)</option>
+          <option value="Relief">Nambour/Gympie overnight relief (1 hour each journey)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Hours paid</label>
+        <input type="number" class="form-input" id="cm-hours" step="0.25" min="0" inputmode="decimal" oninput="onClaimHoursChange()">
+      </div>
+    </div>
+    <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot (cl. 78): a stand-alone payment at your flat hourly rate (not cycle time), when the sign-on depot is further away than your home depot. Robina, Nambour and Gympie 2 hours, or your actual travel time if it is more than 2 hours (change Hours paid). Any other depot 1 hour. Relieving at Nambour or Gympie with an overnight stay: 1 hour for the forward journey and 1 hour for the return journey (one claim for each).</div>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">Amount ($)</label>
@@ -6158,7 +6175,7 @@ function openClaimFromShift(){
   // Opens over Edit Shift (your edits stay), with the shift's date and job filled in
   const ds=shiftModalDs, job=(document.getElementById('sm-job')||{}).value||'';
   openClaimModal();
-  if(ds){ document.getElementById('cm-date').value=ds; fillClaimPayFn(ds,null); }
+  if(ds){ document.getElementById('cm-date').value=ds; fillClaimPayFn(ds,null); refreshMealAmt(); }
   if(job) document.getElementById('cm-job').value=job;
 }
 
@@ -8799,6 +8816,7 @@ function renderClaims(){
     const metaRow=document.createElement('div');
     metaRow.className='claim-meta';
     metaRow.textContent=c.date+(c.job?' · '+c.job:'')+(c.incident?' · Inc# '+c.incident:'')+(c.submitted&&c.subDate?' · Submitted '+c.subDate:'')+
+      (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?'other depot':c.depot==='Relief'?'overnight relief':c.depot)+(c.hours?' '+c.hours+'h':''):'')+
       (c.amount?' · '+fmt$(+c.amount):'')+(c.payFn?' · paid Wed '+fmtDDMM(addDays(parseDate(c.payFn),16)):'');
     div.appendChild(metaRow);
 
@@ -8889,7 +8907,23 @@ function fillClaimPayFn(dateStr,chosen){
   if(chosen&&chosen<fmtDate(f0)) opts='<option value="'+chosen+'">'+fmtDDMM(parseDate(chosen))+'–'+fmtDDMM(addDays(parseDate(chosen),13))+'</option>'+opts;
   sel.innerHTML=opts; sel.value=chosen&&sel.querySelector('option[value="'+chosen+'"]')?chosen:fmtDate(f0);
 }
-function claimAmtFor(type){ return (S.settings.claimAmt&&S.settings.claimAmt[type]!=null)?S.settings.claimAmt[type]:''; }
+// Out depot (EBA 2024 cl. 78.4–78.6): stand-alone hours by depot
+const OUTDEPOT_HRS={Robina:2,Nambour:2,Gympie:2,Other:1,Relief:1};
+function claimRateFor(payFn){ try{ return payRatesFor(parseDate(payFn||fmtDate(today()))).cph; }catch(e){ return S.settings.cph||70.0042; } }
+function onClaimDepotChange(){
+  const d=document.getElementById('cm-depot').value, h=document.getElementById('cm-hours');
+  h.value=OUTDEPOT_HRS[d]!=null?OUTDEPOT_HRS[d]:1; onClaimHoursChange();
+}
+function onClaimHoursChange(){
+  if(document.getElementById('cm-type').value!=='outdepot') return;
+  const h=parseFloat(document.getElementById('cm-hours').value)||0, a=document.getElementById('cm-amount');
+  a.value=h?(Math.round(h*claimRateFor(fmtDate(fnStartFor(document.getElementById('cm-date').value||fmtDate(today()))))*100)/100):''; a.dataset.typed='';
+}
+// Meal allowance (EBA 2024 cl. 74), by the date of the meal
+const MEAL_ALLOWANCE=[['2024-03-01',44.73],['2025-03-01',46.74],['2026-03-01',48.38],['2027-03-01',49.83]];
+function mealAllowanceFor(ds){ let a=''; MEAL_ALLOWANCE.forEach(function(r){ if((ds||fmtDate(today()))>=r[0]) a=r[1]; }); return a; }
+function claimAmtFor(type,ds){ if(type==='meal') return mealAllowanceFor(ds); return (S.settings.claimAmt&&S.settings.claimAmt[type]!=null)?S.settings.claimAmt[type]:''; }
+function refreshMealAmt(){ const a=document.getElementById('cm-amount'); if(a&&!editClaimId&&!a.dataset.typed&&document.getElementById('cm-type').value==='meal') a.value=mealAllowanceFor(document.getElementById('cm-date').value); }
 function openClaimModal(){
   if(syncRole==='partner'){ toast('Partner view — view only'); return; }
   openClaimModal_real.apply(this,arguments);
@@ -8904,10 +8938,13 @@ function openClaimModal_real(id){
   document.getElementById('cm-incident').value=c.incident||'';
   document.getElementById('cm-submitted').checked=c.submitted||false;
   document.getElementById('cm-subdate').value=c.subDate||'';
-  document.getElementById('cm-amount').value=c.amount!=null?c.amount:(id?'':claimAmtFor(c.type||'meal'));
+  document.getElementById('cm-amount').value=c.amount!=null?c.amount:(id?'':claimAmtFor(c.type||'meal',c.date||fmtDate(today())));
   document.getElementById('cm-amount').dataset.typed='';
+  document.getElementById('cm-depot').value=c.depot||'Robina';
+  document.getElementById('cm-hours').value=c.hours!=null?c.hours:'';
   fillClaimPayFn(c.date||fmtDate(today()),c.payFn);
-  document.getElementById('cm-date').onchange=function(){ fillClaimPayFn(this.value,null); };
+  document.getElementById('cm-date').onchange=function(){ fillClaimPayFn(this.value,null); onClaimHoursChange(); refreshMealAmt(); };
+  document.getElementById('cm-payfn').onchange=onClaimHoursChange;
   onClaimTypeChange();
   toggleClaimSubDate();
   document.getElementById('cm-submitted').onchange=toggleClaimSubDate;
@@ -8918,7 +8955,11 @@ function closeClaimModal(){ (function(){const _m=document.getElementById('claim-
 
 function onClaimTypeChange(){
   const t=document.getElementById('cm-type').value;
-  { const a=document.getElementById('cm-amount'); if(a&&!editClaimId&&!a.dataset.typed) a.value=claimAmtFor(t); }
+  const od=t==='outdepot';
+  document.getElementById('cm-depot-wrap').style.display=od?'':'none';
+  document.getElementById('cm-depot-hint').style.display=od?'':'none';
+  if(od){ if(!document.getElementById('cm-hours').value) onClaimDepotChange(); else onClaimHoursChange(); }
+  else { const a=document.getElementById('cm-amount'); if(a&&!editClaimId&&!a.dataset.typed) a.value=claimAmtFor(t,document.getElementById('cm-date').value); }
   const need=['meal','emergency'].includes(t);
   (function(){const _ge=document.getElementById('cm-incident-wrap');if(_ge)_ge.style.display=need?'':'none';})();
 }
@@ -8938,12 +8979,13 @@ function saveClaim(){
   const amtV=document.getElementById('cm-amount').value, amount=amtV===''?null:Math.round(parseFloat(amtV)*100)/100;
   const payFn=document.getElementById('cm-payfn').value||fmtDate(fnStartFor(date));
   if(!date){ toast('Enter a date'); return; }
-  if(amount!=null&&!isNaN(amount)){ if(!S.settings.claimAmt) S.settings.claimAmt={}; S.settings.claimAmt[type]=amount; }
+  const od=type==='outdepot', depot=od?document.getElementById('cm-depot').value:undefined, hours=od?(parseFloat(document.getElementById('cm-hours').value)||0):undefined;
+  if(!od&&type!=='meal'&&amount!=null&&!isNaN(amount)){ if(!S.settings.claimAmt) S.settings.claimAmt={}; S.settings.claimAmt[type]=amount; }
   if(editClaimId){
     const idx=S.claims.findIndex(c=>c.id===editClaimId);
-    if(idx>-1) S.claims[idx]={...S.claims[idx],type,date,job,incident,submitted,subDate,amount,payFn};
+    if(idx>-1) S.claims[idx]={...S.claims[idx],type,date,job,incident,submitted,subDate,amount,payFn,depot,hours};
   } else {
-    S.claims.push({id:uid(),type,date,job,incident,submitted,subDate,amount,payFn});
+    S.claims.push({id:uid(),type,date,job,incident,submitted,subDate,amount,payFn,depot,hours});
   }
   saveState(); closeClaimModal(); renderClaims(); try{ renderPayProjection(); }catch(e){}
   toast('Claim saved'+(amount?' · paid '+fmtDDMM(addDays(parseDate(payFn),16)):''));
@@ -9256,7 +9298,7 @@ function masterRosterHours(ds){
 }
 
 // Bumped when the pay maths changes, so saved Pay History estimates are worked out again once
-const PAY_CALC_V=12;
+const PAY_CALC_V=13;
 function calcPayProjection(offsetFortnights){
   const fn=getFortnightDates(offsetFortnights||0);
   const start=fn.start, end=fn.end;
@@ -9358,6 +9400,12 @@ function calcPayProjection(offsetFortnights){
   const fnKey0=fmtDate(start);
   const fnClaims=(S.claims||[]).filter(function(c){ return +c.amount>0&&(c.payFn||fmtDate(fnStartFor(c.date)))===fnKey0; });
   const claimsGross=fnClaims.reduce(function(t,c){ return t+(+c.amount); },0);
+  // Each claim type is its own payment line on the estimate (Out Depot, Meal Claim, ...)
+  const CLAIM_LINE_LABELS={outdepot:'Out Depot',meal:'Meal Claim',brought:'Brought Forward claim',deferred:'Deferred claim',emergency:'Emergency Working'};
+  const claimLines=[];
+  fnClaims.forEach(function(c){ const k=CLAIM_LINE_LABELS[c.type]?c.type:'other'; let L=claimLines.find(function(x){ return x.type===k; });
+    if(!L){ L={type:k,label:CLAIM_LINE_LABELS[k]||'Other claim',n:0,hrs:0,gross:0}; claimLines.push(L); }
+    L.n++; L.gross+=+c.amount; if(k==='outdepot') L.hrs+=(+c.hours||0); });
   // Brought forward up to 1 hour: a 1-hour payment (not cycle time); 175% on a leisure day
   let altPaidHrs=0, altPaidGross=0;
   for(let dd=new Date(start);dd<=end;dd=addDays(dd,1)){ const ods=fmtDate(dd), oov=S.days[ods]; if(oov&&oov.alt&&+oov.alt.paid>0){ altPaidHrs+=+oov.alt.paid; altPaidGross+=+oov.alt.paid*cph*(dayIsLeisureRoster(ods)?1.75:1); } }
@@ -9406,7 +9454,7 @@ function calcPayProjection(offsetFortnights){
   return {
     baseGross,missing,blpHrs,blpGross,blpSatHrs,blpSatGross,blpSunHrs,blpSunGross,blpOrdHrs,blpOrdGross,satHrs,satGross,sunHrs,sunGross,
     phHrs,phGross,phLabHrs,phLabGross,phLabLeisHrs,phLabLeisGross,alWkndHrs,alWkndGross,lslHrs,lslGross,alSatHrs,alSunHrs,alSatGross,alSunGross,totalGross,
-    cyc,excessHrs,excessGross,altLeisHrs,altLeisGross,altPaidHrs,altPaidGross,claimsGross,claimsN:fnClaims.length,calcV:PAY_CALC_V,
+    cyc,excessHrs,excessGross,altLeisHrs,altLeisGross,altPaidHrs,altPaidGross,claimsGross,claimsN:fnClaims.length,claimLines,calcV:PAY_CALC_V,
     fleetPre,salarySac,volSuper,qri,totalPreTax,
     fnTax,mediLevy,totalTax,
     sgSuper,oteGross,superRate,resc,totalSuper,
@@ -9525,7 +9573,8 @@ function renderPayProjection(){
   if(p.excessHrs>0) html+=payRow('Excess time (cycle over '+p.cyc.target+'h)',p.excessHrs.toFixed(2),(S.settings.excessRate||170)+'%',fmt$(p.excessGross),'var(--early)');
   if(p.altLeisHrs>0) html+=payRow('Alteration on leisure day',p.altLeisHrs.toFixed(2),'175%',fmt$(p.altLeisGross),'var(--early)');
   if(p.altPaidHrs>0) html+=payRow('Brought forward (under 1 hour)',p.altPaidHrs.toFixed(2),'',fmt$(p.altPaidGross),'var(--early)');
-  if(p.claimsGross>0) html+=payRow('Claims ('+p.claimsN+' exception sheet'+(p.claimsN>1?'s':'')+')','','',fmt$(p.claimsGross),'var(--early)');
+  if(p.claimLines) p.claimLines.forEach(function(L){ html+=payRow(L.label+(L.n>1?' ('+L.n+')':''),L.hrs?L.hrs.toFixed(2):'','',fmt$(L.gross),'var(--early)'); });
+  else if(p.claimsGross>0) html+=payRow('Claims ('+p.claimsN+' exception sheet'+(p.claimsN>1?'s':'')+')','','',fmt$(p.claimsGross),'var(--early)');
   html+='<div style="font-size:11px;color:var(--muted);padding:6px 0;cursor:pointer;" onclick="showCycleInfo(\''+fmtDate(p.cyc.start)+'\')">Cycle '+fmtDDMM(p.cyc.start)+'–'+fmtDDMM(p.cyc.end)+': <b>'+fmtH(p.cyc.total)+'</b> of '+p.cyc.target+'h credited'+(p.cyc.excess>0?' · '+fmtH(p.cyc.excess)+' over (paid at the end of the cycle)':'')+' ⓘ</div>';
 
   html+='<div style="display:flex;justify-content:space-between;padding:8px 0;margin-bottom:8px;">'+
@@ -10243,7 +10292,8 @@ function renderPayHistory(){
       if(p.excessHrs>0) dhtml+=drow('Excess Time',fmt$(p.excessGross),p.excessHrs.toFixed(2)+'h · cycle over '+(p.cyc&&p.cyc.target||160)+'h','var(--early)');
       if(p.altLeisHrs>0) dhtml+=drow('Alterations on leisure days 175%',fmt$(p.altLeisGross),p.altLeisHrs.toFixed(2)+'h','var(--early)');
       if(p.altPaidHrs>0) dhtml+=drow('Brought forward under 1 hour',fmt$(p.altPaidGross),p.altPaidHrs.toFixed(2)+'h','var(--early)');
-      if(p.claimsGross>0) dhtml+=drow('Claims',fmt$(p.claimsGross),p.claimsN+' sheet'+(p.claimsN>1?'s':''),'var(--early)');
+      if(p.claimLines) p.claimLines.forEach(function(L){ dhtml+=drow(L.label,fmt$(L.gross),L.hrs?L.hrs.toFixed(2)+'h':(L.n>1?L.n+' claims':''),'var(--early)'); });
+      else if(p.claimsGross>0) dhtml+=drow('Claims',fmt$(p.claimsGross),p.claimsN+' sheet'+(p.claimsN>1?'s':''),'var(--early)');
       dhtml+=drow('Total Gross',fmt$(p.totalGross),'','var(--accent)');
 
       dhtml+='<div style="margin-top:8px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Deductions</div>';
