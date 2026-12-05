@@ -2214,6 +2214,35 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 </div>
 
 <!-- Claim Modal -->
+<div class="modal-overlay" id="ded-modal" style="display:none;z-index:330;" onclick="if(event.target===this)closeDedModal()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="ded-modal-title" style="margin-bottom:6px;">Add deduction</div>
+    <div id="ded-modal-hint" style="font-size:12px;color:var(--muted);margin-bottom:14px;"></div>
+    <div class="form-group">
+      <label class="form-label">What is it?</label>
+      <input type="text" class="form-input" id="ded-name" list="ded-names" placeholder="e.g. Union fees" autocomplete="off">
+      <datalist id="ded-names"></datalist>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Amount each pay ($)</label>
+      <input type="number" class="form-input" id="ded-amount" step="0.01" min="0" inputmode="decimal" placeholder="0.00" style="font-size:20px;font-weight:700;">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Taken out</label>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn" id="ded-type-pre" style="flex:1;" onclick="setDedType('pre')">Before tax</button>
+        <button type="button" class="btn" id="ded-type-post" style="flex:1;" onclick="setDedType('post')">After tax</button>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px;">Before tax: e.g. salary sacrifice to super (lowers your tax). After tax: e.g. union fees, health insurance, child support. Check your payslip if unsure.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" id="ded-delete" style="color:#ef4444;" onclick="deleteDedFromModal()">Delete</button>
+      <button class="btn" onclick="closeDedModal()">Cancel</button>
+      <button class="btn btn-accent" style="flex:1;" onclick="saveDedModal()">Save</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="claim-modal" style="display:none;z-index:320;">
   <div class="modal">
     <div class="modal-handle"></div>
@@ -9286,15 +9315,46 @@ function clampLamHours(){
 
 // ── PAY CALCULATION ─────────────────────────────────────
 
-function addCustomDed(taxType){
-  if(!S.customDeductions) S.customDeductions=[];
-  S.customDeductions.push({id:uid(),name:'',amount:0,taxType:taxType});
-  saveState(); renderPayProjection();
+// Deductions are added and edited in a pop-up (the inline boxes were too small to tap)
+let dedEditId=null, dedType='pre';
+function setDedType(t){ dedType=t; ['pre','post'].forEach(function(k){ const b=document.getElementById('ded-type-'+k); if(b) b.classList.toggle('btn-accent',k===t); }); }
+function openDedModal(id,taxType){
+  if(syncRole==='partner'){ toast('Partner view — view only'); return; }
+  const d=id?(S.customDeductions||[]).find(function(x){ return x.id===id; }):null;
+  dedEditId=d?d.id:null;
+  document.getElementById('ded-modal-title').textContent=d?'Edit deduction':'Add deduction';
+  document.getElementById('ded-modal-hint').textContent='Taken out of every pay estimate. Use the amount on your payslip.';
+  document.getElementById('ded-name').value=d?d.name:'';
+  document.getElementById('ded-amount').value=d&&d.amount?(+d.amount).toFixed(2):'';
+  setDedType(d?d.taxType:(taxType||'pre'));
+  document.getElementById('ded-delete').style.display=d?'':'none';
+  const names={'Union fees':1,'Salary sacrifice (super)':1,'Health insurance':1,'Child support':1,'Social club':1};
+  (S.customDeductions||[]).forEach(function(x){ if(x.name) names[x.name]=1; });
+  document.getElementById('ded-names').innerHTML=Object.keys(names).map(function(n){ return '<option value="'+escHtml(n)+'">'; }).join('');
+  const m=document.getElementById('ded-modal'); m.style.display='flex'; m.classList.add('open');
+  setTimeout(function(){ const f=document.getElementById(d?'ded-amount':'ded-name'); if(f) f.focus(); },50);
 }
+function closeDedModal(){ const m=document.getElementById('ded-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
+function saveDedModal(){
+  const name=document.getElementById('ded-name').value.trim(), amount=Math.round((parseFloat(document.getElementById('ded-amount').value)||0)*100)/100;
+  if(!name&&!amount){ toast('Enter a name and amount'); return; }
+  if(!S.customDeductions) S.customDeductions=[];
+  if(dedEditId){ const d=S.customDeductions.find(function(x){ return x.id===dedEditId; }); if(d){ d.name=name; d.amount=amount; d.taxType=dedType; } }
+  else S.customDeductions.push({id:uid(),name:name,amount:amount,taxType:dedType});
+  saveState(); closeDedModal(); payDetailsKeepOpen=true; renderPayProjection(); toast('Deduction saved');
+}
+function deleteDedFromModal(){
+  if(!dedEditId) return closeDedModal();
+  if(!confirm('Delete this deduction?')) return;
+  S.customDeductions=(S.customDeductions||[]).filter(function(d){ return d.id!==dedEditId; });
+  saveState(); closeDedModal(); payDetailsKeepOpen=true; renderPayProjection(); toast('Deduction deleted');
+}
+let payDetailsKeepOpen=false;
+function addCustomDed(taxType){ openDedModal(null,taxType); }
 
 function removeCustomDed(id){
   S.customDeductions=(S.customDeductions||[]).filter(function(d){ return d.id!==id; });
-  saveState(); renderPayProjection();
+  saveState(); payDetailsKeepOpen=true; renderPayProjection();
 }
 
 function updateCustomDed(el){
@@ -9664,38 +9724,28 @@ function renderPayProjection(){
   const postTaxDeds=(S.customDeductions||[]).filter(function(d){ return d.taxType==='post'; });
 
   function dedRow(d){
-    return '<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)33;">'+
-      '<div style="flex:1;">'+
-        '<input type="text" value="'+d.name+'" placeholder="Deduction name" data-dedid="'+d.id+'" data-field="name"'+
-          ' onchange="updateCustomDed(this)" '+
-          ' style="background:none;border:none;border-bottom:1px dashed var(--border);color:var(--text);font-size:12px;width:100%;padding:0;outline:none;">'+
-      '</div>'+
-      '<div style="display:flex;align-items:center;gap:4px;margin-left:8px;">'+
-        '<span style="font-size:12px;color:#ef4444;">-$</span>'+
-        '<input type="number" step="0.01" min="0" value="'+d.amount.toFixed(2)+'" data-dedid="'+d.id+'" data-field="amount"'+
-          ' onchange="updateCustomDed(this)" '+
-          ' style="width:65px;background:none;border:none;border-bottom:1px dashed #ef444488;color:#ef4444;font-size:13px;font-weight:700;text-align:right;padding:0;outline:none;">'+
-        '<button data-dedid="'+d.id+'" onclick="removeCustomDed(this.getAttribute('+"'data-dedid'"+'\))"'+
-          ' style="background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:0 2px;line-height:1;">×</button>'+
-      '</div>'+
+    return '<div data-dedid="'+d.id+'" onclick="openDedModal(this.getAttribute(\'data-dedid\'))" style="display:flex;align-items:center;justify-content:space-between;padding:12px 4px;border-bottom:1px solid var(--border);cursor:pointer;">'+
+      '<div style="flex:1;font-size:14px;">'+(d.name?escHtml(d.name):'<span style="color:var(--muted);">(no name)</span>')+' <span style="font-size:11px;color:var(--accent);">✏ edit</span></div>'+
+      '<div style="font-size:14px;font-weight:700;color:#ef4444;">-'+fmt$(+d.amount||0)+'</div>'+
     '</div>';
   }
+
 
   html+='<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;margin-top:8px;">Pre-Tax Deductions</div>';
   if(preTaxDeds.length){
     preTaxDeds.forEach(function(d){ html+=dedRow(d); });
   } else {
-    html+='<div style="font-size:11px;color:var(--muted);padding:4px 0;">No pre-tax deductions — add one below</div>';
+    html+='<div style="font-size:11px;color:var(--muted);padding:4px 0;">No pre-tax deductions</div>';
   }
-  html+='<button onclick="addCustomDed(&quot;pre&quot;)" style="font-size:11px;color:var(--accent);background:none;border:none;cursor:pointer;padding:4px 0;">+ Add Pre-Tax Deduction</button>';
+  html+='<button class="btn btn-sm" onclick="addCustomDed(&quot;pre&quot;)" style="width:100%;margin:8px 0 4px;padding:12px;font-size:14px;">+ Add Pre-Tax Deduction</button>';
 
   html+='<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;margin-top:8px;">Post-Tax Deductions</div>';
   if(postTaxDeds.length){
     postTaxDeds.forEach(function(d){ html+=dedRow(d); });
   } else {
-    html+='<div style="font-size:11px;color:var(--muted);padding:4px 0;">No post-tax deductions — add one below</div>';
+    html+='<div style="font-size:11px;color:var(--muted);padding:4px 0;">No post-tax deductions</div>';
   }
-  html+='<button onclick="addCustomDed(&quot;post&quot;)" style="font-size:11px;color:var(--accent);background:none;border:none;cursor:pointer;padding:4px 0;">+ Add Post-Tax Deduction</button>';
+  html+='<button class="btn btn-sm" onclick="addCustomDed(&quot;post&quot;)" style="width:100%;margin:8px 0 4px;padding:12px;font-size:14px;">+ Add Post-Tax Deduction</button>';
 
   const totalCustomPre=preTaxDeds.reduce(function(s,d){ return s+d.amount; },0);
   const totalCustomPost=postTaxDeds.reduce(function(s,d){ return s+d.amount; },0);
@@ -9733,7 +9783,8 @@ function renderPayProjection(){
     '<div style="font-size:22px;font-weight:900;color:var(--early);">'+fmt$(p.netPay)+'</div>'+
   '</div>';
 
-  html+='<details class="show-more pay-details"><summary>Details: every line, deductions, tax and super</summary><div style="margin-top:6px;">'+detailsHtml+'</div></details>';
+  const wasOpen=payDetailsKeepOpen||!!(el.querySelector('details.pay-details')||{}).open; payDetailsKeepOpen=false;
+  html+='<details class="show-more pay-details"'+(wasOpen?' open':'')+'><summary>Details: every line, deductions, tax and super</summary><div style="margin-top:6px;">'+detailsHtml+'</div></details>';
   // Actual pay input
   const fnKey=fmtDate(p.fn.start);
   const existing=(S.payHistory||[]).find(function(ph){ return ph.fnStart===fnKey; });
