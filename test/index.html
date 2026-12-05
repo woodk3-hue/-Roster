@@ -10639,10 +10639,12 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown once after an update. Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-11-30';
+const APP_VERSION='2026-12-05';
 const WHATS_NEW=[
-  'Pay fix: the fortnight before 30/11 is now worked out at the old rate and 80 hours, so BLP, excess and weekend pay aren\'t overstated. Fortnights from 30/11 use your new rate.',
-  'Pay Settings: set Guaranteed Hrs to 76 and your new hourly rate (drivers 70.0042, guards 65.8021, or what your payslip shows), then tap Save Pay Settings. Settings that weren\'t used have been removed, and your leave now shows the right number of days.',
+  'Brought forward onto a BLP: tap the BLP (or the next working day) to see how it\'s paid and work it out, or enter it in Edit Shift with Roster alteration: Brought forward. It asks whether the next day is Incoming (back to your own link) or a later shift you agreed to.',
+  'Roster alterations: brought forward up to 1 hour is a 1-hour payment; more than 1 hour is 50% of the whole time credited to your cycle. Deferred: the first 2 hours in full, then 50%. Not paid if you were told more than 58 hours before (there\'s a tick box).',
+  'Leave and hours from 30/11: each annual or long service leave day now counts 8.44 hours. Guaranteed hours are fixed at 76 and cycles at 152 hours, and old hourly rates update automatically.',
+  'Fixes: Reset keeps your swap (Mon–Fri, Mon–Sat, single-day and BLP swaps), Edit Shift is at the top of the day panel, and Pay History is at the bottom of Stats.',
   'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
 ];
 // ═══════════════════════════════════════════════════════════
@@ -10699,7 +10701,7 @@ document.querySelectorAll('.owner-note-text').forEach(function(el){ el.textConte
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='Attention! Please check your Pay Settings for the nine-day fortnight.';
+const WHATS_NEW_ATTENTION='Attention! Pay and leave changes for the nine-day fortnight. Please read.';
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
