@@ -5014,8 +5014,8 @@ function cycleSummaryText(c){
 }
 function showCycleInfo(ds){ alert(cycleSummaryText(cycleHours(cycleStartFor(parseDate(ds))))); }
 // EBA 91: hours credited for a roster alteration
-// Brought forward (EBA 91.4–91.5): 50% of the time, at least 1 hour (owner confirmed: under an hour pays 1 hour)
-function bfCreditHrs(mins){ return mins>0?Math.max(1,mins*0.5/60):0; }
+// Brought forward (EBA 91.4–91.5): up to 1 hour earlier pays 1 hour; from 1 hour 1 minute, 50% of the time (owner confirmed)
+function bfCreditHrs(mins){ return mins<=0?0:(mins<=60?1:mins*0.5/60); }
 // Roster alterations are only paid when the change is made within 58 hours of the rostered time (91.10)
 function altNoticeOk(id){ const c=document.getElementById(id); return !c||c.checked; }
 function altCredit(kind,origStart,newStart){
@@ -5025,7 +5025,7 @@ function altCredit(kind,origStart,newStart){
   if(o==null||n==null) return null;
   let diff=n-o; if(diff>720) diff-=1440; if(diff<-720) diff+=1440;
   const m=Math.abs(diff);
-  if(kind==='brought') return bfCreditHrs(m);                 // 91.4–91.5: 50%, at least 1 hour
+  if(kind==='brought') return bfCreditHrs(m);                 // 91.4–91.5: up to 1h pays 1h, then 50%
   if(kind==='deferred') return (Math.min(m,120)+Math.max(0,m-120)*0.5)/60; // 91.7
   return null;
 }
@@ -5071,7 +5071,7 @@ function onAltChange(auto){
   }
   const c=altCredit(kind,timeVal('sm-alt-orig'),timeVal('sm-start'));
   if(auto!==false&&c!=null) cr.value=(Math.round(c*100)/100);
-  const hints={brought:'EBA 91.4–91.5: 50% of the time brought forward, at least 1 hour (less than 1 hour earlier pays 1 hour). Not sure how yours is paid? Change the hours to match your payslip.',
+  const hints={brought:'EBA 91.4–91.5: up to 1 hour earlier pays 1 hour; more than that, 50% of the time brought forward. Not sure how yours is paid? Change the hours to match your payslip.',
     deferred:'EBA 91.7: all of the first 2 hours later, plus 50% of anything beyond 2 hours.',
     cancel4:'EBA 91.11: cancelled and not re-booked within 8 hours of your rostered sign-on.',
     cancel1:'EBA 91.12: cancelled and re-booked within 8 hours of your rostered sign-on.'};
@@ -5312,7 +5312,7 @@ const RULES=[
  {g:'changes',c:'89.6',t:'Altered shifts',b:'Altered as close as possible to the original: up to 1 hour either side of sign-on, up to 30 minutes after sign-off, no longer shift (can be shorter), unless agreed. The same limits apply before posting (88 step 2).'},
  {g:'changes',c:'90.3',t:'Can\'t be contacted',b:'If you can\'t be contacted about an altered sign-on time, your original working stands. Once you have reported for duty you can\'t be deferred to a later sign-on (90.4).'},
  {g:'changes',c:'90.6',t:'Sign-on changes after posting',b:'Your sign-on can be altered earlier or later up to 3 times (including cancellations), and brought forward by no more than 2 hours unless you agree (90.7).'},
- {g:'changes',c:'91.1',t:'Alteration payments',b:'Paid when your sign-on is altered within 58 hours. Brought forward: 50% of the altered time credited, at least 1 hour (less than 1 hour earlier pays 1 hour). Not paid if the change is made more than 58 hours before. Later: all altered time up to 2 hours credited, plus 50% beyond 2 hours. On a leisure period: paid at 175%, not credited.'},
+ {g:'changes',c:'91.1',t:'Alteration payments',b:'Paid when your sign-on is altered within 58 hours. Brought forward: up to 1 hour earlier pays 1 hour; more than that, 50% of the altered time credited. Not paid if the change is made more than 58 hours before. Later: all altered time up to 2 hours credited, plus 50% beyond 2 hours. On a leisure period: paid at 175%, not credited.'},
  {g:'changes',c:'91.10',t:'Changes you ask for',b:'If your sign-on changes because you asked, there is no alteration payment.'},
  {g:'changes',c:'91.11',t:'Cancelled workings',b:'Cancelled and not re-booked within 8 hours of your original sign-on: 4 hours credited. Re-booked within 8 hours: 1 hour credited (91.12). On a leisure period: paid at 175%, not credited.'},
  {g:'changes',c:'91.23',t:'Changing jobs on the day',b:'Your job card shows your workings, but for a genuine operational need you can be directed to work other services within your rostered shift length, as long as you still get your meal break.'},
@@ -6631,7 +6631,7 @@ function bfOntoBlpInfoHtml(ds,earliest){
     (toMid>120?'<div style="margin-top:4px;">That\'s more than 2 hours earlier than rostered, so <b>only if you agree</b> (EBA 90.7).</div>':'')+
     '<div style="margin-top:6px;"><b>How it\'s paid</b><br>• Sign-on to midnight: at the <b>BLP rate (175%)</b>, <b>plus 50%</b> of those hours again at the BLP rate. Not credited to your cycle.<br>'+
       '• Midnight to your finish: worked time, credited to your cycle.<br>'+
-      '• Midnight to '+escHtml(nf.startStr)+' (your rostered start): <b>50% credited</b> to your cycle'+' ('+fmtH(bfCreditHrs(toMid))+(toMid<120?', at least 1 hour':'')+')'+'.</div>'+
+      '• Midnight to '+escHtml(nf.startStr)+' (your rostered start): <b>50% credited</b> to your cycle'+' ('+fmtH(bfCreditHrs(toMid))+(toMid<=60?', up to 1 hour pays 1 hour':'')+')'+'.</div>'+
     '<div style="margin-top:6px;"><b>'+nn+'</b> then becomes <b>Incoming</b>: you go back to your own link, unless you agree to work a later normal shift that day.</div>'+
     (len?'<div style="margin-top:4px;">The shift keeps its length ('+gapWords(Math.round(len/60000))+'); 9 hours is the longest.</div>':'')+
     '<button class="btn btn-sm btn-accent" style="margin-top:8px;" onclick="openBfCalcFor(\''+nextDs+'\')">⏪ Work out a bring-forward</button>'+
@@ -6705,7 +6705,7 @@ function broughtFwdCalc(ds){
       lateNote+
       '<div style="margin-top:4px;">• <b>'+escHtml(v)+' to midnight: '+r2(onBlp)+'h at the '+blpWord+' rate</b> (175%)'+(extra?', <b>plus '+r2(extra)+'h</b> (50% of it) at the '+blpWord+' rate':'')+(cph?' ≈ '+fmt$((onBlp+extra)*cph*1.75):'')+'. Not credited to your cycle.</div>'+
       (postMid>0?'<div>• <b>Midnight to '+finStr+': '+r2(postMid)+'h worked</b>, credited to your cycle.</div>':'')+
-      (altCred?'<div>• <b>Midnight to '+escHtml(f.startStr)+': '+r2(altCred)+'h credited</b> to your cycle: 50% of the '+gapWords(altMins)+' brought forward on '+ruleDayName(ds)+(altMins<120?' (at least 1 hour)':'')+' (91.4–91.5).</div>':'')+
+      (altCred?'<div>• <b>Midnight to '+escHtml(f.startStr)+': '+r2(altCred)+'h credited</b> to your cycle: 50% of the '+gapWords(altMins)+' brought forward on '+ruleDayName(ds)+(altMins<=60?' (up to 1 hour pays 1 hour)':'')+' (91.4–91.5).</div>':'')+
       (capped?'<div style="color:#fca5a5;">The longest shift is 9 hours, so you\'d finish by <b>'+finStr+'</b>.</div>':'')+
       '<div>• '+ruleDayName(ds)+': choose <b>Incoming</b> (back to your own link) or a later normal shift you agreed to, below.</div>'+
       over2+rest+
@@ -6719,7 +6719,7 @@ function broughtFwdCalc(ds){
   const cap9=(f.end!=null&&f.end-newStart>9*3600000)?(function(){ const x=new Date(newStart+9*3600000); return '<div style="color:#fca5a5;">The longest shift is 9 hours, so you\'d finish by <b>'+pad(x.getHours())+':'+pad(x.getMinutes())+'</b> instead of '+escHtml(f.endStr)+'.</div>'; })():'';
   out.innerHTML='<div>Brought forward <b>'+gapWords(diff)+'</b> ('+escHtml(f.startStr)+' → '+escHtml(v)+').</div>'+lateNote+over2+cap9+
     (leis?'<div>On a leisure day it\'s <b>paid at 175%</b> instead of credited: about <b>'+(Math.round(credit*100)/100)+'h</b>'+(cph?' (≈ '+fmt$(credit*cph*1.75)+')':'')+'.</div>'
-      :'<div>You get <b>'+(Math.round(credit*100)/100)+'h credited</b> to your cycle hours: 50% of the time brought forward'+(diff<120?' (at least 1 hour)':'')+' (EBA 91.4–91.5). It only adds to your pay if the cycle goes over its total (excess time).</div>')+
+      :'<div>You get <b>'+(Math.round(credit*100)/100)+'h credited</b> to your cycle hours: 50% of the time brought forward'+(diff<=60?' (up to 1 hour pays 1 hour)':'')+' (EBA 91.4–91.5). It only adds to your pay if the cycle goes over its total (excess time).</div>')+
     rest+
     '<div style="font-size:11px;color:var(--muted);margin-top:4px;">Only applies when the roster changes it within 58 hours, not if you asked for it (91.10).</div>'+
     '<button class="btn btn-sm btn-accent" style="margin-top:6px;" onclick="recordBroughtFwd(\''+ds+'\',\''+v+'\',\''+f.startStr+'\')">Record it in Edit Shift</button>';
