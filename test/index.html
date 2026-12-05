@@ -8378,9 +8378,14 @@ function renderShiftFinder(){
   const years=[curYr, curYr+1];
   const tabsEl=document.getElementById('sff-year-tabs');
   if(tabsEl){
+    // This year and next as tabs, then any later year from a list
+    let more='<select class="form-select pmf-year-more" onchange="if(this.value)setSFFYear(+this.value)" style="width:auto;display:inline-block;font-size:12px;padding:6px 26px 6px 10px;margin-left:4px;'+(sffYear>curYr+1?'border-color:var(--accent);color:var(--accent);font-weight:700;':'')+'">'+
+      '<option value="">Other year…</option>';
+    for(let y=curYr+2;y<=curYr+15;y++) more+='<option value="'+y+'"'+(y===sffYear?' selected':'')+'>'+y+'</option>';
+    more+='</select>';
     tabsEl.innerHTML=years.map(function(y){
       return '<button class="pmf-year-btn'+(y===sffYear?' active':'')+'" onclick="setSFFYear('+y+')">'+y+'</button>';
-    }).join('');
+    }).join('')+more;
   }
   const sffSel=document.getElementById('sff-type');
   const savedT=localStorage.getItem('sff_type');
@@ -8527,6 +8532,7 @@ function renderShiftFinder(){
   }
 
   el.innerHTML='<div style="font-size:11px;color:var(--muted);margin-bottom:8px;">'+weekResults.length+' week'+(weekResults.length!==1?'s':'')+(onlyUnsw?' still to swap':' found')+(hiddenN?' · '+hiddenN+' swapped or on leave hidden':'')+'</div>';
+  if(sffYear>today().getFullYear()+1) el.innerHTML+='<div style="font-size:11px;color:var(--muted);margin:-4px 0 8px;">Worked out from your current roster. A new roster before then will change these weeks.</div>';
   const leaveLabel={al:'AL',lsl:'LSL'};
 
   weekResults.forEach(function(r){
