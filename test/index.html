@@ -6726,8 +6726,9 @@ function bfNextChoice(pfx){
 // Edit Shift on a BLP/SLP with 'Brought forward': the parts of a shift moved onto it from the next day
 function bfOntoLeisFromModal(){
   const ds=shiftModalDate, nextDs=fmtDate(addDays(parseDate(ds),1)), nf=ruleDayFacts(nextDs);
-  const nextRaw=parseShift(getRaw(getLinkForWeek(getMonday(parseDate(nextDs))),dayIdx(parseDate(nextDs)),nextDs));
-  const r={nextDs:nextDs,nextName:ruleDayName(nextDs),nextRostered:nextRaw.time||nf.startStr||'',ok:false};
+  // The next day's sign-on as it stands: a time you've typed on it, else the link you're working that day (swaps included)
+  const nsh=getEffectiveShift(nextDs), nov=S.days[nextDs]||{};
+  const r={nextDs:nextDs,nextName:ruleDayName(nextDs),nextRostered:(nov.alt&&nov.alt.kind==='brought'&&nov.alt.orig)||nov.start||nsh.time||nf.startStr||'',ok:false};
   const st=timeVal('sm-start'), en=timeVal('sm-end'), orig=timeVal('sm-alt-orig');
   if(!st||!en||!orig) return r;
   const sm=parseTime(st), em=parseTime(en), om=parseTime(orig);
