@@ -2260,7 +2260,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">Amount ($)</label>
-        <input type="number" class="form-input" id="cm-amount" step="0.01" min="0" inputmode="decimal" placeholder="optional" oninput="this.dataset.typed='1'">
+        <input type="number" class="form-input" id="cm-amount" step="0.01" min="0" inputmode="decimal" placeholder="optional" oninput="this.dataset.typed='1';this.dataset.auto='';">
       </div>
       <div class="form-group">
         <label class="form-label">Paid in</label>
@@ -8917,13 +8917,13 @@ function onClaimDepotChange(){
 function onClaimHoursChange(){
   if(document.getElementById('cm-type').value!=='outdepot') return;
   const h=parseFloat(document.getElementById('cm-hours').value)||0, a=document.getElementById('cm-amount');
-  a.value=h?(Math.round(h*claimRateFor(fmtDate(fnStartFor(document.getElementById('cm-date').value||fmtDate(today()))))*100)/100):''; a.dataset.typed='';
+  a.value=h?(Math.round(h*claimRateFor(fmtDate(fnStartFor(document.getElementById('cm-date').value||fmtDate(today()))))*100)/100):''; a.dataset.typed=''; a.dataset.auto='1';
 }
 // Meal allowance (EBA 2024 cl. 74), by the date of the meal
 const MEAL_ALLOWANCE=[['2024-03-01',44.73],['2025-03-01',46.74],['2026-03-01',48.38],['2027-03-01',49.83]];
 function mealAllowanceFor(ds){ let a=''; MEAL_ALLOWANCE.forEach(function(r){ if((ds||fmtDate(today()))>=r[0]) a=r[1]; }); return a; }
 function claimAmtFor(type,ds){ if(type==='meal') return mealAllowanceFor(ds); return (S.settings.claimAmt&&S.settings.claimAmt[type]!=null)?S.settings.claimAmt[type]:''; }
-function refreshMealAmt(){ const a=document.getElementById('cm-amount'); if(a&&!editClaimId&&!a.dataset.typed&&document.getElementById('cm-type').value==='meal') a.value=mealAllowanceFor(document.getElementById('cm-date').value); }
+function refreshMealAmt(){ const a=document.getElementById('cm-amount'); if(!a||document.getElementById('cm-type').value!=='meal') return; if(a.value===''||a.dataset.auto==='1'){ a.value=mealAllowanceFor(document.getElementById('cm-date').value); a.dataset.auto='1'; a.dataset.typed=''; } }
 function openClaimModal(){
   if(syncRole==='partner'){ toast('Partner view — view only'); return; }
   openClaimModal_real.apply(this,arguments);
@@ -8938,8 +8938,9 @@ function openClaimModal_real(id){
   document.getElementById('cm-incident').value=c.incident||'';
   document.getElementById('cm-submitted').checked=c.submitted||false;
   document.getElementById('cm-subdate').value=c.subDate||'';
-  document.getElementById('cm-amount').value=c.amount!=null?c.amount:(id?'':claimAmtFor(c.type||'meal',c.date||fmtDate(today())));
+  document.getElementById('cm-amount').value=(c.amount!=null&&c.amount!=='')?c.amount:claimAmtFor(c.type||'meal',c.date||fmtDate(today()));
   document.getElementById('cm-amount').dataset.typed='';
+  document.getElementById('cm-amount').dataset.auto=(c.amount!=null&&c.amount!=='')?'':'1';
   document.getElementById('cm-depot').value=c.depot||'Robina';
   document.getElementById('cm-hours').value=c.hours!=null?c.hours:'';
   fillClaimPayFn(c.date||fmtDate(today()),c.payFn);
@@ -8959,7 +8960,7 @@ function onClaimTypeChange(){
   document.getElementById('cm-depot-wrap').style.display=od?'':'none';
   document.getElementById('cm-depot-hint').style.display=od?'':'none';
   if(od){ if(!document.getElementById('cm-hours').value) onClaimDepotChange(); else onClaimHoursChange(); }
-  else { const a=document.getElementById('cm-amount'); if(a&&!editClaimId&&!a.dataset.typed) a.value=claimAmtFor(t,document.getElementById('cm-date').value); }
+  else { const a=document.getElementById('cm-amount'); if(a&&(a.value===''||a.dataset.auto==='1')){ a.value=claimAmtFor(t,document.getElementById('cm-date').value); a.dataset.auto='1'; a.dataset.typed=''; } }
   const need=['meal','emergency'].includes(t);
   (function(){const _ge=document.getElementById('cm-incident-wrap');if(_ge)_ge.style.display=need?'':'none';})();
 }
