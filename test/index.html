@@ -2267,10 +2267,10 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <select class="form-select" id="cm-payfn"></select>
       </div>
     </div>
-    <div style="font-size:11px;color:var(--muted);margin:-6px 0 12px;">Claims are paid in the fortnight the exception sheet goes in. Pick a later pay if you'll hand it in later. The amount is added to that fortnight's pay estimate.</div>
+    <div style="font-size:11px;color:var(--muted);margin:-6px 0 12px;">Claims are paid in the fortnight the exception sheet goes in. Pick a later pay if you'll hand it in later. The amount is only added to that fortnight's pay estimate once you tick <b>Exception sheet submitted</b>: nothing is paid until the form is in.</div>
     <div class="form-group" style="display:flex;align-items:center;gap:10px;">
       <input type="checkbox" id="cm-submitted" style="width:18px;height:18px;">
-      <label for="cm-submitted" class="form-label" style="margin:0;text-transform:none;letter-spacing:0;font-size:13px;">Already submitted</label>
+      <label for="cm-submitted" class="form-label" style="margin:0;text-transform:none;letter-spacing:0;font-size:13px;">Exception sheet submitted</label>
     </div>
     <div id="cm-subdate-wrap" class="form-group" style="display:none;">
       <label class="form-label">Submission Date</label>
@@ -8817,7 +8817,7 @@ function renderClaims(){
     metaRow.className='claim-meta';
     metaRow.textContent=c.date+(c.job?' · '+c.job:'')+(c.incident?' · Inc# '+c.incident:'')+(c.submitted&&c.subDate?' · Submitted '+c.subDate:'')+
       (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?'other depot':c.depot==='Relief'?'overnight relief':c.depot)+(c.hours?' '+c.hours+'h':''):'')+
-      (c.amount?' · '+fmt$(+c.amount):'')+(c.payFn?' · paid Wed '+fmtDDMM(addDays(parseDate(c.payFn),16)):'');
+      (c.amount?' · '+fmt$(+c.amount):'')+(c.payFn?(c.submitted?' · paid Wed ':' · paid once submitted (Wed ')+fmtDDMM(addDays(parseDate(c.payFn),16))+(c.submitted?'':')'):'');
     div.appendChild(metaRow);
 
     // Action buttons row
@@ -8842,7 +8842,7 @@ function renderClaims(){
         if(idx>-1){
           S.claims[idx].submitted=true;
           S.claims[idx].subDate=fmtDate(today());
-          saveState(); renderClaims(); toast('Claim marked as submitted');
+          saveState(); renderClaims(); try{ renderPayProjection(); }catch(e){} toast('Claim marked as submitted');
         }
       };
       btnRow.appendChild(subBtn);
@@ -8856,7 +8856,7 @@ function renderClaims(){
         if(idx>-1){
           S.claims[idx].submitted=false;
           S.claims[idx].subDate='';
-          saveState(); renderClaims(); toast('Claim unmarked');
+          saveState(); renderClaims(); try{ renderPayProjection(); }catch(e){} toast('Claim unmarked');
         }
       };
       btnRow.appendChild(unsubBtn);
@@ -8988,7 +8988,7 @@ function saveClaim(){
     S.claims.push({id:uid(),type,date,job,incident,submitted,subDate,amount,payFn,depot,hours});
   }
   saveState(); closeClaimModal(); renderClaims(); try{ renderPayProjection(); }catch(e){}
-  toast('Claim saved'+(amount?' · paid '+fmtDDMM(addDays(parseDate(payFn),16)):''));
+  toast('Claim saved'+(amount?(submitted?' · paid '+fmtDDMM(addDays(parseDate(payFn),16)):' · tick Submitted when the form is in to count it in your pay'):''));
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -9398,7 +9398,11 @@ function calcPayProjection(offsetFortnights){
   const altLeisGross=altLeisHrs*cph*1.75;
   // Claims (exception sheets) with an amount, paid in the fortnight chosen for them
   const fnKey0=fmtDate(start);
-  const fnClaims=(S.claims||[]).filter(function(c){ return +c.amount>0&&(c.payFn||fmtDate(fnStartFor(c.date)))===fnKey0; });
+  // Only paid once the exception sheet is submitted
+  const fnClaimsAll=(S.claims||[]).filter(function(c){ return +c.amount>0&&(c.payFn||fmtDate(fnStartFor(c.date)))===fnKey0; });
+  const fnClaims=fnClaimsAll.filter(function(c){ return c.submitted; });
+  const claimsPending=fnClaimsAll.filter(function(c){ return !c.submitted; });
+  const claimsPendingN=claimsPending.length, claimsPendingGross=claimsPending.reduce(function(t,c){ return t+(+c.amount); },0);
   const claimsGross=fnClaims.reduce(function(t,c){ return t+(+c.amount); },0);
   // Each claim type is its own payment line on the estimate (Out Depot, Meal Claim, ...)
   const CLAIM_LINE_LABELS={outdepot:'Out Depot',meal:'Meal Claim',brought:'Brought Forward claim',deferred:'Deferred claim',emergency:'Emergency Working'};
@@ -9454,7 +9458,7 @@ function calcPayProjection(offsetFortnights){
   return {
     baseGross,missing,blpHrs,blpGross,blpSatHrs,blpSatGross,blpSunHrs,blpSunGross,blpOrdHrs,blpOrdGross,satHrs,satGross,sunHrs,sunGross,
     phHrs,phGross,phLabHrs,phLabGross,phLabLeisHrs,phLabLeisGross,alWkndHrs,alWkndGross,lslHrs,lslGross,alSatHrs,alSunHrs,alSatGross,alSunGross,totalGross,
-    cyc,excessHrs,excessGross,altLeisHrs,altLeisGross,altPaidHrs,altPaidGross,claimsGross,claimsN:fnClaims.length,claimLines,calcV:PAY_CALC_V,
+    cyc,excessHrs,excessGross,altLeisHrs,altLeisGross,altPaidHrs,altPaidGross,claimsGross,claimsN:fnClaims.length,claimLines,claimsPendingN,claimsPendingGross,calcV:PAY_CALC_V,
     fleetPre,salarySac,volSuper,qri,totalPreTax,
     fnTax,mediLevy,totalTax,
     sgSuper,oteGross,superRate,resc,totalSuper,
@@ -9575,6 +9579,7 @@ function renderPayProjection(){
   if(p.altPaidHrs>0) html+=payRow('Brought forward (under 1 hour)',p.altPaidHrs.toFixed(2),'',fmt$(p.altPaidGross),'var(--early)');
   if(p.claimLines) p.claimLines.forEach(function(L){ html+=payRow(L.label+(L.n>1?' ('+L.n+')':''),L.hrs?L.hrs.toFixed(2):'','',fmt$(L.gross),'var(--early)'); });
   else if(p.claimsGross>0) html+=payRow('Claims ('+p.claimsN+' exception sheet'+(p.claimsN>1?'s':'')+')','','',fmt$(p.claimsGross),'var(--early)');
+  if(p.claimsPendingN>0) html+='<div style="font-size:11px;color:var(--muted);margin:4px 0 6px;">Not counted: '+p.claimsPendingN+' claim'+(p.claimsPendingN>1?'s':'')+' ('+fmt$(p.claimsPendingGross)+') set for this pay, but the exception sheet isn\'t marked submitted yet. <a href="#" onclick="showScreen(\'claims\');return false;" style="color:var(--accent);">Claims</a></div>';
   html+='<div style="font-size:11px;color:var(--muted);padding:6px 0;cursor:pointer;" onclick="showCycleInfo(\''+fmtDate(p.cyc.start)+'\')">Cycle '+fmtDDMM(p.cyc.start)+'–'+fmtDDMM(p.cyc.end)+': <b>'+fmtH(p.cyc.total)+'</b> of '+p.cyc.target+'h credited'+(p.cyc.excess>0?' · '+fmtH(p.cyc.excess)+' over (paid at the end of the cycle)':'')+' ⓘ</div>';
 
   html+='<div style="display:flex;justify-content:space-between;padding:8px 0;margin-bottom:8px;">'+
