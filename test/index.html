@@ -2240,6 +2240,22 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <label class="form-label">Incident Number</label>
       <input type="text" class="form-input" id="cm-incident" placeholder="Required for this claim type">
     </div>
+    <div id="cm-depot-wrap" class="form-row" style="display:none;">
+      <div class="form-group">
+        <label class="form-label">Depot</label>
+        <select class="form-select" id="cm-depot" onchange="onClaimDepotChange()">
+          <option value="Robina">Robina (2 hours)</option>
+          <option value="Nambour">Nambour (2 hours)</option>
+          <option value="Gympie">Gympie (3 hours)</option>
+          <option value="Other">Other depot (1 hour)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Hours paid</label>
+        <input type="number" class="form-input" id="cm-hours" step="0.25" min="0" inputmode="decimal" oninput="onClaimHoursChange()">
+      </div>
+    </div>
+    <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot: a stand-alone payment at your hourly rate (not cycle time). Robina and Nambour 2 hours, Gympie 3, any other depot 1.</div>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">Amount ($)</label>
@@ -8799,6 +8815,7 @@ function renderClaims(){
     const metaRow=document.createElement('div');
     metaRow.className='claim-meta';
     metaRow.textContent=c.date+(c.job?' · '+c.job:'')+(c.incident?' · Inc# '+c.incident:'')+(c.submitted&&c.subDate?' · Submitted '+c.subDate:'')+
+      (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?'other depot':c.depot)+(c.hours?' '+c.hours+'h':''):'')+
       (c.amount?' · '+fmt$(+c.amount):'')+(c.payFn?' · paid Wed '+fmtDDMM(addDays(parseDate(c.payFn),16)):'');
     div.appendChild(metaRow);
 
@@ -8889,6 +8906,18 @@ function fillClaimPayFn(dateStr,chosen){
   if(chosen&&chosen<fmtDate(f0)) opts='<option value="'+chosen+'">'+fmtDDMM(parseDate(chosen))+'–'+fmtDDMM(addDays(parseDate(chosen),13))+'</option>'+opts;
   sel.innerHTML=opts; sel.value=chosen&&sel.querySelector('option[value="'+chosen+'"]')?chosen:fmtDate(f0);
 }
+// Out depot: stand-alone hours by depot (owner confirmed; Gympie to be checked)
+const OUTDEPOT_HRS={Robina:2,Nambour:2,Gympie:3,Other:1};
+function claimRateFor(payFn){ try{ return payRatesFor(parseDate(payFn||fmtDate(today()))).cph; }catch(e){ return S.settings.cph||70.0042; } }
+function onClaimDepotChange(){
+  const d=document.getElementById('cm-depot').value, h=document.getElementById('cm-hours');
+  h.value=OUTDEPOT_HRS[d]!=null?OUTDEPOT_HRS[d]:1; onClaimHoursChange();
+}
+function onClaimHoursChange(){
+  if(document.getElementById('cm-type').value!=='outdepot') return;
+  const h=parseFloat(document.getElementById('cm-hours').value)||0, a=document.getElementById('cm-amount');
+  a.value=h?(Math.round(h*claimRateFor(document.getElementById('cm-payfn').value)*100)/100):''; a.dataset.typed='';
+}
 function claimAmtFor(type){ return (S.settings.claimAmt&&S.settings.claimAmt[type]!=null)?S.settings.claimAmt[type]:''; }
 function openClaimModal(){
   if(syncRole==='partner'){ toast('Partner view — view only'); return; }
@@ -8906,8 +8935,11 @@ function openClaimModal_real(id){
   document.getElementById('cm-subdate').value=c.subDate||'';
   document.getElementById('cm-amount').value=c.amount!=null?c.amount:(id?'':claimAmtFor(c.type||'meal'));
   document.getElementById('cm-amount').dataset.typed='';
+  document.getElementById('cm-depot').value=c.depot||'Robina';
+  document.getElementById('cm-hours').value=c.hours!=null?c.hours:'';
   fillClaimPayFn(c.date||fmtDate(today()),c.payFn);
-  document.getElementById('cm-date').onchange=function(){ fillClaimPayFn(this.value,null); };
+  document.getElementById('cm-date').onchange=function(){ fillClaimPayFn(this.value,null); onClaimHoursChange(); };
+  document.getElementById('cm-payfn').onchange=onClaimHoursChange;
   onClaimTypeChange();
   toggleClaimSubDate();
   document.getElementById('cm-submitted').onchange=toggleClaimSubDate;
@@ -8918,7 +8950,11 @@ function closeClaimModal(){ (function(){const _m=document.getElementById('claim-
 
 function onClaimTypeChange(){
   const t=document.getElementById('cm-type').value;
-  { const a=document.getElementById('cm-amount'); if(a&&!editClaimId&&!a.dataset.typed) a.value=claimAmtFor(t); }
+  const od=t==='outdepot';
+  document.getElementById('cm-depot-wrap').style.display=od?'':'none';
+  document.getElementById('cm-depot-hint').style.display=od?'':'none';
+  if(od){ if(!document.getElementById('cm-hours').value) onClaimDepotChange(); else onClaimHoursChange(); }
+  else { const a=document.getElementById('cm-amount'); if(a&&!editClaimId&&!a.dataset.typed) a.value=claimAmtFor(t); }
   const need=['meal','emergency'].includes(t);
   (function(){const _ge=document.getElementById('cm-incident-wrap');if(_ge)_ge.style.display=need?'':'none';})();
 }
@@ -8938,12 +8974,13 @@ function saveClaim(){
   const amtV=document.getElementById('cm-amount').value, amount=amtV===''?null:Math.round(parseFloat(amtV)*100)/100;
   const payFn=document.getElementById('cm-payfn').value||fmtDate(fnStartFor(date));
   if(!date){ toast('Enter a date'); return; }
-  if(amount!=null&&!isNaN(amount)){ if(!S.settings.claimAmt) S.settings.claimAmt={}; S.settings.claimAmt[type]=amount; }
+  const od=type==='outdepot', depot=od?document.getElementById('cm-depot').value:undefined, hours=od?(parseFloat(document.getElementById('cm-hours').value)||0):undefined;
+  if(!od&&amount!=null&&!isNaN(amount)){ if(!S.settings.claimAmt) S.settings.claimAmt={}; S.settings.claimAmt[type]=amount; }
   if(editClaimId){
     const idx=S.claims.findIndex(c=>c.id===editClaimId);
-    if(idx>-1) S.claims[idx]={...S.claims[idx],type,date,job,incident,submitted,subDate,amount,payFn};
+    if(idx>-1) S.claims[idx]={...S.claims[idx],type,date,job,incident,submitted,subDate,amount,payFn,depot,hours};
   } else {
-    S.claims.push({id:uid(),type,date,job,incident,submitted,subDate,amount,payFn});
+    S.claims.push({id:uid(),type,date,job,incident,submitted,subDate,amount,payFn,depot,hours});
   }
   saveState(); closeClaimModal(); renderClaims(); try{ renderPayProjection(); }catch(e){}
   toast('Claim saved'+(amount?' · paid '+fmtDDMM(addDays(parseDate(payFn),16)):''));
