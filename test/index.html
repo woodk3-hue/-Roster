@@ -1099,6 +1099,9 @@ details.collapsible-section>summary{font-size:11px;text-transform:uppercase;lett
 .form-textarea{resize:vertical;min-height:64px;}
 .modal-footer{display:flex;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);}
 .cal-month-title{font-size:17px;font-weight:800;}
+.cal-jump-btn{background:none;border:1px solid transparent;border-radius:10px;color:var(--text);cursor:pointer;padding:2px 10px;font-family:inherit;}
+.cal-jump-btn:active,.cal-jump-btn:hover{border-color:var(--border);}
+.cal-jump-ico{font-size:12px;color:var(--accent);}
 .cal-cell.modified{border-color:var(--accent2);}
 .cal-cell.c-afa{background:rgba(124,58,237,.12);}
 .cal-cell.c-sl{background:rgba(3,105,161,.12);}
@@ -1370,7 +1373,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <div class="cal-nav">
     <button class="btn btn-icon btn-sm" onclick="calNav(-1)">&#8249;</button>
     <div style="text-align:center;">
-      <div class="cal-month-title" id="cal-title">—</div>
+      <button type="button" class="cal-month-title cal-jump-btn" onclick="openCalJump()" aria-label="Go to a month"><span id="cal-title">—</span> <span class="cal-jump-ico">▾</span></button>
       <div style="font-size:10px;color:var(--muted);" id="cal-wc-info">—</div>
   <div id="cal-pm-status" style="display:none;font-size:11px;font-weight:700;margin-top:2px;"></div>
     </div>
@@ -2222,6 +2225,23 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 </div>
 
 <!-- Claim Modal -->
+<div class="modal-overlay" id="caljump-modal" style="display:none;z-index:330;" onclick="if(event.target===this)closeCalJump()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" style="margin-bottom:6px;">Go to a month</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">See what you're working any month, e.g. December 2029 for Christmas.</div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Month</label><select class="form-select" id="caljump-month"></select></div>
+      <div class="form-group"><label class="form-label">Year</label><select class="form-select" id="caljump-year"></select></div>
+    </div>
+    <div id="caljump-note" style="font-size:11px;color:var(--muted);margin:-4px 0 12px;">Months well ahead are worked out from your current roster. A new roster will change them.</div>
+    <div class="modal-footer">
+      <button class="btn" onclick="calToday();closeCalJump();">This month</button>
+      <button class="btn" onclick="closeCalJump()">Cancel</button>
+      <button class="btn btn-accent" style="flex:1;" onclick="goCalJump()">Go</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="ded-modal" style="display:none;z-index:330;" onclick="if(event.target===this)closeDedModal()">
   <div class="modal">
     <div class="modal-handle"></div>
@@ -6305,7 +6325,23 @@ function toggleLegend(){
   if(arrow) arrow.textContent=open?'▸':'▾';
 }
 
-function calToday(){ calMonthOffset=0; renderCal(); }
+function calToday(){ calMonthOffset=0; try{ sessionStorage.setItem('resume_cal_month','0'); }catch(e){} closeDayPanel(); renderCal(); }
+// Jump to any month and year (tap the month name)
+function openCalJump(){
+  const now=today(), ref=new Date(now.getFullYear(),now.getMonth()+calMonthOffset,1);
+  const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('caljump-month').innerHTML=MN.map(function(m,i){ return '<option value="'+i+'"'+(i===ref.getMonth()?' selected':'')+'>'+m+'</option>'; }).join('');
+  let yo=''; for(let y=now.getFullYear()-3;y<=now.getFullYear()+15;y++) yo+='<option value="'+y+'"'+(y===ref.getFullYear()?' selected':'')+'>'+y+'</option>';
+  document.getElementById('caljump-year').innerHTML=yo;
+  const m=document.getElementById('caljump-modal'); m.style.display='flex'; m.classList.add('open');
+}
+function closeCalJump(){ const m=document.getElementById('caljump-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
+function goCalJump(){
+  const now=today(), y=+document.getElementById('caljump-year').value, mo=+document.getElementById('caljump-month').value;
+  calMonthOffset=(y-now.getFullYear())*12+(mo-now.getMonth());
+  try{ sessionStorage.setItem('resume_cal_month',String(calMonthOffset)); }catch(e){}
+  closeCalJump(); closeDayPanel(); renderCal();
+}
 
 function renderCal(){
   otherProfileCache=localStorage.getItem('partner_on_cal')!=='0'?loadOtherProfile():null;
