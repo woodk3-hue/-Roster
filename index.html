@@ -1079,6 +1079,14 @@ details.show-more>summary{cursor:pointer;list-style:none;font-size:12px;font-wei
 details.show-more>summary::-webkit-details-marker{display:none;}
 details.show-more>summary::before{content:'▸ ';}
 details.show-more[open]>summary::before{content:'▾ ';}
+/* Pay estimate: Details is a button; what's inside is listed beside it */
+details.pay-details>summary{display:flex;align-items:center;gap:10px;padding:4px 0;}
+details.pay-details>summary::before,details.pay-details[open]>summary::before{content:none;}
+details.pay-details .pd-btn{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:10px;border:1px solid var(--accent);color:var(--accent);background:rgba(245,158,11,.10);font-size:14px;font-weight:800;}
+details.pay-details .pd-btn::after{content:'▾';transition:transform .15s;}
+details.pay-details[open] .pd-btn{background:var(--accent);color:#111;}
+details.pay-details[open] .pd-btn::after{transform:rotate(180deg);}
+details.pay-details .pd-sub{font-size:12px;font-weight:600;color:var(--muted);line-height:1.3;}
 details.collapsible-section>summary{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:8px;}
 
 /* Job card text keeps its printed columns; scroll sideways on narrow phones */
@@ -1091,6 +1099,9 @@ details.collapsible-section>summary{font-size:11px;text-transform:uppercase;lett
 .form-textarea{resize:vertical;min-height:64px;}
 .modal-footer{display:flex;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);}
 .cal-month-title{font-size:17px;font-weight:800;}
+.cal-jump-btn{background:none;border:1px solid transparent;border-radius:10px;color:var(--text);cursor:pointer;padding:2px 10px;font-family:inherit;}
+.cal-jump-btn:active,.cal-jump-btn:hover{border-color:var(--border);}
+.cal-jump-ico{font-size:12px;color:var(--accent);}
 .cal-cell.modified{border-color:var(--accent2);}
 .cal-cell.c-afa{background:rgba(124,58,237,.12);}
 .cal-cell.c-sl{background:rgba(3,105,161,.12);}
@@ -1362,7 +1373,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <div class="cal-nav">
     <button class="btn btn-icon btn-sm" onclick="calNav(-1)">&#8249;</button>
     <div style="text-align:center;">
-      <div class="cal-month-title" id="cal-title">—</div>
+      <button type="button" class="cal-month-title cal-jump-btn" onclick="openCalJump()" aria-label="Go to a month"><span id="cal-title">—</span> <span class="cal-jump-ico">▾</span></button>
       <div style="font-size:10px;color:var(--muted);" id="cal-wc-info">—</div>
   <div id="cal-pm-status" style="display:none;font-size:11px;font-weight:700;margin-top:2px;"></div>
     </div>
@@ -2214,6 +2225,23 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 </div>
 
 <!-- Claim Modal -->
+<div class="modal-overlay" id="caljump-modal" style="display:none;z-index:330;" onclick="if(event.target===this)closeCalJump()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" style="margin-bottom:6px;">Go to a month</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">See what you're working any month, e.g. December 2029 for Christmas.</div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Month</label><select class="form-select" id="caljump-month"></select></div>
+      <div class="form-group"><label class="form-label">Year</label><select class="form-select" id="caljump-year"></select></div>
+    </div>
+    <div id="caljump-note" style="font-size:11px;color:var(--muted);margin:-4px 0 12px;">Months well ahead are worked out from your current roster. A new roster will change them.</div>
+    <div class="modal-footer">
+      <button class="btn" onclick="calToday();closeCalJump();">This month</button>
+      <button class="btn" onclick="closeCalJump()">Cancel</button>
+      <button class="btn btn-accent" style="flex:1;" onclick="goCalJump()">Go</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="ded-modal" style="display:none;z-index:330;" onclick="if(event.target===this)closeDedModal()">
   <div class="modal">
     <div class="modal-handle"></div>
@@ -6297,7 +6325,23 @@ function toggleLegend(){
   if(arrow) arrow.textContent=open?'▸':'▾';
 }
 
-function calToday(){ calMonthOffset=0; renderCal(); }
+function calToday(){ calMonthOffset=0; try{ sessionStorage.setItem('resume_cal_month','0'); }catch(e){} closeDayPanel(); renderCal(); }
+// Jump to any month and year (tap the month name)
+function openCalJump(){
+  const now=today(), ref=new Date(now.getFullYear(),now.getMonth()+calMonthOffset,1);
+  const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('caljump-month').innerHTML=MN.map(function(m,i){ return '<option value="'+i+'"'+(i===ref.getMonth()?' selected':'')+'>'+m+'</option>'; }).join('');
+  let yo=''; for(let y=now.getFullYear()-3;y<=now.getFullYear()+15;y++) yo+='<option value="'+y+'"'+(y===ref.getFullYear()?' selected':'')+'>'+y+'</option>';
+  document.getElementById('caljump-year').innerHTML=yo;
+  const m=document.getElementById('caljump-modal'); m.style.display='flex'; m.classList.add('open');
+}
+function closeCalJump(){ const m=document.getElementById('caljump-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
+function goCalJump(){
+  const now=today(), y=+document.getElementById('caljump-year').value, mo=+document.getElementById('caljump-month').value;
+  calMonthOffset=(y-now.getFullYear())*12+(mo-now.getMonth());
+  try{ sessionStorage.setItem('resume_cal_month',String(calMonthOffset)); }catch(e){}
+  closeCalJump(); closeDayPanel(); renderCal();
+}
 
 function renderCal(){
   otherProfileCache=localStorage.getItem('partner_on_cal')!=='0'?loadOtherProfile():null;
@@ -8378,9 +8422,14 @@ function renderShiftFinder(){
   const years=[curYr, curYr+1];
   const tabsEl=document.getElementById('sff-year-tabs');
   if(tabsEl){
+    // This year and next as tabs, then any later year from a list
+    let more='<select class="form-select pmf-year-more" onchange="if(this.value)setSFFYear(+this.value)" style="width:auto;display:inline-block;font-size:12px;padding:6px 26px 6px 10px;margin-left:4px;'+(sffYear>curYr+1?'border-color:var(--accent);color:var(--accent);font-weight:700;':'')+'">'+
+      '<option value="">Other year…</option>';
+    for(let y=curYr+2;y<=curYr+15;y++) more+='<option value="'+y+'"'+(y===sffYear?' selected':'')+'>'+y+'</option>';
+    more+='</select>';
     tabsEl.innerHTML=years.map(function(y){
       return '<button class="pmf-year-btn'+(y===sffYear?' active':'')+'" onclick="setSFFYear('+y+')">'+y+'</button>';
-    }).join('');
+    }).join('')+more;
   }
   const sffSel=document.getElementById('sff-type');
   const savedT=localStorage.getItem('sff_type');
@@ -8527,6 +8576,7 @@ function renderShiftFinder(){
   }
 
   el.innerHTML='<div style="font-size:11px;color:var(--muted);margin-bottom:8px;">'+weekResults.length+' week'+(weekResults.length!==1?'s':'')+(onlyUnsw?' still to swap':' found')+(hiddenN?' · '+hiddenN+' swapped or on leave hidden':'')+'</div>';
+  if(sffYear>today().getFullYear()+1) el.innerHTML+='<div style="font-size:11px;color:var(--muted);margin:-4px 0 8px;">Worked out from your current roster. A new roster before then will change these weeks.</div>';
   const leaveLabel={al:'AL',lsl:'LSL'};
 
   weekResults.forEach(function(r){
@@ -9784,7 +9834,7 @@ function renderPayProjection(){
   '</div>';
 
   const wasOpen=payDetailsKeepOpen||!!(el.querySelector('details.pay-details')||{}).open; payDetailsKeepOpen=false;
-  html+='<details class="show-more pay-details"'+(wasOpen?' open':'')+'><summary>Details: every line, deductions, tax and super</summary><div style="margin-top:6px;">'+detailsHtml+'</div></details>';
+  html+='<details class="show-more pay-details"'+(wasOpen?' open':'')+'><summary><span class="pd-btn">Details</span><span class="pd-sub">every line, deductions, tax and super</span></summary><div style="margin-top:6px;">'+detailsHtml+'</div></details>';
   // Actual pay input
   const fnKey=fmtDate(p.fn.start);
   const existing=(S.payHistory||[]).find(function(ph){ return ph.fnStart===fnKey; });
@@ -9797,8 +9847,8 @@ function renderPayProjection(){
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">'+
       '<span style="color:var(--muted);font-size:14px;">$</span>'+
       '<input type="number" id="actual-pay-input" step="0.01" min="0" value="'+(actualVal||'')+'" placeholder="Enter actual net pay" '+
-        'style="flex:1;background:none;border:none;border-bottom:1px dashed var(--border);color:var(--text);font-size:18px;font-weight:800;padding:0;outline:none;">'+
-      '<button onclick="saveActualPay()" class="btn btn-sm btn-accent">Save</button>'+
+        'style="flex:1;min-width:0;width:100%;background:none;border:none;border-bottom:1px dashed var(--border);color:var(--text);font-size:18px;font-weight:800;padding:0;outline:none;">'+
+      '<button onclick="saveActualPay()" class="btn btn-sm btn-accent" style="flex-shrink:0;">Save</button>'+
     '</div>'+
     (diff!==null?'<div style="font-size:12px;color:'+diffColour+';">Difference: '+diffStr+' vs projection</div>':'')+
   '</div>';
