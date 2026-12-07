@@ -2326,7 +2326,8 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <input type="text" class="form-input" id="cm-depot-name" list="cm-depot-names" placeholder="e.g. Shorncliffe" autocomplete="off">
       <datalist id="cm-depot-names"></datalist>
     </div>
-    <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot (cl. 78): a stand-alone payment at your flat hourly rate (not cycle time), when the sign-on depot is further away than your home depot. Robina, Nambour and Gympie 2 hours, or your actual travel time if it is more than 2 hours (change Hours paid). Any other depot 1 hour. Relieving at Nambour or Gympie with an overnight stay: 1 hour for the forward journey and 1 hour for the return journey (one claim for each).</div>
+    <div id="cm-od-rate" style="display:none;font-size:12px;font-weight:700;color:var(--accent);margin:-6px 0 10px;"></div>
+    <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot (cl. 78): a stand-alone payment at your flat hourly rate for the day (the BLP rate, 175%, on a BLP/SLP you work), not cycle time, when the sign-on depot is further away than your home depot. Robina, Nambour and Gympie 2 hours, or your actual travel time if it is more than 2 hours (change Hours paid). Any other depot 1 hour. Relieving at Nambour or Gympie with an overnight stay: 1 hour for the forward journey and 1 hour for the return journey (one claim for each).</div>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">Amount ($)</label>
@@ -9101,10 +9102,15 @@ function onClaimDepotChange(){
   const d=document.getElementById('cm-depot').value, h=document.getElementById('cm-hours');
   h.value=OUTDEPOT_HRS[d]!=null?OUTDEPOT_HRS[d]:1; onClaimHoursChange();
 }
+// Out depot travel is paid at the rate for the day: on a BLP/SLP you work, the BLP rate (175%)
+function outDepotMult(ds){ try{ return dayIsLeisureRoster(ds)?1.75:1; }catch(e){ return 1; } }
 function onClaimHoursChange(){
-  if(document.getElementById('cm-type').value!=='outdepot') return;
+  const rt=document.getElementById('cm-od-rate');
+  if(document.getElementById('cm-type').value!=='outdepot'){ if(rt) rt.style.display='none'; return; }
+  const ds=document.getElementById('cm-date').value||fmtDate(today()), m=outDepotMult(ds);
   const h=parseFloat(document.getElementById('cm-hours').value)||0, a=document.getElementById('cm-amount');
-  a.value=h?(Math.round(h*claimRateFor(fmtDate(fnStartFor(document.getElementById('cm-date').value||fmtDate(today()))))*100)/100):''; a.dataset.typed=''; a.dataset.auto='1';
+  a.value=h?(Math.round(h*claimRateFor(fmtDate(fnStartFor(ds)))*m*100)/100):''; a.dataset.typed=''; a.dataset.auto='1';
+  if(rt){ rt.style.display=m>1?'':'none'; rt.textContent='This day is a BLP/SLP on your roster, so the travel time is paid at the BLP rate (175%).'; }
 }
 // Meal allowance (EBA 2024 cl. 74), by the date of the meal
 const MEAL_ALLOWANCE=[['2024-03-01',44.73],['2025-03-01',46.74],['2026-03-01',48.38],['2027-03-01',49.83]];
@@ -9146,6 +9152,7 @@ function onClaimTypeChange(){
   document.getElementById('cm-depot-wrap').style.display=od?'':'none';
   document.getElementById('cm-depot-hint').style.display=od?'':'none';
   showDepotName();
+  if(!od){ const rt=document.getElementById('cm-od-rate'); if(rt) rt.style.display='none'; }
   if(od){ if(!document.getElementById('cm-hours').value) onClaimDepotChange(); else onClaimHoursChange(); }
   else { const a=document.getElementById('cm-amount'); if(a&&(a.value===''||a.dataset.auto==='1')){ a.value=claimAmtFor(t,document.getElementById('cm-date').value); a.dataset.auto='1'; a.dataset.typed=''; } }
   const need=['meal','emergency'].includes(t);

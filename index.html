@@ -1,6 +1,14 @@
 <!DOCTYPE html>
+<!--
+  Shift Roster — © 2025–2026 K. Wood. All rights reserved.
+  Made by K. Wood. The original is at https://myshiftroster.app/ (and https://woodk3-hue.github.io/-Roster/)
+  You may use the app. Copying, changing, re-hosting or sharing this code, in whole or in part,
+  without written permission is not allowed.
+-->
 <html lang="en-AU">
 <head>
+<meta name="author" content="K. Wood">
+<meta name="copyright" content="© 2025–2026 K. Wood. All rights reserved.">
 <script>
 // TEST COPY: the same file served from /test/ keeps all of its saved data apart from the real
 // app (both live on the same website, so they would otherwise share it). See CLAUDE.md.
@@ -1257,7 +1265,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <div style="font-size:12px;color:var(--muted);margin:4px 0 8px;">If your partner uses Shift Roster with Family Sync, you only need their sync PIN — no roster PDF or link.</div>
       <button class="btn" onclick="setupAsPartner()">👀 Connect as Person 2</button>
     </div>
-    <div class="credit-mark" style="margin-top:32px;">Made by K. Wood with Claude</div>
+    <div class="credit-mark" style="margin-top:32px;">Made by K. Wood with Claude<br><span style="font-size:10px;opacity:.8;">© 2025–2026 K. Wood. All rights reserved.</span></div>
   </div>
 </div>
 
@@ -2036,7 +2044,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <!-- ADMIN SECTION — hidden tap trigger -->
   <div id="admin-trigger" onclick="handleAdminTap()" style="text-align:center;padding:8px;cursor:pointer;user-select:none;">
     <span style="font-size:10px;color:rgba(255,255,255,0.1);">v2.0</span>
-    <div class="credit-mark">Made by K. Wood with Claude</div>
+    <div class="credit-mark">Made by K. Wood with Claude<br><span style="font-size:10px;opacity:.8;">© 2025–2026 K. Wood. All rights reserved. Please don't copy or re-host this app.</span></div>
   </div>
 
   <div id="admin-section" style="display:none;">
@@ -2318,7 +2326,8 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <input type="text" class="form-input" id="cm-depot-name" list="cm-depot-names" placeholder="e.g. Shorncliffe" autocomplete="off">
       <datalist id="cm-depot-names"></datalist>
     </div>
-    <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot (cl. 78): a stand-alone payment at your flat hourly rate (not cycle time), when the sign-on depot is further away than your home depot. Robina, Nambour and Gympie 2 hours, or your actual travel time if it is more than 2 hours (change Hours paid). Any other depot 1 hour. Relieving at Nambour or Gympie with an overnight stay: 1 hour for the forward journey and 1 hour for the return journey (one claim for each).</div>
+    <div id="cm-od-rate" style="display:none;font-size:12px;font-weight:700;color:var(--accent);margin:-6px 0 10px;"></div>
+    <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot (cl. 78): a stand-alone payment at your flat hourly rate for the day (the BLP rate, 175%, on a BLP/SLP you work), not cycle time, when the sign-on depot is further away than your home depot. Robina, Nambour and Gympie 2 hours, or your actual travel time if it is more than 2 hours (change Hours paid). Any other depot 1 hour. Relieving at Nambour or Gympie with an overnight stay: 1 hour for the forward journey and 1 hour for the return journey (one claim for each).</div>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">Amount ($)</label>
@@ -3487,9 +3496,30 @@ function checkPin(){
 
 // Anonymous usage check-in (once a day): a random device ID, the date, Driver/Guard and the
 // website address the app runs from (so copies hosted elsewhere show up). No name or roster data.
+// The app's real homes: the GitHub address (under /-Roster/) and its own address, myshiftroster.app
+// (with Cloudflare's myshiftroster.pages.dev and its preview addresses)
+const OWN_HOSTS=['woodk3-hue.github.io','myshiftroster.app','www.myshiftroster.app'];
+function appIsCopy(){
+  const h=location.hostname;
+  if(h==='woodk3-hue.github.io') return !/^\/-Roster\//.test(location.pathname);
+  if(h==='myshiftroster.app'||h==='www.myshiftroster.app'||/(^|\.)myshiftroster\.pages\.dev$/.test(h)) return false;
+  return true;
+}
+// A copy running anywhere else shows who made the app and where the real one is (works offline too)
+function showCopyNotice(){
+  try{
+    if(!appIsCopy()||/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+    if(document.getElementById('copy-notice')) return;
+    const d=document.createElement('div'); d.id='copy-notice';
+    d.style.cssText='position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:99999;background:#7f1d1d;color:#fff;border:1px solid #ef4444;border-radius:10px;padding:8px 12px;font:600 12px/1.4 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.4);';
+    d.innerHTML='⚠ This is an unofficial copy of Shift Roster, which is © K. Wood. The real app, kept up to date and checked, is at <a href="https://woodk3-hue.github.io/-Roster/" style="color:#fde68a;">woodk3-hue.github.io/-Roster</a>';
+    document.body.appendChild(d);
+  }catch(e){}
+}
 function registerUser(){
   try{
-    if(window.IS_TEST_BUILD) return; // testing is not real usage
+    const copy=appIsCopy();
+    if(window.IS_TEST_BUILD&&!copy) return; // testing is not real usage (a copy's test page still reports)
     const todayStr=fmtDate(today());
     if(localStorage.getItem('usage_ping_day')===todayStr) return;
     if(!initFirebase()) return;
@@ -3499,6 +3529,7 @@ function registerUser(){
     const ref=db.ref('usage/'+deviceId);
     ref.once('value',function(snap){
       const data={lastSeen:todayStr,role:S.myRole||'driver',host:location.hostname||'file'};
+      if(copy) data.copyAt=((location.protocol==='file:'?'file://':'')+(location.host||'')+location.pathname).slice(0,200); // where the copy runs
       if(localStorage.getItem('usage_owner')==='1') data.owner=true; // the app owner's phone isn't counted
       if(!snap.exists()) data.firstSeen=todayStr;
       ref.update(data).then(function(){ localStorage.setItem('usage_ping_day',todayStr); });
@@ -3537,7 +3568,17 @@ function adminShowUsers(){
       const active30=rows.filter(function(u){ return daysAgo(u.lastSeen)<=30; }).length;
       const count=function(field){ const m={}; rows.forEach(function(u){ const k=u[field]||'?'; m[k]=(m[k]||0)+1; }); return m; };
       const list=function(m){ return Object.keys(m).sort(function(a,b){ return m[b]-m[a]; }).map(function(k){ return '<div>'+k+': <b>'+m[k]+'</b></div>'; }).join(''); };
-      el.innerHTML='<div style="font-size:14px;font-weight:700;margin-bottom:6px;">'+rows.length+' phones have used the app</div>'+
+      // Copies: any phone checking in from somewhere other than your website
+      const copies={};
+      real.forEach(function(u){ const at=u.copyAt||((u.host&&OWN_HOSTS.indexOf(u.host)<0&&!/(^|\.)myshiftroster\.pages\.dev$/.test(u.host))?u.host:''); if(!at) return;
+        const c=copies[at]||(copies[at]={n:0,last:'',first:''}); c.n++; if((u.lastSeen||'')>c.last) c.last=u.lastSeen||''; if(!c.first||(u.firstSeen||'9')<c.first) c.first=u.firstSeen||''; });
+      const ck=Object.keys(copies).sort(function(a,b){ return copies[b].n-copies[a].n; });
+      const copyHtml=ck.length?'<div style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.5);">'+
+          '<div style="font-weight:800;color:#ef4444;margin-bottom:4px;">⚠ Copies of your app found</div>'+
+          ck.map(function(k){ const c=copies[k]; return '<div style="font-size:12px;margin-top:4px;"><b>'+escHtml(k)+'</b><br>'+c.n+' phone'+(c.n>1?'s':'')+(c.first?' · first seen '+c.first:'')+(c.last?' · last seen '+c.last:'')+'</div>'; }).join('')+
+          '<div style="font-size:10px;color:var(--muted);margin-top:6px;">"file://" means someone saved the page and opened it on their own device. Only shows copies that kept this check-in.</div></div>'
+        :'<div style="margin-bottom:12px;font-size:12px;color:#16a34a;">✓ No copies of your app have checked in from another website.</div>';
+      el.innerHTML=copyHtml+'<div style="font-size:14px;font-weight:700;margin-bottom:6px;">'+rows.length+' phones have used the app</div>'+
         '<div>Active in the last 7 days: <b>'+active7+'</b></div>'+
         '<div>Active in the last 30 days: <b>'+active30+'</b></div>'+
         '<div style="margin-top:10px;font-weight:700;">By role</div>'+list(count('role'))+
@@ -9061,10 +9102,15 @@ function onClaimDepotChange(){
   const d=document.getElementById('cm-depot').value, h=document.getElementById('cm-hours');
   h.value=OUTDEPOT_HRS[d]!=null?OUTDEPOT_HRS[d]:1; onClaimHoursChange();
 }
+// Out depot travel is paid at the rate for the day: on a BLP/SLP you work, the BLP rate (175%)
+function outDepotMult(ds){ try{ return dayIsLeisureRoster(ds)?1.75:1; }catch(e){ return 1; } }
 function onClaimHoursChange(){
-  if(document.getElementById('cm-type').value!=='outdepot') return;
+  const rt=document.getElementById('cm-od-rate');
+  if(document.getElementById('cm-type').value!=='outdepot'){ if(rt) rt.style.display='none'; return; }
+  const ds=document.getElementById('cm-date').value||fmtDate(today()), m=outDepotMult(ds);
   const h=parseFloat(document.getElementById('cm-hours').value)||0, a=document.getElementById('cm-amount');
-  a.value=h?(Math.round(h*claimRateFor(fmtDate(fnStartFor(document.getElementById('cm-date').value||fmtDate(today()))))*100)/100):''; a.dataset.typed=''; a.dataset.auto='1';
+  a.value=h?(Math.round(h*claimRateFor(fmtDate(fnStartFor(ds)))*m*100)/100):''; a.dataset.typed=''; a.dataset.auto='1';
+  if(rt){ rt.style.display=m>1?'':'none'; rt.textContent='This day is a BLP/SLP on your roster, so the travel time is paid at the BLP rate (175%).'; }
 }
 // Meal allowance (EBA 2024 cl. 74), by the date of the meal
 const MEAL_ALLOWANCE=[['2024-03-01',44.73],['2025-03-01',46.74],['2026-03-01',48.38],['2027-03-01',49.83]];
@@ -9106,6 +9152,7 @@ function onClaimTypeChange(){
   document.getElementById('cm-depot-wrap').style.display=od?'':'none';
   document.getElementById('cm-depot-hint').style.display=od?'':'none';
   showDepotName();
+  if(!od){ const rt=document.getElementById('cm-od-rate'); if(rt) rt.style.display='none'; }
   if(od){ if(!document.getElementById('cm-hours').value) onClaimDepotChange(); else onClaimHoursChange(); }
   else { const a=document.getElementById('cm-amount'); if(a&&(a.value===''||a.dataset.auto==='1')){ a.value=claimAmtFor(t,document.getElementById('cm-date').value); a.dataset.auto='1'; a.dataset.typed=''; } }
   const need=['meal','emergency'].includes(t);
@@ -11267,6 +11314,7 @@ function initApp(){
     setTimeout(checkFixedReports,2500);
   }
 })();
+if(document.body) showCopyNotice(); else window.addEventListener('DOMContentLoaded',showCopyNotice);
 </script>
 <!-- ═══ HOW-TO POP-UPS: the small "?" next to each feature calls openHelp('key') ═══ -->
 <div class="modal-overlay" id="help-modal" style="display:none;z-index:260;" onclick="if(event.target===this)closeHelp()">
