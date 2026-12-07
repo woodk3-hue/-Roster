@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   Shift Roster — © 2025–2026 K. Wood. All rights reserved.
-  Made by K. Wood. The original is at https://woodk3-hue.github.io/-Roster/
+  Made by K. Wood. The original is at https://myshiftroster.app/ (and https://woodk3-hue.github.io/-Roster/)
   You may use the app. Copying, changing, re-hosting or sharing this code, in whole or in part,
   without written permission is not allowed.
 -->
@@ -3495,8 +3495,15 @@ function checkPin(){
 
 // Anonymous usage check-in (once a day): a random device ID, the date, Driver/Guard and the
 // website address the app runs from (so copies hosted elsewhere show up). No name or roster data.
-const OWN_HOSTS=['woodk3-hue.github.io'];
-function appIsCopy(){ return OWN_HOSTS.indexOf(location.hostname)<0||!/^\/-Roster\//.test(location.pathname); }
+// The app's real homes: the GitHub address (under /-Roster/) and its own address, myshiftroster.app
+// (with Cloudflare's myshiftroster.pages.dev and its preview addresses)
+const OWN_HOSTS=['woodk3-hue.github.io','myshiftroster.app','www.myshiftroster.app'];
+function appIsCopy(){
+  const h=location.hostname;
+  if(h==='woodk3-hue.github.io') return !/^\/-Roster\//.test(location.pathname);
+  if(h==='myshiftroster.app'||h==='www.myshiftroster.app'||/(^|\.)myshiftroster\.pages\.dev$/.test(h)) return false;
+  return true;
+}
 // A copy running anywhere else shows who made the app and where the real one is (works offline too)
 function showCopyNotice(){
   try{
@@ -3562,7 +3569,7 @@ function adminShowUsers(){
       const list=function(m){ return Object.keys(m).sort(function(a,b){ return m[b]-m[a]; }).map(function(k){ return '<div>'+k+': <b>'+m[k]+'</b></div>'; }).join(''); };
       // Copies: any phone checking in from somewhere other than your website
       const copies={};
-      real.forEach(function(u){ const at=u.copyAt||((u.host&&OWN_HOSTS.indexOf(u.host)<0)?u.host:''); if(!at) return;
+      real.forEach(function(u){ const at=u.copyAt||((u.host&&OWN_HOSTS.indexOf(u.host)<0&&!/(^|\.)myshiftroster\.pages\.dev$/.test(u.host))?u.host:''); if(!at) return;
         const c=copies[at]||(copies[at]={n:0,last:'',first:''}); c.n++; if((u.lastSeen||'')>c.last) c.last=u.lastSeen||''; if(!c.first||(u.firstSeen||'9')<c.first) c.first=u.firstSeen||''; });
       const ck=Object.keys(copies).sort(function(a,b){ return copies[b].n-copies[a].n; });
       const copyHtml=ck.length?'<div style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.5);">'+
