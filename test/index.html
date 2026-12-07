@@ -2329,9 +2329,12 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <datalist id="cm-depot-names"></datalist>
     </div>
     <div id="cm-travel-wrap" class="form-group" style="display:none;">
-      <label class="form-label">Actual travel time (hours) — optional</label>
-      <input type="number" class="form-input" id="cm-travel" step="0.25" min="0" inputmode="decimal" placeholder="e.g. 1.5 if traffic held you up">
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Just a record of how long it really took (1.5 = 1 hour 30 min). It doesn't change the payment above.</div>
+      <label class="form-label">Actual travel time — optional</label>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="number" class="form-input" id="cm-travel-h" min="0" max="12" step="1" inputmode="numeric" placeholder="0" style="max-width:90px;"> <span style="font-size:13px;color:var(--muted);">hours</span>
+        <input type="number" class="form-input" id="cm-travel-m" min="0" max="59" step="1" inputmode="numeric" placeholder="0" style="max-width:90px;"> <span style="font-size:13px;color:var(--muted);">min</span>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">How long it really took, e.g. 2 hours 10 min if traffic held you up. Just a record: it doesn't change the payment above.</div>
     </div>
     <div id="cm-od-rate" style="display:none;font-size:12px;font-weight:700;color:var(--accent);margin:-6px 0 10px;"></div>
     <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot (cl. 78): a stand-alone payment at your flat hourly rate for the day (BLP/SLP you work 175%, Saturday 150%, Sunday 200%), not cycle time, when the sign-on depot is further away than your home depot. Robina, Woombye (was Nambour) and Gympie 2 hours. Any other depot 1 hour. Relieving at Woombye or Gympie with an overnight stay: 1 hour for the forward journey and 1 hour for the return journey (one claim for each).</div>
@@ -8972,7 +8975,7 @@ function renderClaims(){
     const metaRow=document.createElement('div');
     metaRow.className='claim-meta';
     metaRow.textContent=c.date+(c.job?' · '+c.job:'')+(c.incident?' · Inc# '+c.incident:'')+(c.submitted&&c.subDate?' · Submitted '+c.subDate:'')+
-      (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?(c.depotName||'other depot'):c.depot==='Relief'?'overnight relief'+(c.depotName?' at '+c.depotName:''):c.depot==='Nambour'?'Woombye':c.depot)+(c.hours?' '+c.hours+'h':'')+(c.travelActual?' (travelled '+c.travelActual+'h)':''):'')+(c.type==='brought'&&c.hours?' · '+c.hours+'h payment':'')+
+      (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?(c.depotName||'other depot'):c.depot==='Relief'?'overnight relief'+(c.depotName?' at '+c.depotName:''):c.depot==='Nambour'?'Woombye':c.depot)+(c.hours?' '+c.hours+'h':'')+(function(){ const tm=c.travelMins!=null?c.travelMins:(c.travelActual?Math.round(c.travelActual*60):0); return tm?' (travelled '+(Math.floor(tm/60)?Math.floor(tm/60)+'h ':'')+(tm%60?(tm%60)+'m':'').trim()+')':''; })():'')+(c.type==='brought'&&c.hours?' · '+c.hours+'h payment':'')+
       (c.amount?' · '+fmt$(+c.amount):'')+(c.submitted?(c.payFn?' · paid Wed '+fmtDDMM(addDays(parseDate(c.payFn),16)):''):(c.planSub?' · submit on '+fmtDDMM(parseDate(c.planSub))+' → paid Wed '+fmtDDMM(claimPayFor(c.planSub).payday):''));
     div.appendChild(metaRow);
     if(!(+c.amount>0)&&c.type!=='deferred'&&!(c.type==='brought'&&!c.hours)){ const na=document.createElement('div'); na.style.cssText='font-size:12px;color:var(--red,#ef4444);margin-top:4px;'; na.textContent='No amount yet, so it isn\'t in your pay estimate. Tap Edit to add it'+(c.type==='outdepot'?' (choose the depot).':'.'); div.appendChild(na); }
@@ -9149,7 +9152,8 @@ function openClaimModal_real(id){
   document.getElementById('cm-amount').dataset.typed='';
   document.getElementById('cm-amount').dataset.auto=(c.amount!=null&&c.amount!=='')?'':'1';
   document.getElementById('cm-depot').value=c.depot==='Nambour'?'Woombye':(c.depot||'Robina');
-  document.getElementById('cm-travel').value=c.travelActual!=null?c.travelActual:'';
+  { const tm=c.travelMins!=null?c.travelMins:(c.travelActual!=null?Math.round(c.travelActual*60):null);
+    document.getElementById('cm-travel-h').value=tm!=null?Math.floor(tm/60):''; document.getElementById('cm-travel-m').value=tm!=null?tm%60:''; }
   document.getElementById('cm-depot-name').value=c.depotName||'';
   document.getElementById('cm-hours').value=c.hours!=null?c.hours:'';
   document.getElementById('cm-date').onchange=function(){ fillClaimPayFn(this.value); onClaimHoursChange(); refreshMealAmt(); };
@@ -9190,13 +9194,13 @@ function saveClaim(){
   const amtV=document.getElementById('cm-amount').value, amount=amtV===''?null:Math.round(parseFloat(amtV)*100)/100;
   const payFn=document.getElementById('cm-payfn').value||fmtDate(fnStartFor(date));
   if(!date){ toast('Enter a date'); return; }
-  const od=type==='outdepot', depot=od?document.getElementById('cm-depot').value:undefined, depotName=od&&(depot==='Other'||depot==='Relief')?document.getElementById('cm-depot-name').value.trim():undefined, travelActual=od&&document.getElementById('cm-travel').value!==''?(parseFloat(document.getElementById('cm-travel').value)||0):undefined, hours=od?(parseFloat(document.getElementById('cm-hours').value)||0):undefined;
+  const od=type==='outdepot', depot=od?document.getElementById('cm-depot').value:undefined, depotName=od&&(depot==='Other'||depot==='Relief')?document.getElementById('cm-depot-name').value.trim():undefined, travelMins=(function(){ if(!od) return undefined; const hv=document.getElementById('cm-travel-h').value, mv=document.getElementById('cm-travel-m').value; if(hv===''&&mv==='') return undefined; return Math.max(0,(parseInt(hv,10)||0)*60+(parseInt(mv,10)||0)); })(), travelActual=undefined, hours=od?(parseFloat(document.getElementById('cm-hours').value)||0):undefined;
   if(!od&&type!=='meal'&&type!=='brought'&&type!=='deferred'&&amount!=null&&!isNaN(amount)){ if(!S.settings.claimAmt) S.settings.claimAmt={}; S.settings.claimAmt[type]=amount; }
   if(editClaimId){
     const idx=S.claims.findIndex(c=>c.id===editClaimId);
-    if(idx>-1) S.claims[idx]={...S.claims[idx],type,date,job,incident,submitted,subDate,planSub,amount,payFn,depot,depotName,hours,travelActual};
+    if(idx>-1) S.claims[idx]={...S.claims[idx],type,date,job,incident,submitted,subDate,planSub,amount,payFn,depot,depotName,hours,travelMins,travelActual};
   } else {
-    S.claims.push({id:uid(),type,date,job,incident,submitted,subDate,planSub,amount,payFn,depot,depotName,hours,travelActual});
+    S.claims.push({id:uid(),type,date,job,incident,submitted,subDate,planSub,amount,payFn,depot,depotName,hours,travelMins});
   }
   saveState(); closeClaimModal(); renderClaims(); try{ renderPayProjection(); }catch(e){}
   toast('Claim saved · '+(submitted?'paid Wed '+fmtDDMM(addDays(parseDate(payFn),16)):(planSub?'reminder set for '+fmtDDMM(parseDate(planSub)):'not submitted yet')));
