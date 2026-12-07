@@ -1017,6 +1017,8 @@ body.partner-view .owner-only{display:none !important;}
 body.partner-view #screen-settings .settings-section:not(.partner-keep){display:none !important;}
 .partner-only{display:none;}
 body.partner-view .partner-only{display:block;}
+/* Person 2 (Family Sync): just events and shift times (no BLP pick-up, CBO, rule or claim extras) */
+body.p2-own .p2x, body.p2-own .rule-box{display:none !important;}
 
 /* "Show N more" toggles and collapsed sections */
 details.show-more{margin:4px 0 10px;}
@@ -2191,7 +2193,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     </div>
     <div style="font-size:12px;color:var(--accent);min-height:18px;margin-bottom:8px;" id="sm-duration"></div>
     <div style="font-size:11px;color:#16a34a;margin:-4px 0 8px;" id="sm-jobcard-hint"></div>
-    <div class="form-group">
+    <div class="form-group p2x">
       <label class="form-label" id="sm-crew-label">Other Crew</label>
       <textarea class="form-textarea" id="sm-guards" placeholder="One per line&#10;e.g. Smith J&#10;Jones K"></textarea>
     </div>
@@ -2199,8 +2201,8 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <label class="form-label">Notes</label>
       <textarea class="form-textarea" id="sm-notes" placeholder="Any notes…" style="min-height:48px;"></textarea>
     </div>
-    <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin:-4px 0 12px;"><input type="checkbox" id="sm-agreed"> I agreed to this change (mutual agreement) — don't warn me about it</label>
-    <div class="form-group">
+    <label class="p2x" style="display:flex;gap:6px;align-items:center;font-size:12px;margin:-4px 0 12px;"><input type="checkbox" id="sm-agreed"> I agreed to this change (mutual agreement) — don't warn me about it</label>
+    <div class="form-group p2x">
       <label class="form-label">Roster alteration (EBA 91)</label>
       <select class="form-select" id="sm-alt-kind" onchange="onAltChange()">
         <option value="">None</option>
@@ -2223,10 +2225,10 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="modal-footer">
       <button class="btn" onclick="closeShiftModal()">Cancel</button>
       <button class="btn btn-danger btn-sm" onclick="resetShift()">Reset</button>
-      <button class="btn" onclick="openClaimFromShift()">📄 Add Claim</button>
+      <button class="btn p2x" onclick="openClaimFromShift()">📄 Add Claim</button>
       <button class="btn btn-accent" style="flex:1;" onclick="saveShift()">Save</button>
     </div>
-    <div id="sm-keep-blp-row" style="display:none;margin-top:8px;">
+    <div id="sm-keep-blp-row" class="p2x" style="display:none;margin-top:8px;">
       <button class="btn btn-sm" style="width:100%;background:#312e81;color:#c7d2fe;border:none;" onclick="keepDayAsBLP()">🔵 Keep This Day as BLP</button>
     </div>
   </div>
@@ -6801,7 +6803,7 @@ function blpWindowHtml(ds){
       ', so your CBO would run <b>'+cboWhen(nw.from)+' to '+cboWhen(nw.to)+'</b>.</div>';
     else cboIf='<div style="margin-top:6px;">✓ Working this day wouldn\'t put you on CBO (it would be day '+n+' in a row).</div>';
   }catch(e){}
-  return '<div class="rest-next" style="margin-top:10px;">🕑 <b>If you pick up a shift on this day</b><div style="margin-top:4px;">'+lines.join('<br>')+'</div>'+room+cboIf+
+  return '<div class="rest-next p2x" style="margin-top:10px;">🕑 <b>If you pick up a shift on this day</b><div style="margin-top:4px;">'+lines.join('<br>')+'</div>'+room+cboIf+
     '<div style="margin-top:4px;font-size:11px;color:var(--muted);">12 hours between shifts at your home depot (EBA 82.1). Guide only.</div></div>'+
     bfOntoBlpInfoHtml(ds,earliest);
 }
@@ -6815,7 +6817,7 @@ function bfOntoBlpInfoHtml(ds,earliest){
   const nn=ruleDayName(nextDs), toMid=Math.round((nf.start-dayEnd)/60000);
   const len=nf.end!=null?nf.end-nf.start:null;
   const earliestTxt=earliest>dayStart&&earliest<dayEnd?' The earliest you could sign on today is <b>'+hm(earliest)+'</b> (12 hours after your last shift).':'';
-  return '<div class="rest-next" style="margin-top:10px;">⏪ <b>If your '+nn+' '+escHtml(nf.startStr)+' shift is brought forward onto this BLP</b>'+
+  return '<div class="rest-next p2x" style="margin-top:10px;">⏪ <b>If your '+nn+' '+escHtml(nf.startStr)+' shift is brought forward onto this BLP</b>'+
     '<div style="margin-top:4px;">It would start this evening, before midnight.'+earliestTxt+'</div>'+
     (toMid>120?'<div style="margin-top:4px;">That\'s more than 2 hours earlier than rostered, so <b>only if you agree</b> (EBA 90.7).</div>':'')+
     '<div style="margin-top:6px;"><b>How it\'s paid</b><br>• Sign-on to midnight: at the <b>BLP rate (175%)</b>, <b>plus 50%</b> of those hours again at the BLP rate. Not credited to your cycle.<br>'+
@@ -6836,7 +6838,7 @@ const BROUGHT_FWD_READY=true;
 // Working day: what being brought forward (an earlier sign-on) means
 function broughtFwdHtml(ds){
   if(!BROUGHT_FWD_READY) return '';
-  return '<details class="show-more" style="margin-top:8px;"><summary>⏪ What if I\'m brought forward?</summary>'+
+  return '<details class="show-more p2x" style="margin-top:8px;"><summary>⏪ What if I\'m brought forward?</summary>'+
     '<div style="font-size:12px;color:var(--muted);margin:4px 0 6px;">Type the new sign-on time the roster gave you.</div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;"><div><div class="form-label">New sign-on</div><input type="time" class="form-input" id="bf-time" oninput="broughtFwdCalc(\''+ds+'\')" onchange="broughtFwdCalc(\''+ds+'\')" style="max-width:150px;"></div>'+
     '<div><div class="form-label">New finish (if you know it)</div><input type="time" class="form-input" id="bf-end" oninput="broughtFwdCalc(\''+ds+'\')" onchange="broughtFwdCalc(\''+ds+'\')" style="max-width:150px;"></div></div>'+
@@ -6987,6 +6989,7 @@ function recordBroughtFwd(ds,newT,origT){
   },60);
 }
 function renderDayPanel(ds){
+  try{ document.body.classList.toggle('p2-own',syncEnabled&&syncRole==='partner'); }catch(e){}
   const sh=getEffectiveShift(ds);
   const ov=S.days[ds];
   let html='';
@@ -7050,8 +7053,10 @@ function renderDayPanel(ds){
   }
   // Job card: a typed job number (or a single-day swap's 'their job') wins over the roster's
   const cardJob=(ov&&ov.job)||(ov&&ov.sdsTheirJob)||sh.job;
-  if(sh.time&&cardJob&&!leaveTypeKey) html+=jobCardHtml(cardJob);
-  if(!leaveTypeKey){
+  // Person 2 (Family Sync) just sees the shift: no job card, time between shifts, meal break, rule checks or crew
+  const P2V=syncEnabled&&syncRole==='partner';
+  if(sh.time&&cardJob&&!leaveTypeKey&&!P2V) html+=jobCardHtml(cardJob);
+  if(!leaveTypeKey&&!P2V){
     // What the job number means — only when there's no job card to show (the card shows the sector)
     if(sh.time&&cardJob&&!jobCardFor(cardJob)&&jobDecodeText(cardJob,sh.time)) html+='<div class="job-decode">🔎 '+escHtml(jobDecodeText(cardJob,sh.time))+' <a href="#" class="rule-ref" style="font-size:11px;" onclick="openRules(\'job card numbers\');return false;">RP 2.13</a></div>';
     html+=restToNextHtml(ds,ds===fmtDate(today()));
@@ -7063,12 +7068,12 @@ function renderDayPanel(ds){
       '<a href="#" class="rule-ref" onclick="ackRuleIssues(\''+ds+'\',false);return false;">Undo</a></div>';
   }
   // Job cards are loaded but this day can't show one: say why
-  if(sh.time&&!leaveTypeKey&&Object.keys(JOBCARDS||{}).length&&!(cardJob&&jobCardFor(cardJob))&&!(decodeJob(cardJob)&&decodeJob(cardJob).meal!=='rev')&&!/^EA/.test(jobBase(cardJob))){
+  if(!P2V&&sh.time&&!leaveTypeKey&&Object.keys(JOBCARDS||{}).length&&!(cardJob&&jobCardFor(cardJob))&&!(decodeJob(cardJob)&&decodeJob(cardJob).meal!=='rev')&&!/^EA/.test(jobBase(cardJob))){
     html+='<div style="font-size:11px;color:var(--muted);margin-top:8px;">'+(cardJob
       ?'No job card found for '+escHtml(String(cardJob).split('-')[0])+'.'
       :'No job number for this day. Type one in Edit Shift, or import the roster PDF again to add job numbers to every day.')+'</div>';
   }
-  if(sh.guards&&sh.guards.trim()){
+  if(!P2V&&sh.guards&&sh.guards.trim()){
     const lines=sh.guards.trim().split('\n').filter(Boolean);
     html+='<div style="margin-top:10px;padding:8px 10px;background:var(--surface2);border-radius:8px;">';
     html+='<div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">'+getCrewWord(lines.length>1)+'</div>';
@@ -7087,7 +7092,7 @@ function renderDayPanel(ds){
     const ended=(co0.win||[]).filter(function(w){ return w.to>=d0&&w.to<d1; })[0];
     if(ended&&!co0.due[ds]){
       const atMid=ended.to<=d0, x=new Date(ended.to);
-      html+='<div class="rest-next" style="margin-top:10px;border:1px solid rgba(234,88,12,.5);"><b>CBO</b> (32 hours from '+cboWhen(ended.from)+') '+(atMid?'finished':'finishes')+' <b>'+cboWhen(ended.to)+'</b>.'+
+      html+='<div class="rest-next p2x" style="margin-top:10px;border:1px solid rgba(234,88,12,.5);"><b>CBO</b> (32 hours from '+cboWhen(ended.from)+') '+(atMid?'finished':'finishes')+' <b>'+cboWhen(ended.to)+'</b>.'+
         '<div style="margin-top:4px;font-weight:800;">'+(atMid?'✅ You can work this day.':'🛑 Can\'t work until '+pad(x.getHours())+':'+pad(x.getMinutes())+'.')+'</div></div>';
     }
   }catch(e){}
@@ -7099,10 +7104,10 @@ function renderDayPanel(ds){
   // Days in a row / CBO due
   try{
     const co=cboOutlook(addDays(parseDate(ds),-30),31), cn=co.n[ds];
-    if(co.due[ds]){ const w=co.due[ds]; html+='<div class="rest-next short" style="margin-top:10px;">🛑 <b>You\'re on CBO</b>: '+ruleDayName(w.d11)+' was day 11 in a row, so you need 32 hours off at home: <b>'+cboWhen(w.from)+' to '+cboWhen(w.to)+'</b> (EBA 96.1).<div style="margin-top:4px;font-weight:800;">Can\'t work until '+cboWhen(w.to)+'.</div></div>'; }
-    else if(cn>=12) html+='<div class="rest-next short" style="margin-top:10px;">⚠ <b>Day '+cn+' in a row.</b> A CBO (32 hours off) was due after day 11 (EBA 96.1).</div>';
-    else if(cn===11){ const w=(co.win||[]).filter(function(x){ return x.d11===ds; })[0]; html+='<div class="rest-next" style="margin-top:10px;border:1px solid rgba(234,88,12,.5);">⚠ <b>Day 11 in a row.</b> A CBO (32 hours off at home) is due after this shift'+(w?': <b>'+cboWhen(w.from)+' to '+cboWhen(w.to)+'</b>':'')+' (EBA 96.1).</div>'; }
-    else if(cn>=9&&co.kind[ds]!=='incoming') html+='<div class="rest-next" style="margin-top:10px;">Day <b>'+cn+'</b> in a row. A CBO is due after 11.</div>';
+    if(co.due[ds]){ const w=co.due[ds]; html+='<div class="rest-next short p2x" style="margin-top:10px;">🛑 <b>You\'re on CBO</b>: '+ruleDayName(w.d11)+' was day 11 in a row, so you need 32 hours off at home: <b>'+cboWhen(w.from)+' to '+cboWhen(w.to)+'</b> (EBA 96.1).<div style="margin-top:4px;font-weight:800;">Can\'t work until '+cboWhen(w.to)+'.</div></div>'; }
+    else if(cn>=12) html+='<div class="rest-next short p2x" style="margin-top:10px;">⚠ <b>Day '+cn+' in a row.</b> A CBO (32 hours off) was due after day 11 (EBA 96.1).</div>';
+    else if(cn===11){ const w=(co.win||[]).filter(function(x){ return x.d11===ds; })[0]; html+='<div class="rest-next p2x" style="margin-top:10px;border:1px solid rgba(234,88,12,.5);">⚠ <b>Day 11 in a row.</b> A CBO (32 hours off at home) is due after this shift'+(w?': <b>'+cboWhen(w.from)+' to '+cboWhen(w.to)+'</b>':'')+' (EBA 96.1).</div>'; }
+    else if(cn>=9&&co.kind[ds]!=='incoming') html+='<div class="rest-next p2x" style="margin-top:10px;">Day <b>'+cn+'</b> in a row. A CBO is due after 11.</div>';
   }catch(e){}
   // Incoming day: no shift, but it counts toward the days in a row (CBO)
   try{
@@ -7205,6 +7210,7 @@ let shiftModalDate=null;
 
 let shiftModalDs=null;
 function openShiftModal(ds){
+  try{ document.body.classList.toggle('p2-own',syncEnabled&&syncRole==='partner'); }catch(e){}
   shiftModalDs=ds;
   if(syncRole==='partner'&&!p2EditsOwn()){ toast('Partner view — you can edit your own shifts: tap 👤 to switch to your roster'); return; }
   shiftModalDate=ds;
@@ -7388,7 +7394,7 @@ function saveShift(){
     const cs=dayRuleIssues(ds).map(function(x){ return x.c; }); S.ruleAcks[ds]=cs.filter(function(c,i){ return cs.indexOf(c)===i; });
   }
   const ruleIssues=activeRuleIssues(ds);
-  if(ruleIssues.length&&!confirm(ruleConfirmText(ruleIssues)+'\n\n(Tick "I agreed to this change" if you agreed to it.)')){
+  if(ruleIssues.length&&!(syncEnabled&&syncRole==='partner')&&!confirm(ruleConfirmText(ruleIssues)+'\n\n(Tick "I agreed to this change" if you agreed to it.)')){
     if(hadOv) S.days[ds]=oldOv; else delete S.days[ds];
     return;
   }
