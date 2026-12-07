@@ -2327,7 +2327,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <datalist id="cm-depot-names"></datalist>
     </div>
     <div id="cm-od-rate" style="display:none;font-size:12px;font-weight:700;color:var(--accent);margin:-6px 0 10px;"></div>
-    <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot (cl. 78): a stand-alone payment at your flat hourly rate for the day (the BLP rate, 175%, on a BLP/SLP you work), not cycle time, when the sign-on depot is further away than your home depot. Robina, Nambour and Gympie 2 hours, or your actual travel time if it is more than 2 hours (change Hours paid). Any other depot 1 hour. Relieving at Nambour or Gympie with an overnight stay: 1 hour for the forward journey and 1 hour for the return journey (one claim for each).</div>
+    <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot (cl. 78): a stand-alone payment at your flat hourly rate for the day (BLP/SLP you work 175%, Saturday 150%, Sunday 200%), not cycle time, when the sign-on depot is further away than your home depot. Robina, Nambour and Gympie 2 hours, or your actual travel time if it is more than 2 hours (change Hours paid). Any other depot 1 hour. Relieving at Nambour or Gympie with an overnight stay: 1 hour for the forward journey and 1 hour for the return journey (one claim for each).</div>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">Amount ($)</label>
@@ -6909,7 +6909,7 @@ function broughtFwdCalc(ds){
   const cap9=(f.end!=null&&f.end-newStart>9*3600000)?(function(){ const x=new Date(newStart+9*3600000); return '<div style="color:#fca5a5;">The longest shift is 9 hours, so you\'d finish by <b>'+pad(x.getHours())+':'+pad(x.getMinutes())+'</b> instead of '+escHtml(f.endStr)+'.</div>'; })():'';
   out.innerHTML='<div>Brought forward <b>'+gapWords(diff)+'</b> ('+escHtml(f.startStr)+' → '+escHtml(v)+').</div>'+lateNote+over2+cap9+
     (!altNoticeOk('bf-notice')?''
-      :paidBf?'<div>Brought forward up to 1 hour: <b>a 1-hour payment</b>'+(cph?' (≈ '+fmt$(cph*(leis?1.75:1))+')':'')+(leis?' at 175% (leisure day)':'')+'. It\'s paid, not added to your cycle hours (EBA 91.4).</div>'
+      :paidBf?'<div>Brought forward up to 1 hour: <b>a 1-hour payment</b>'+(cph?' (≈ '+fmt$(cph*(leis?1.75:claimDayMult(ds)))+')':'')+(leis?' at 175% (leisure day)':claimDayMult(ds)===1.5?' at 150% (Saturday)':claimDayMult(ds)===2?' at 200% (Sunday)':'')+'. It\'s paid, not added to your cycle hours (EBA 91.4).</div>'
       :leis?'<div>On a leisure day it\'s <b>paid at 175%</b> instead of credited: about <b>'+(Math.round(credit*100)/100)+'h</b>'+(cph?' (≈ '+fmt$(credit*cph*1.75)+')':'')+'.</div>'
       :'<div>You get <b>'+(Math.round(credit*100)/100)+'h credited</b> to your cycle hours: 50% of the whole time brought forward (EBA 91.4–91.5). It only adds to your pay if the cycle goes over its total (excess time).</div>')+
     rest+
@@ -9064,7 +9064,7 @@ function syncAltClaim(ds,job,notes){
   if(!c){ c={id:uid(),type:ctype,date:ds,job:job||'',incident:'',submitted:false,subDate:'',planSub:fmtDate(today())>ds?fmtDate(today()):ds,notes:notes||''}; S.claims.push(c); }
   if(!c.submitted){
     const ph=+ov.alt.paid||0;
-    if(ph>0){ c.hours=ph; c.amount=Math.round(ph*claimRateFor(fmtDate(fnStartFor(ds)))*(dayIsLeisureRoster(ds)?1.75:1)*100)/100; c.payFn=claimPayFor(c.planSub||ds).fn; }
+    if(ph>0){ c.hours=ph; c.amount=Math.round(ph*claimRateFor(fmtDate(fnStartFor(ds)))*claimDayMult(ds)*100)/100; c.payFn=claimPayFor(c.planSub||ds).fn; }
     else { delete c.hours; if(c.autoAmt) c.amount=null; }
     c.autoAmt=ph>0;
   }
@@ -9102,15 +9102,18 @@ function onClaimDepotChange(){
   const d=document.getElementById('cm-depot').value, h=document.getElementById('cm-hours');
   h.value=OUTDEPOT_HRS[d]!=null?OUTDEPOT_HRS[d]:1; onClaimHoursChange();
 }
-// Out depot travel is paid at the rate for the day: on a BLP/SLP you work, the BLP rate (175%)
-function outDepotMult(ds){ try{ return dayIsLeisureRoster(ds)?1.75:1; }catch(e){ return 1; } }
+// Claims are paid at the rate for the day: a BLP/SLP you work at the BLP rate (175%), otherwise
+// Saturday 150% and Sunday 200% (owner confirmed); weekdays 100%
+function claimDayMult(ds){ try{ if(dayIsLeisureRoster(ds)) return 1.75; const w=parseDate(ds).getDay(); return w===6?1.5:w===0?2:1; }catch(e){ return 1; } }
+function claimDayRateText(ds){ const m=claimDayMult(ds); return m===1.75?'This day is a BLP/SLP on your roster, so it\'s paid at the BLP rate (175%).':m===1.5?'Saturday: paid at 150%.':m===2?'Sunday: paid at 200%.':''; }
+function outDepotMult(ds){ return claimDayMult(ds); }
 function onClaimHoursChange(){
   const rt=document.getElementById('cm-od-rate');
   if(document.getElementById('cm-type').value!=='outdepot'){ if(rt) rt.style.display='none'; return; }
   const ds=document.getElementById('cm-date').value||fmtDate(today()), m=outDepotMult(ds);
   const h=parseFloat(document.getElementById('cm-hours').value)||0, a=document.getElementById('cm-amount');
   a.value=h?(Math.round(h*claimRateFor(fmtDate(fnStartFor(ds)))*m*100)/100):''; a.dataset.typed=''; a.dataset.auto='1';
-  if(rt){ rt.style.display=m>1?'':'none'; rt.textContent='This day is a BLP/SLP on your roster, so the travel time is paid at the BLP rate (175%).'; }
+  if(rt){ rt.style.display=m>1?'':'none'; rt.textContent=claimDayRateText(ds); }
 }
 // Meal allowance (EBA 2024 cl. 74), by the date of the meal
 const MEAL_ALLOWANCE=[['2024-03-01',44.73],['2025-03-01',46.74],['2026-03-01',48.38],['2027-03-01',49.83]];
