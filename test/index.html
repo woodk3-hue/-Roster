@@ -7053,8 +7053,10 @@ function renderDayPanel(ds){
   }
   // Job card: a typed job number (or a single-day swap's 'their job') wins over the roster's
   const cardJob=(ov&&ov.job)||(ov&&ov.sdsTheirJob)||sh.job;
-  if(sh.time&&cardJob&&!leaveTypeKey) html+=jobCardHtml(cardJob);
-  if(!leaveTypeKey){
+  // Person 2 (Family Sync) just sees the shift: no job card, time between shifts, meal break, rule checks or crew
+  const P2V=syncEnabled&&syncRole==='partner';
+  if(sh.time&&cardJob&&!leaveTypeKey&&!P2V) html+=jobCardHtml(cardJob);
+  if(!leaveTypeKey&&!P2V){
     // What the job number means — only when there's no job card to show (the card shows the sector)
     if(sh.time&&cardJob&&!jobCardFor(cardJob)&&jobDecodeText(cardJob,sh.time)) html+='<div class="job-decode">🔎 '+escHtml(jobDecodeText(cardJob,sh.time))+' <a href="#" class="rule-ref" style="font-size:11px;" onclick="openRules(\'job card numbers\');return false;">RP 2.13</a></div>';
     html+=restToNextHtml(ds,ds===fmtDate(today()));
@@ -7066,12 +7068,12 @@ function renderDayPanel(ds){
       '<a href="#" class="rule-ref" onclick="ackRuleIssues(\''+ds+'\',false);return false;">Undo</a></div>';
   }
   // Job cards are loaded but this day can't show one: say why
-  if(sh.time&&!leaveTypeKey&&Object.keys(JOBCARDS||{}).length&&!(cardJob&&jobCardFor(cardJob))&&!(decodeJob(cardJob)&&decodeJob(cardJob).meal!=='rev')&&!/^EA/.test(jobBase(cardJob))){
+  if(!P2V&&sh.time&&!leaveTypeKey&&Object.keys(JOBCARDS||{}).length&&!(cardJob&&jobCardFor(cardJob))&&!(decodeJob(cardJob)&&decodeJob(cardJob).meal!=='rev')&&!/^EA/.test(jobBase(cardJob))){
     html+='<div style="font-size:11px;color:var(--muted);margin-top:8px;">'+(cardJob
       ?'No job card found for '+escHtml(String(cardJob).split('-')[0])+'.'
       :'No job number for this day. Type one in Edit Shift, or import the roster PDF again to add job numbers to every day.')+'</div>';
   }
-  if(sh.guards&&sh.guards.trim()){
+  if(!P2V&&sh.guards&&sh.guards.trim()){
     const lines=sh.guards.trim().split('\n').filter(Boolean);
     html+='<div style="margin-top:10px;padding:8px 10px;background:var(--surface2);border-radius:8px;">';
     html+='<div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">'+getCrewWord(lines.length>1)+'</div>';
