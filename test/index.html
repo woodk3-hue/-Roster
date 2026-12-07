@@ -1017,7 +1017,7 @@ body.partner-view .owner-only{display:none !important;}
 body.partner-view #screen-settings .settings-section:not(.partner-keep){display:none !important;}
 .partner-only{display:none;}
 body.partner-view .partner-only{display:block;}
-/* Person 2 on their own roster: just events and shift times (no BLP pick-up, CBO, rule or claim extras) */
+/* Person 2 (Family Sync): just events and shift times (no BLP pick-up, CBO, rule or claim extras) */
 body.p2-own .p2x, body.p2-own .rule-box{display:none !important;}
 
 /* "Show N more" toggles and collapsed sections */
@@ -6989,7 +6989,7 @@ function recordBroughtFwd(ds,newT,origT){
   },60);
 }
 function renderDayPanel(ds){
-  try{ document.body.classList.toggle('p2-own',p2EditsOwn()); }catch(e){}
+  try{ document.body.classList.toggle('p2-own',syncEnabled&&syncRole==='partner'); }catch(e){}
   const sh=getEffectiveShift(ds);
   const ov=S.days[ds];
   let html='';
@@ -7208,7 +7208,7 @@ let shiftModalDate=null;
 
 let shiftModalDs=null;
 function openShiftModal(ds){
-  try{ document.body.classList.toggle('p2-own',p2EditsOwn()); }catch(e){}
+  try{ document.body.classList.toggle('p2-own',syncEnabled&&syncRole==='partner'); }catch(e){}
   shiftModalDs=ds;
   if(syncRole==='partner'&&!p2EditsOwn()){ toast('Partner view — you can edit your own shifts: tap 👤 to switch to your roster'); return; }
   shiftModalDate=ds;
@@ -7392,7 +7392,7 @@ function saveShift(){
     const cs=dayRuleIssues(ds).map(function(x){ return x.c; }); S.ruleAcks[ds]=cs.filter(function(c,i){ return cs.indexOf(c)===i; });
   }
   const ruleIssues=activeRuleIssues(ds);
-  if(ruleIssues.length&&!p2EditsOwn()&&!confirm(ruleConfirmText(ruleIssues)+'\n\n(Tick "I agreed to this change" if you agreed to it.)')){
+  if(ruleIssues.length&&!(syncEnabled&&syncRole==='partner')&&!confirm(ruleConfirmText(ruleIssues)+'\n\n(Tick "I agreed to this change" if you agreed to it.)')){
     if(hadOv) S.days[ds]=oldOv; else delete S.days[ds];
     return;
   }
