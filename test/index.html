@@ -3579,7 +3579,7 @@ function onNewHome(){ return /(^|\.)myshiftroster\.app$/.test(location.hostname)
 function nsKeys(){ const N=window.__NS, out=[]; for(let i=0;i<localStorage.length;i++){ const k=N.key.call(localStorage,i); if(!k) continue; if(window.IS_TEST_BUILD){ if(k.indexOf('TEST:')===0) out.push(k.slice(5)); } else if(k.indexOf('TEST:')!==0) out.push(k); } return out; }
 function nsGet(k){ try{ return window.__NS.get.call(localStorage,(window.IS_TEST_BUILD?'TEST:':'')+k); }catch(e){ return null; } }
 function nsSet(k,v){ try{ window.__NS.set.call(localStorage,(window.IS_TEST_BUILD?'TEST:':'')+k,v); }catch(e){} }
-const MOVE_SKIP=['usage_ping_day','moved_to','move_later','moved_in','move_target_override','resume_screen','resume_cal_month'];
+const MOVE_SKIP=['usage_ping_day','moved_to','move_later','moved_in','move_target_override','move_backup_at','move_backup_skipped','resume_screen','resume_cal_month'];
 function b64url(u8){ let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function packMove(dropCards){
   try{ saveState(); }catch(e){}
@@ -3601,6 +3601,10 @@ function startMove(){
     renderMoveCard();
   }).catch(function(){ if(btn){ btn.disabled=false; btn.textContent='📦 Move my data now'; } alert('Sorry, that didn\'t work on this phone. Use Back Up below, then Restore the file in the new app.'); });
 }
+// Safety net: save a backup file first (the Move button waits until it's done, unless skipped)
+function moveBackedUp(){ const t=+(nsGet('move_backup_at')||0); return t&&Date.now()-t<86400000; }
+function moveBackup(){ try{ exportBackup(); }catch(e){} nsSet('move_backup_at',String(Date.now())); renderMoveCard(); }
+function moveSkipBackup(){ if(!confirm('Move without a backup file? The move is safe, but a backup is your safety net if anything goes wrong.')) return; nsSet('move_backup_at',String(Date.now())); nsSet('move_backup_skipped','1'); renderMoveCard(); }
 function moveLater(){ nsSet('move_later',fmtDate(addDays(today(),3))); renderMoveCard(); }
 function renderMoveCard(){
   if(/[?&]moved=1/.test(location.search)) try{ history.replaceState(null,'',location.pathname); }catch(e){}
@@ -3627,9 +3631,14 @@ function renderMoveCard(){
       html='<div class="card" style="margin-bottom:12px;padding:12px 14px;border:2px solid #3b82f6;background:rgba(59,130,246,.12);">'+
         '<div style="font-size:15px;font-weight:800;margin-bottom:4px;">📦 Shift Roster has moved to myshiftroster.app</div>'+
         '<div style="font-size:13px;line-height:1.5;color:var(--muted);">Same app, new home. Tap the button and everything comes with you: roster, swaps, leave, claims, pay settings and Family Sync. It takes about a minute.</div>'+
-        '<button class="btn btn-accent" id="move-go" style="width:100%;margin-top:10px;font-size:15px;padding:12px;" onclick="startMove()">📦 Move my data now</button>'+
+        (function(){ const bk=moveBackedUp(), skipped=nsGet('move_backup_skipped')==='1';
+          return '<div style="margin-top:10px;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Step 1 · Safety net</div>'+
+            (bk?'<div style="margin-top:4px;font-size:13px;color:#16a34a;font-weight:700;">'+(skipped?'Backup skipped':'✓ Backup saved')+'</div>'+(skipped?'':'<div style="font-size:11px;color:var(--muted);">The file is in your Downloads / Files (shift_roster_backup_'+fmtDate(today())+'.json). Keep it until you\'re happy with the new app.</div>')
+               :'<button class="btn" style="width:100%;margin-top:6px;padding:11px;font-size:14px;border:1px solid var(--accent);color:var(--accent);" onclick="moveBackup()">💾 Save a backup first</button>')+
+            '<div style="margin-top:12px;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Step 2 · Move</div>'+
+            '<button class="btn btn-accent" id="move-go" style="width:100%;margin-top:6px;font-size:15px;padding:12px;'+(bk?'':'opacity:.45;')+'" '+(bk?'onclick="startMove()"':'onclick="toast(\'Save the backup first (Step 1)\')"')+'>📦 Move my data now</button>'; })()+
         '<div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px;">'+(MOVE_PHASE===1?'<a href="#" onclick="moveLater();return false;" style="color:var(--muted);">Later</a>':'<span></span>')+
-        '<a href="#" onclick="exportBackup();return false;" style="color:var(--muted);">Or move with a backup file</a></div></div>';
+        (moveBackedUp()?'<span></span>':'<a href="#" onclick="moveSkipBackup();return false;" style="color:var(--muted);">Skip the backup</a>')+'</div></div>';
     }
   }
   el.innerHTML=html;
