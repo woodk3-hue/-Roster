@@ -868,6 +868,9 @@ body.day-mode .toast{background:rgba(240,242,248,0.96);border-color:var(--border
 .guide-notice b{color:var(--text)}
 .guide-notice .gn-ico{color:var(--accent);font-size:15px;line-height:1.2}
 .guide-notice a{color:var(--accent);font-weight:700;white-space:nowrap}
+.guide-notice .gn-kofi{display:flex;align-items:center;gap:8px;margin-top:7px;flex-wrap:wrap}
+.guide-notice .gn-kofi button{background:var(--accent);color:#111;border:none;border-radius:8px;padding:5px 11px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}
+.guide-notice .gn-kofi span{font-size:10.5px;color:var(--muted)}
 body.day-mode .guide-notice{background:rgba(245,158,11,.12)}
 .profile-switch:empty{display:none}
 .profile-switch{margin-left:auto;margin-right:10px}
@@ -1300,7 +1303,8 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <!-- Always shown: the app is a guide, not an official tool (people share it with each other) -->
   <div class="guide-notice" role="note">
     <span class="gn-ico">⚠</span>
-    <div><b>Guide only. Not an official Queensland Rail or union app.</b> Your posted roster, payslip and the Enterprise Agreement always come first. Pay, rules and times are estimates; check anything important with the Roster Office or your delegate. <a href="#" onclick="openDisclaimer();return false;">Full disclaimer</a></div>
+    <div><b>Guide only. Not an official Queensland Rail or union app.</b> Your posted roster, payslip and the Enterprise Agreement always come first. Pay, rules and times are estimates; check anything important with the Roster Office or your delegate. <a href="#" onclick="openDisclaimer();return false;">Full disclaimer</a>
+      <div class="gn-kofi owner-only"><button type="button" onclick="openKofi()">☕ Buy me a coffee</button><span>Optional. The app stays free.</span></div></div>
   </div>
   <!-- Backup reminder (shown by updateBackupReminder) -->
   <div id="whats-new"></div>
