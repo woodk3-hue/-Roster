@@ -2028,7 +2028,9 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <li><b>Pay</b> figures are estimates. <b>Rules</b> are a plain-English summary and can be incomplete or out of date. The <b>Time check</b> uses typical walk, prep and run times — actual times can differ.</li>
         <li>Check anything important with the Roster Office, your manager or your delegate before relying on it.</li>
         <li>Keep your own backups. The app is provided as is and you use it at your own risk; the developer is not responsible for missed shifts, pay errors, lost data or any other loss.</li>
+        <li><b>Copyright:</b> © 2025–2026 K. Wood. All rights reserved. You're welcome to use the app, but please don't copy, change or re-host its code or design, or paste it into AI or other tools to make your own version, without permission.</li>
       </ul>
+      <p style="margin:10px 0 0;">💬 <b>A note from me:</b> I've spent a lot of hours and my own money making this so everyone can benefit from it. I fix bugs and errors every day. It's not perfect and it's still a work in progress, so please let me know if anything looks wrong.</p>
     </div>
   </div>
 
@@ -2504,6 +2506,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <select class="form-select" id="lm-type">
         <option value="al">Annual Leave</option>
         <option value="sl">Sick Leave</option>
+        <option value="family">Family / Carer's Leave</option>
         <option value="lsl">Long Service Leave</option>
       </select>
     </div>
@@ -5984,7 +5987,7 @@ function renderDash(){
     const start=parseDate(lv.start);
     if(start<=now) return; // already started
     const daysUntil=Math.ceil((start-now)/(24*60*60*1000));
-    const labels={al:'Annual Leave',sl:'Sick Leave',lsl:'Long Service Leave'};
+    const labels={al:'Annual Leave',sl:'Sick Leave',family:'Family / Carer\'s Leave',lsl:'Long Service Leave'};
     // One alert per leave once it's within the first reminder window (it used to add one per window)
     if(daysUntil>0&&daysUntil<=leaveThresholds[0].days){
       const msg=daysUntil===1?labels[lv.type]+' starts Tomorrow':''+labels[lv.type]+' starts in '+daysUntil+' days ('+fmtDDMM(start)+')';
@@ -6667,9 +6670,9 @@ function renderCalCell(d, otherMonth){
     return ds>=lvStart&&ds<=lvEnd;
   });
   if(leavePeriod){
-    const leaveLabels={al:'AL',sl:'SICK',lsl:'LSL'};
-    const leaveBgCls={al:'c-al',sl:'c-sl',lsl:'c-lsl'};
-    const leaveBadgeCls={al:'b-al',sl:'b-sl',lsl:'b-lsl'};
+    const leaveLabels={al:'AL',sl:'SICK',family:'FL',lsl:'LSL'};
+    const leaveBgCls={al:'c-al',sl:'c-sl',family:'c-sl',lsl:'c-lsl'};
+    const leaveBadgeCls={al:'b-al',sl:'b-sl',family:'b-sl',lsl:'b-lsl'};
     const lbl=leaveLabels[leavePeriod.type]||leavePeriod.type.toUpperCase();
     // Replace inner content with leave display (override shift display)
     inner='<div class="cal-day-num">'+(otherMonth?'':d.getDate())+'</div>';
@@ -9344,8 +9347,8 @@ function calcLeaveImpact(){
       var hrs=leaveHoursBetween(effectiveStart,endStr);
       if(lv.type==='al') impact.al+=hrs;
       else impact.lsl+=hrs;
-    } else if(lv.type==='sl'){
-      // Sick: actual rostered hours per day
+    } else if(lv.type==='sl'||lv.type==='family'){
+      // Sick / carer's (both from personal leave): actual rostered hours per day
       var cur=parseDate(lv.start);
       var end2=parseDate(lv.end||lv.start);
       while(cur<=end2){
@@ -10137,8 +10140,8 @@ function renderPlannedLeave(){
     .filter(function(lv){ return (lv.end||lv.start)>=todayStr; })
     .sort(function(a,b){ return a.start.localeCompare(b.start); });
   if(!list.length){ el.innerHTML='<div style="font-size:12px;color:var(--muted);margin-bottom:12px;">No upcoming leave recorded.</div>'; return; }
-  const typeLabels={al:'Annual Leave',sl:'Sick Leave',lsl:'Long Service Leave'};
-  const typeCls={al:'leave-type-al',sl:'leave-type-sl',lsl:'leave-type-lsl'};
+  const typeLabels={al:'Annual Leave',sl:'Sick Leave',family:'Family / Carer\'s Leave',lsl:'Long Service Leave'};
+  const typeCls={al:'leave-type-al',sl:'leave-type-sl',family:'leave-type-sl',lsl:'leave-type-lsl'};
   el.innerHTML=firstFewThenMore(list.map(function(lv){
     const start=parseDate(lv.start);
     const end=parseDate(lv.end||lv.start);
@@ -10156,7 +10159,7 @@ function renderPlannedLeave(){
         'Calendar Days: '+calDays+
         ' &nbsp;·&nbsp; Chargeable: '+chargeable+' days ('+impactHrs+'h)'+
       '</div>';
-    } else if(lv.type==='sl'){
+    } else if(lv.type==='sl'||lv.type==='family'){
       // Sum rostered hours per day
       let totalHrs=0;
       let cur2=new Date(start);
