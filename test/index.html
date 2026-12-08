@@ -1842,7 +1842,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <div class="screen-header"><div class="screen-title">Settings <button type="button" class="hb" onclick="openHelp('settings',event)" aria-label="How to use this">?</button></div>
     <div id="sync-status" style="font-size:11px;padding:3px 8px;border-radius:8px;background:var(--surface2);color:var(--muted);">Sync Off</div>
   </div>
-  <div class="owner-note" role="note">👋 <span class="owner-note-text"></span></div>
+  <div class="owner-note" id="settings-owner-note" role="note" style="position:relative;padding-right:34px;">👋 <span class="owner-note-text"></span><button type="button" onclick="hideOwnerNote()" aria-label="Hide this message" style="position:absolute;top:6px;right:6px;background:none;border:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:2px 6px;">×</button></div>
   <div class="kofi-top owner-only"><div class="kt-txt"><b>☕ Enjoying the app?</b><br>Say thanks with a coffee. Optional, the app stays free.</div><button type="button" onclick="openKofi()">☕ Buy me a coffee</button></div>
 
   <div class="settings-section">
@@ -11089,6 +11089,11 @@ if(LOOSE_TIME){
 // A note from the app's maker: shown at the top of Settings and the setup screen
 const OWNER_NOTE='Hi everyone! This app is just a little hobby project of mine. It\'s been shared around a lot, so welcome if you\'re new. I don\'t know every rule, so if something isn\'t working right or looks incorrect, please let me know. Kim Wood (my number is on the Drivers list) 😊';
 document.querySelectorAll('.owner-note-text').forEach(function(el){ el.textContent=OWNER_NOTE; });
+// Settings: the "Hi everyone" note can be closed; it comes back only if the message changes
+function ownerNoteKey(){ let h=0; for(let i=0;i<OWNER_NOTE.length;i++) h=(h*31+OWNER_NOTE.charCodeAt(i))|0; return String(h); }
+function applyOwnerNoteHidden(){ let hid=false; try{ hid=localStorage.getItem('owner_note_hidden')===ownerNoteKey(); }catch(e){} const el=document.getElementById('settings-owner-note'); if(el) el.style.display=hid?'none':''; }
+function hideOwnerNote(){ try{ localStorage.setItem('owner_note_hidden',ownerNoteKey()); }catch(e){} applyOwnerNoteHidden(); }
+applyOwnerNoteHidden();
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
