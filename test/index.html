@@ -1305,6 +1305,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <!-- Backup reminder (shown by updateBackupReminder) -->
   <div id="whats-new"></div>
   <div id="report-fixed"></div>
+  <div id="kofi-card" class="owner-only"></div>
   <div id="dash-roster-change" class="owner-only"></div>
   <div id="dash-week" class="owner-only"></div>
   <div id="partner-today"></div>
@@ -2031,6 +2032,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <li><b>Copyright:</b> © 2025–2026 K. Wood. All rights reserved. You're welcome to use the app, but please don't copy, change or re-host its code or design, or paste it into AI or other tools to make your own version, without permission.</li>
       </ul>
       <p style="margin:10px 0 0;">💬 <b>A note from me:</b> I've spent a lot of hours and my own money making this so everyone can benefit from it. I fix bugs and errors every day. It's not perfect and it's still a work in progress, so please let me know if anything looks wrong.</p>
+      <div class="owner-only" style="margin-top:10px;"><button class="btn btn-accent btn-sm" onclick="openKofi()">☕ Buy me a coffee</button> <span style="font-size:11px;color:var(--muted);">Optional: a small thank-you through Ko-fi. The app stays free.</span></div>
     </div>
   </div>
 
@@ -5901,8 +5903,36 @@ function renderPartnerToday(){
     (both?'<div style="font-size:12px;color:#22c55e;margin-top:8px;font-weight:700;">💚 Next day off together: '+both+'</div>':'')+
   '</div>';
 }
+// ☕ Say thanks (Ko-fi). Never pops up or blocks anything. The Dashboard card shows after 2 weeks of use,
+// then about once a month, with ✕ (later) and "Don't show again". Person 2 never sees it.
+const KOFI_URL='https://ko-fi.com/myshiftrosterapp';
+function kofiLs(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return null; } }
+function openKofi(){ kofiLs('kofi_last',fmtDate(today())); try{ window.open(KOFI_URL,'_blank','noopener'); }catch(e){ location.href=KOFI_URL; } renderKofiCard(); }
+function kofiLater(){ kofiLs('kofi_last',fmtDate(today())); renderKofiCard(); }
+function kofiNever(){ kofiLs('kofi_never','1'); renderKofiCard(); toast('No worries — it\'s always in Settings → About'); }
+function kofiCardDue(){
+  if(syncEnabled&&syncRole==='partner') return false;
+  if(kofiLs('kofi_never')==='1') return false;
+  const td=fmtDate(today());
+  let first=kofiLs('kofi_first'); if(!first){ kofiLs('kofi_first',td); return false; }
+  const days=function(a){ return Math.round((parseDate(td)-parseDate(a))/864e5); };
+  if(days(first)<14&&!window.IS_TEST_BUILD) return false; // the test version shows it straight away, to try it
+  const last=kofiLs('kofi_last');
+  return !last||days(last)>=30;
+}
+function renderKofiCard(){
+  const el=document.getElementById('kofi-card'); if(!el) return;
+  if(!kofiCardDue()){ el.innerHTML=''; return; }
+  el.innerHTML='<div class="card" style="margin-bottom:12px;padding:12px 14px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.08);">'+
+    '<div style="display:flex;align-items:flex-start;gap:10px;"><div style="font-size:26px;line-height:1;">☕</div>'+
+    '<div style="flex:1;font-size:13px;line-height:1.45;"><b>Enjoying Shift Roster?</b><br>It\'s free and made in my own time. If it\'s saved you some hassle, you can say thanks with a coffee.</div>'+
+    '<button onclick="kofiLater()" aria-label="Not now" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:0 2px;line-height:1;">×</button></div>'+
+    '<div style="display:flex;gap:8px;margin-top:10px;align-items:center;"><button class="btn btn-accent btn-sm" onclick="openKofi()">☕ Buy me a coffee</button>'+
+    '<a href="#" onclick="kofiNever();return false;" style="font-size:11px;color:var(--muted);margin-left:auto;">Don\'t show again</a></div></div>';
+}
 function renderDash(){
   try{ renderPartnerToday(); }catch(e){}
+  try{ renderKofiCard(); }catch(e){}
   const now=today();
   const mon=getMonday(now);
   const link=(!ROSTER||Object.keys(ROSTER).length===0)?null:getLinkForWeek(mon);
@@ -9923,7 +9953,7 @@ function renderPayProjection(){
     (diff!==null?'<div style="font-size:12px;color:'+diffColour+';">Difference: '+diffStr+' vs projection</div>':'')+
   '</div>';
 
-  html+='<div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.4;">Estimate only — your payslip is what counts. Based on your calendar and the rates in Pay Settings.</div>';
+  html+='<div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.4;">Estimate only — your payslip is what counts. Based on your calendar and the rates in Pay Settings.'+(syncEnabled&&syncRole==='partner'?'':' <a href="#" onclick="openKofi();return false;" style="color:var(--accent);white-space:nowrap;">☕ Say thanks</a>')+'</div>';
   el.innerHTML=html;
 
   // Auto-save previous fortnight projection if not already saved
@@ -11068,6 +11098,7 @@ function showWhatsNew(){
     (WHATS_NEW_ATTENTION?'<div class="whats-new-attn">⚠️ '+escHtml(WHATS_NEW_ATTENTION)+'</div>':'')+
     (WHATS_NEW_NOTE?'<div style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.4);font-size:13px;line-height:1.5;">👋 '+escHtml(WHATS_NEW_NOTE)+'</div>':'')+
     '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>'+
+    (syncEnabled&&syncRole==='partner'?'':'<div style="margin-top:10px;font-size:13px;">☕ Like the app? <a href="#" onclick="openKofi();return false;" style="color:var(--accent);font-weight:700;">Say thanks with a coffee</a> — completely optional, the app stays free.</div>')+
     // Every update: remind people their data lives only on this phone
     '<div style="margin-top:12px;font-size:13px;font-weight:800;">Remember to back up regularly or risk losing your data.</div>'+
     '<div style="margin-top:6px;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.45);font-size:12.5px;line-height:1.45;">'+
