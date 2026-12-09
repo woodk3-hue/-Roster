@@ -3926,6 +3926,16 @@ function checkFixedReports(){
     function forget(key){ try{ const m=JSON.parse(localStorage.getItem('my_reports')||'[]').filter(function(k){ return k!==key; }); localStorage.setItem('my_reports',JSON.stringify(m)); }catch(e){} }
   }catch(e){}
 }
+// Owner's phone notification for a new report, through the free ntfy app (subscribe to this topic).
+// Only says that a report came in (and from which screen): never the person's name or what they wrote.
+const NTFY_TOPIC='shiftroster-uxer1fhm0lazgc';
+function notifyOwnerOfReport(screen){
+  try{
+    const q='?title='+encodeURIComponent((window.IS_TEST_BUILD?'(Test) ':'')+'New Shift Roster error report')+'&tags=bug&click='+encodeURIComponent(location.origin+location.pathname);
+    fetch('https://ntfy.sh/'+NTFY_TOPIC+q,{method:'POST',mode:'no-cors',keepalive:true,
+      body:'Someone sent a report from the '+(screen||'app')+' screen. Open Admin → View Error Reports.'}).catch(function(){});
+  }catch(e){}
+}
 function submitErrorReport(){
   const ta=document.getElementById('report-text');
   const msg=(ta?ta.value:'').trim();
@@ -3940,6 +3950,7 @@ function submitErrorReport(){
     const key=pushed&&pushed.key;
     pushed.then(function(){
       toast('Report sent ✓ You\'ll get a note here when it\'s fixed'); if(ta) ta.value='';
+      notifyOwnerOfReport(currentScreen);
       try{ const mine=JSON.parse(localStorage.getItem('my_reports')||'[]'); if(key) mine.push(key); localStorage.setItem('my_reports',JSON.stringify(mine.slice(-20))); }catch(e){}
     }).catch(function(e){ toast('Could not send: '+((e&&e.code)||'check connection')); });
   }catch(e){ toast('Could not send: '+((e&&e.message)||'check connection')); }
