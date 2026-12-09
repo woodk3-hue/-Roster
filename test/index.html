@@ -11170,11 +11170,12 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 const APP_VERSION='2026-12-09';
 const WHATS_NEW=[
+  'Why the move? The app\'s old web address had my personal account name in it. myshiftroster.app is its own address, made just for the app.',
   '📦 Shift Roster has a new home: myshiftroster.app. On the Dashboard tap 💾 Save a backup first, then 📦 Move my data now. Everything comes with you: roster, swaps, leave, claims, pay settings and Family Sync. It takes about a minute.',
   'After moving, add the new app to your home screen (it shows you how on your phone) and delete the old Shift Roster icon.',
   'Family Sync: both phones need to move. Afterwards check Settings → Family Sync says Connected; if not, enter your PIN again.',
   'The old address still works for now, but changes made there won\'t reach the new app, so please move soon.',
-  'Also new: tap the month on the Calendar to jump to any month and year, Shift Finder can look up any year, Out Depot claims are paid at the rate for the day (Saturday 150%, Sunday 200%, BLP 175%) and carer\'s leave can be booked in Planned Leave.',
+  'Also new: tap the month on the Calendar to jump to any month and year, Shift Finder can look up any year, and carer\'s leave can be booked in Planned Leave.',
   'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
 ];
 // ═══════════════════════════════════════════════════════════
@@ -11246,13 +11247,15 @@ function showWhatsNew(){
   el.innerHTML='<div class="card whats-new"><div style="display:flex;align-items:center;margin-bottom:6px;"><b>✨ What\'s new in this update</b><button onclick="document.getElementById(\'whats-new\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;">×</button></div>'+
     (WHATS_NEW_ATTENTION?'<div class="whats-new-attn">⚠️ '+escHtml(WHATS_NEW_ATTENTION)+'</div>':'')+
     (WHATS_NEW_NOTE?'<div style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.4);font-size:13px;line-height:1.5;">👋 '+escHtml(WHATS_NEW_NOTE)+'</div>':'')+
-    '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>'+
+    '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.slice(0,2).map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>'+
+    '<details class="show-more wn-more" style="margin:6px 0 0;"><summary>Read more</summary>'+
+    (WHATS_NEW.length>2?'<ul style="margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.slice(2).map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>':'')+
     (syncEnabled&&syncRole==='partner'?'':'<div style="margin-top:10px;font-size:13px;">☕ Like the app? <a href="#" onclick="openKofi();return false;" style="color:var(--accent);font-weight:700;">Say thanks with a coffee</a> — completely optional, the app stays free.</div>')+
     // Every update: remind people their data lives only on this phone
     '<div style="margin-top:12px;font-size:13px;font-weight:800;">Remember to back up regularly or risk losing your data.</div>'+
     '<div style="margin-top:6px;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.45);font-size:12.5px;line-height:1.45;">'+
       '<b>💾 Back up now, or you could lose your data.</b> Your roster, swaps, claims and settings are saved only on this phone. A new phone, deleting the app or clearing your browser wipes them. Save a backup file somewhere safe (email it to yourself or put it in Files / Google Drive).'+
-      '<button class="btn btn-accent btn-sm" style="width:100%;margin-top:8px;" onclick="exportBackup()">⬇ Back Up Now</button></div></div>';
+      '<button class="btn btn-accent btn-sm" style="width:100%;margin-top:8px;" onclick="exportBackup()">⬇ Back Up Now</button></div></details></div>';
 }
 
 // ═══════════════════════════════════════════════════════════
