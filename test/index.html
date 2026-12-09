@@ -3605,6 +3605,18 @@ function startMove(){
 function moveBackedUp(){ const t=+(nsGet('move_backup_at')||0); return t&&Date.now()-t<86400000; }
 function moveBackup(){ try{ exportBackup(); }catch(e){} nsSet('move_backup_at',String(Date.now())); renderMoveCard(); }
 function moveSkipBackup(){ if(!confirm('Move without a backup file? The move is safe, but a backup is your safety net if anything goes wrong.')) return; nsSet('move_backup_at',String(Date.now())); nsSet('move_backup_skipped','1'); renderMoveCard(); }
+// Add to Home Screen steps for the phone it's on (an iPad says it's a Mac, so check for touch too)
+function addToHomeSteps(){
+  const ua=navigator.userAgent||'';
+  const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const ol=function(a){ return '<ol style="margin:4px 0 6px;padding-left:20px;">'+a.map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ol>'; };
+  if(ios){
+    if(/CriOS|FxiOS|EdgiOS|Brave/i.test(ua)) return ol(['Tap the <b>Share</b> button (□↑) next to the address bar','Tap <b>Add to Home Screen</b> (scroll down if you can\'t see it)','Tap <b>Add</b>'])+'<div style="font-size:11px;color:var(--muted);">Can\'t see it? Open <b>myshiftroster.app</b> in <b>Safari</b> instead.</div>';
+    return ol(['Tap the <b>Share</b> button (□↑) at the bottom of Safari (on iPad: top right)','Scroll down and tap <b>Add to Home Screen</b>','Tap <b>Add</b> (top right)']);
+  }
+  if(/SamsungBrowser/i.test(ua)) return ol(['Tap the menu <b>≡</b> at the bottom','Tap <b>Add page to</b> → <b>Home screen</b>']);
+  return ol(['Tap the menu <b>⋮</b> (top right)','Tap <b>Install app</b> or <b>Add to Home screen</b>','Tap <b>Install</b> / <b>Add</b>']);
+}
 function moveLater(){ nsSet('move_later',fmtDate(addDays(today(),3))); renderMoveCard(); }
 function renderMoveCard(){
   if(/[?&]moved=1/.test(location.search)) try{ history.replaceState(null,'',location.pathname); }catch(e){}
@@ -3614,10 +3626,10 @@ function renderMoveCard(){
     // Arrived: say so and show how to add the new app to the home screen
     let mi=null; try{ mi=JSON.parse(nsGet('moved_in')||'null'); }catch(e){}
     if(mi&&!mi.seen){
-      const ios=/iPhone|iPad|iPod/.test(navigator.userAgent), standalone=window.matchMedia&&matchMedia('(display-mode: standalone)').matches;
+      const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
       html='<div class="card" style="margin-bottom:12px;padding:12px 14px;border:1px solid rgba(22,163,74,.55);background:rgba(22,163,74,.10);">'+
         '<div style="display:flex;gap:10px;align-items:flex-start;"><div style="font-size:24px;line-height:1;">✅</div><div style="flex:1;font-size:13px;line-height:1.5;"><b>Your data has moved</b> to myshiftroster.app'+((mi.dropped||[]).length?' (job cards weren\'t moved — import the roster PDF again to add them)':'')+'.'+
-        (standalone?'':'<div style="margin-top:6px;"><b>Now add it to your home screen:</b><br>'+(ios?'In <b>Safari</b> tap <b>Share</b> (□↑) → <b>Add to Home Screen</b>.':'In <b>Chrome</b> tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).')+'<br>Then delete the old Shift Roster icon.</div>')+
+        (standalone?'':'<div style="margin-top:6px;"><b>Now add it to your home screen:</b>'+addToHomeSteps()+'Then delete the old Shift Roster icon.</div>')+
         '</div><button onclick="nsSet(\'moved_in\',JSON.stringify(Object.assign(JSON.parse(nsGet(\'moved_in\')||\'{}\'),{seen:1})));renderMoveCard();" aria-label="Close" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1;">×</button></div></div>';
     }
   } else if(onOldHome()&&MOVE_PHASE>0){
