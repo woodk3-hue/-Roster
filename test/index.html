@@ -3529,6 +3529,16 @@ function loadFbAuth(){
     sc.onload=function(){ res(); }; sc.onerror=function(){ rej(new Error('blocked')); }; document.head.appendChild(sc);
   }).then(function(){ if(!initFirebase()) throw new Error('nofb'); return new Promise(function(r){ const off=firebase.auth().onAuthStateChanged(function(u){ off(); r(u); }); }); });
 }
+// The owner's Google account: when this phone is signed in with it, the Admin panel shows by itself
+// (no taps or PIN). Safe: what Admin reads is still locked to this account by the Firebase rules.
+const OWNER_UID='9IlkXE87AcMpG1pzLQc6yEhnWG02';
+function autoShowAdmin(){
+  if(localStorage.getItem('admin_google')!=='1') return;
+  adminReady().then(function(u){
+    if(!u||u.uid!==OWNER_UID) return;
+    const sec=document.getElementById('admin-section'); if(sec&&sec.style.display==='none'){ sec.style.display='block'; renderAdminAuth(); }
+  });
+}
 function adminUser(){ try{ return (typeof firebase!=='undefined'&&firebase.auth&&firebase.auth().currentUser)||null; }catch(e){ return null; } }
 // Before reading admin data: restore the Google sign-in if this phone has used it
 function adminReady(){ return localStorage.getItem('admin_google')==='1'?loadFbAuth().catch(function(){ return null; }):Promise.resolve(null); }
@@ -11593,6 +11603,7 @@ function initApp(){
     registerUser();
     setTimeout(checkFixedReports,2500);
     setTimeout(checkNewReports,3000);
+    setTimeout(autoShowAdmin,3200);
   }
 })();
 if(document.body) showCopyNotice(); else window.addEventListener('DOMContentLoaded',showCopyNotice);
