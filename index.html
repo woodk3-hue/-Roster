@@ -1357,12 +1357,18 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <div id="dash-roster-change" class="owner-only"></div>
   <div id="dash-week" class="owner-only"></div>
   <div id="partner-today"></div>
-  <div id="backup-reminder" class="owner-only" style="display:none;background:rgba(245,158,11,.12);border:1px solid var(--accent);border-radius:12px;padding:12px 14px;margin-bottom:10px;">
-    <div style="font-size:13px;font-weight:700;">💾 Time to back up</div>
-    <div id="backup-reminder-text" style="font-size:12px;color:var(--muted);margin:3px 0 10px;"></div>
-    <div style="display:flex;gap:8px;">
-      <button class="btn btn-accent btn-sm" style="flex:1;" onclick="exportBackup()">⬇ Back Up Now</button>
-      <button class="btn btn-sm" onclick="snoozeBackupReminder()">Later</button>
+  <div id="backup-reminder" class="card owner-only" style="display:none;margin-bottom:12px;padding:12px 14px;border:2px solid var(--accent);background:rgba(245,158,11,.10);">
+    <div style="display:flex;gap:10px;align-items:flex-start;">
+      <div style="font-size:26px;line-height:1;">💾</div>
+      <div style="flex:1;">
+        <div id="backup-reminder-title" style="font-size:15px;font-weight:800;">Monday backup</div>
+        <div id="backup-reminder-text" style="font-size:13px;line-height:1.45;color:var(--muted);margin-top:3px;"></div>
+      </div>
+    </div>
+    <button class="btn btn-accent" style="width:100%;margin-top:10px;font-size:15px;padding:12px;" onclick="exportBackup()">💾 Save backup now</button>
+    <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px;">
+      <a href="#" onclick="snoozeBackupReminder();return false;" style="color:var(--muted);">Remind me tomorrow</a>
+      <span style="color:var(--muted);">Keep the file somewhere safe (email it to yourself, or Drive / Files)</span>
     </div>
   </div>
 
@@ -3522,6 +3528,16 @@ function loadFbAuth(){
     const sc=document.createElement('script'); sc.src='https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js';
     sc.onload=function(){ res(); }; sc.onerror=function(){ rej(new Error('blocked')); }; document.head.appendChild(sc);
   }).then(function(){ if(!initFirebase()) throw new Error('nofb'); return new Promise(function(r){ const off=firebase.auth().onAuthStateChanged(function(u){ off(); r(u); }); }); });
+}
+// The owner's Google account: when this phone is signed in with it, the Admin panel shows by itself
+// (no taps or PIN). Safe: what Admin reads is still locked to this account by the Firebase rules.
+const OWNER_UID='9IlkXE87AcMpG1pzLQc6yEhnWG02';
+function autoShowAdmin(){
+  if(localStorage.getItem('admin_google')!=='1') return;
+  adminReady().then(function(u){
+    if(!u||u.uid!==OWNER_UID) return;
+    const sec=document.getElementById('admin-section'); if(sec&&sec.style.display==='none'){ sec.style.display='block'; renderAdminAuth(); }
+  });
 }
 function adminUser(){ try{ return (typeof firebase!=='undefined'&&firebase.auth&&firebase.auth().currentUser)||null; }catch(e){ return null; } }
 // Before reading admin data: restore the Google sign-in if this phone has used it
@@ -11095,20 +11111,24 @@ function updateBackupUI(){
     ex.textContent=le?'Last exported file: '+new Date(le).toLocaleDateString('en-AU'):'No backup file exported yet';
   }
 }
-// Reminder banner on the Dash: shows when no backup file has been exported for a week.
-// "Later" hides it until tomorrow; exporting hides it for another week.
-const BACKUP_REMIND_DAYS=7;
+// Backup reminder on the Dash: every Monday (it stays until a backup file is saved that week), and for a
+// new person as soon as the app is set up. "Remind me tomorrow" hides it until the next day.
 function updateBackupReminder(){
   const el=document.getElementById('backup-reminder');
   if(!el) return;
+  if(syncEnabled&&syncRole==='partner'){ el.style.display='none'; return; }
   const le=parseInt(localStorage.getItem('last_export')||'0');
-  const days=Math.floor((Date.now()-le)/86400000);
+  const weekStart=getMonday(today()).getTime(); // this week's Monday, midnight
   const snoozed=localStorage.getItem('export_snooze_day')===fmtDate(today());
-  const show=hasRealData()&&days>=BACKUP_REMIND_DAYS&&!snoozed;
+  const setUp=!!(S&&S.anchorLink);
+  const show=setUp&&hasRealData()&&!snoozed&&(!le||le<weekStart);
   el.style.display=show?'block':'none';
-  if(show) document.getElementById('backup-reminder-text').textContent=le
-    ?'Your last backup file was '+days+' days ago. Save a new one so you can get your data back if this phone is reset.'
-    :"You haven't saved a backup file yet. Save one so you can get your data back if this phone is reset.";
+  if(!show) return;
+  const days=le?Math.round((today().getTime()-new Date(new Date(le).getFullYear(),new Date(le).getMonth(),new Date(le).getDate()).getTime())/86400000):0; // calendar days
+  document.getElementById('backup-reminder-title').textContent=le?(dayIdx(today())===0?'Monday backup':'This week\'s backup'):'Save your first backup';
+  document.getElementById('backup-reminder-text').textContent=le
+    ?'Your last backup file was '+(days===0?'earlier today':days===1?'yesterday':days+' days ago')+'. Save this week\'s so you can get everything back if your phone is lost, reset or replaced.'
+    :'You\'re all set up. Save a backup file now so you can get everything back if your phone is lost, reset or replaced. After this it\'s once a week, on Mondays.';
 }
 function snoozeBackupReminder(){
   try{ localStorage.setItem('export_snooze_day',fmtDate(today())); }catch(e){}
@@ -11583,6 +11603,7 @@ function initApp(){
     registerUser();
     setTimeout(checkFixedReports,2500);
     setTimeout(checkNewReports,3000);
+    setTimeout(autoShowAdmin,3200);
   }
 })();
 if(document.body) showCopyNotice(); else window.addEventListener('DOMContentLoaded',showCopyNotice);
