@@ -1339,7 +1339,8 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <div class="screen-subtitle" id="dash-date-sub">—</div>
       <div class="dash-link-line" id="dash-link-line"></div>
     </div>
-    <button class="owner-only" onclick="openRules()" title="Rules" style="background:none;border:none;font-size:19px;cursor:pointer;padding:0;line-height:1;margin-left:auto;margin-right:10px;">📘</button>
+    <button onclick="openFeedback()" title="Help & feedback" aria-label="Help and feedback" style="background:none;border:none;font-size:19px;cursor:pointer;padding:0;line-height:1;margin-left:auto;margin-right:10px;">💬</button>
+    <button class="owner-only" onclick="openRules()" title="Rules" style="background:none;border:none;font-size:19px;cursor:pointer;padding:0;line-height:1;margin-right:10px;">📘</button>
     <div class="link-badge dash-link-badge" id="dash-link-badge" title="Link you're working this week" onclick="openHelp('link',event)">—</div>
     <span class="profile-switch"></span><button onclick="showScreen('settings')" style="background:none;border:none;font-size:20px;cursor:pointer;padding:0;line-height:1;color:#9ca3af;">⚙</button>
   </div>
@@ -1416,6 +1417,14 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="section-label">Alerts <button type="button" class="hb" onclick="openHelp('alerts',event)" aria-label="How to use this">?</button></div>
     <div id="dash-alerts"><div class="empty-state" style="padding:16px;">No alerts — all good! 👍</div></div>
     <div id="dash-rules"></div>
+  </div>
+  <div class="card fb-card" style="margin-top:12px;padding:12px 14px;">
+    <div style="font-size:14px;font-weight:800;margin-bottom:2px;">💬 Help &amp; feedback</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Something not right, or an idea that would make the app better? I read every one.</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="openFeedback('report')">🐛 Report a problem</button>
+      <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="openFeedback('idea')">💡 Suggest a feature</button>
+    </div>
   </div>
 </div>
 
@@ -2019,12 +2028,10 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   </div>
 
   <div class="settings-section partner-keep">
-    <div class="settings-section-title">Help <button type="button" class="hb" onclick="openHelp('report',event)" aria-label="How to use this">?</button></div>
-    <button class="btn btn-sm" style="width:100%;margin-bottom:12px;" onclick="showA2hs(true)">📲 How to save as an app on your phone</button>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Experiencing an issue? Send a report.</div>
-    <textarea class="form-textarea" id="report-text" placeholder="Describe the problem…" style="margin-bottom:8px;"></textarea>
-    <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Your report and name are sent to the app's developer. When it's fixed you'll get a note on your Home screen.</div>
-    <button class="btn btn-accent btn-sm" style="width:100%;" onclick="submitErrorReport()">📨 Send Report</button>
+    <div class="settings-section-title">Help &amp; Feedback <button type="button" class="hb" onclick="openHelp('report',event)" aria-label="How to use this">?</button></div>
+    <button class="btn btn-accent" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('report')">🐛 Report a problem</button>
+    <button class="btn" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('idea')">💡 Suggest a feature</button>
+    <button class="btn btn-sm" style="width:100%;" onclick="showA2hs(true)">📲 How to save as an app on your phone</button>
   </div>
 
   <div class="settings-section">
@@ -2121,6 +2128,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       </div>
       <button class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="adminShowUsers()">👥 Usage</button>
       <button class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="adminShowErrors()">🐛 View Error Reports</button>
+      <button class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="adminShowErrors('idea')">💡 View Suggestions</button>
       <div id="admin-content" style="margin-top:12px;font-size:12px;"></div>
     </div>
     <div class="settings-section" style="border-color:rgba(245,158,11,0.4);">
@@ -2295,6 +2303,22 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 </div>
 
 <!-- Claim Modal -->
+<div class="modal-overlay" id="fb-modal" style="display:none;z-index:330;" onclick="if(event.target===this)closeFeedback()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" style="margin-bottom:10px;">💬 Help &amp; feedback</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button type="button" class="btn" id="fb-k-report" style="flex:1;" onclick="setFbKind('report')">🐛 Report a problem</button>
+      <button type="button" class="btn" id="fb-k-idea" style="flex:1;" onclick="setFbKind('idea')">💡 Suggest a feature</button>
+    </div>
+    <textarea class="form-textarea" id="fb-text" style="min-height:120px;"></textarea>
+    <div id="fb-hint" style="font-size:11px;color:var(--muted);margin:6px 0 4px;"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeFeedback()">Cancel</button>
+      <button class="btn btn-accent" style="flex:1;" id="fb-send" onclick="submitFeedback()">📨 Send</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="caljump-modal" style="display:none;z-index:330;" onclick="if(event.target===this)closeCalJump()">
   <div class="modal">
     <div class="modal-handle"></div>
@@ -3566,16 +3590,17 @@ function checkNewReports(){
     if(!u) return;
     firebase.database().ref('errors').orderByChild('ts').limitToLast(50).once('value',function(snap){
       const seen=localStorage.getItem('admin_err_seen')||'';
-      const n=Object.values(snap.val()||{}).filter(function(r){ return !r.fixed&&(r.ts||'')>seen; }).length;
+      const fresh=Object.values(snap.val()||{}).filter(function(r){ return !r.fixed&&(r.ts||'')>seen; });
+      const ni=fresh.filter(function(r){ return r.type==='Suggestion'; }).length, n=fresh.length, nr=n-ni;
       const el=document.getElementById('report-fixed'); if(!el) return;
       const old=document.getElementById('admin-new-reports'); if(old) old.remove();
       if(n>0){ const d=document.createElement('div'); d.id='admin-new-reports'; d.className='alert-card'; d.style.marginBottom='10px';
-        d.innerHTML='<div class="dot dot-red"></div><div style="flex:1;font-size:13px;">🐛 <b>'+n+' new error report'+(n>1?'s':'')+'</b> since you last looked. <a href="#" onclick="openAdminErrors();return false;" style="color:var(--accent);">View</a></div>';
+        d.innerHTML='<div class="dot dot-red"></div><div style="flex:1;font-size:13px;">'+(nr?'🐛 <b>'+nr+' new error report'+(nr>1?'s':'')+'</b> ':'')+(nr&&ni?'and ':'')+(ni?'💡 <b>'+ni+' new suggestion'+(ni>1?'s':'')+'</b> ':'')+'since you last looked. <a href="#" onclick="openAdminErrors('+(nr?'':'\'idea\'')+');return false;" style="color:var(--accent);">View</a></div>';
         el.parentNode.insertBefore(d,el); }
     },function(){});
   });
 }
-function openAdminErrors(){ showScreen('settings'); const sec=document.getElementById('admin-section'); if(sec) sec.style.display='block'; renderAdminAuth(); adminShowErrors(); setTimeout(function(){ const c=document.getElementById('admin-content'); if(c) c.scrollIntoView({block:'start'}); },200); }
+function openAdminErrors(kind){ showScreen('settings'); const sec=document.getElementById('admin-section'); if(sec) sec.style.display='block'; renderAdminAuth(); adminShowErrors(kind); setTimeout(function(){ const c=document.getElementById('admin-content'); if(c) c.scrollIntoView({block:'start'}); },200); }
 // Only a SHA-256 fingerprint of the admin password is kept here (the code is public)
 const ADMIN_PIN_HASH='4c2abbaa92a6d866da42624854f964c99b9f014d0e654f54ccd1b1d787ab86a6';
 async function sha256Hex(text){
@@ -3865,29 +3890,31 @@ function adminMarkOwnPhone(on){
   }catch(e){}
 }
 
-function adminShowErrors(){ adminReady().then(adminShowErrors_real); }
-function adminShowErrors_real(){
+function adminShowErrors(kind){ adminReady().then(function(){ adminShowErrors_real(kind); }); }
+function adminShowErrors_real(kind){
+  const IDEAS=kind==='idea';
   const el=document.getElementById('admin-content');
   if(!el) return;
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
   // The database link is normally opened by the daily check-in, which the test version skips
   if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
   try{
-    firebase.database().ref('errors').orderByChild('ts').limitToLast(20).once('value').catch(function(){ adminDenied(el); return null; }).then(function(snap){ if(!snap) return;
+    firebase.database().ref('errors').orderByChild('ts').limitToLast(60).once('value').catch(function(){ adminDenied(el); return null; }).then(function(snap){ if(!snap) return;
       const errs=snap.val()||{};
       try{ localStorage.setItem('admin_err_seen',new Date().toISOString()); const nr=document.getElementById('admin-new-reports'); if(nr) nr.remove(); }catch(e){}
       const all=Object.entries(errs).map(function(e){ return Object.assign({id:e[0]},e[1]); })
+        .filter(function(r){ return IDEAS?r.type==='Suggestion':r.type!=='Suggestion'; })
         .sort(function(a,b){ return (b.ts||'').localeCompare(a.ts||''); });
       const waiting=all.filter(function(r){ return r.fixed; }).length;
       const rows=all.filter(function(r){ return !r.fixed; });
-      if(!rows.length){ el.innerHTML='<div style="color:var(--muted);">No errors reported.'+(waiting?' ('+waiting+' fixed, waiting for the person to open the app)':'')+'</div>'; return; }
+      if(!rows.length){ el.innerHTML='<div style="color:var(--muted);">'+(IDEAS?'No suggestions yet.':'No errors reported.')+(waiting?' ('+waiting+(IDEAS?' replied':' fixed')+', waiting for the person to open the app)':'')+'</div>'; return; }
       if(!rows.length){ el.innerHTML='<div style="color:var(--muted);">No errors reported.</div>'; return; }
       el.innerHTML=rows.map(function(r){
         return '<div style="padding:8px 0;border-bottom:1px solid var(--border);">'+
-          '<div style="font-weight:700;font-size:11px;color:#ef4444;">'+(r.type||'Error')+'</div>'+
-          '<div style="font-size:11px;">'+(r.msg||'').slice(0,100)+'</div>'+
+          '<div style="font-weight:700;font-size:11px;color:'+(IDEAS?'#a78bfa':'#ef4444')+';">'+(IDEAS?'💡 Suggestion':escHtml(r.type||'Error'))+'</div>'+
+          '<div style="font-size:12px;white-space:pre-wrap;">'+escHtml(r.msg||'').slice(0,IDEAS?600:300)+'</div>'+
           '<div style="font-size:10px;color:var(--muted);">'+(r.user||'?')+' · '+(r.ts?r.ts.slice(0,16).replace('T',' '):'?')+'</div>'+
-          '<button data-errid="'+r.id+'" data-dev="'+escHtml(r.deviceId||'')+'" data-msg="'+escHtml((r.msg||'').slice(0,120))+'" onclick="resolveError(this)" style="font-size:10px;padding:2px 8px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);cursor:pointer;margin-top:4px;">✓ Resolve'+(r.deviceId?' &amp; tell them':'')+'</button>'+
+          '<button data-errid="'+r.id+'" data-dev="'+escHtml(r.deviceId||'')+'" data-msg="'+escHtml((r.msg||'').slice(0,120))+'" data-kind="'+(IDEAS?'idea':'')+'" onclick="resolveError(this)" style="font-size:10px;padding:2px 8px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);cursor:pointer;margin-top:4px;">'+(IDEAS?'✓ Done'+(r.deviceId?' &amp; reply':''):'✓ Resolve'+(r.deviceId?' &amp; tell them':''))+'</button>'+
           (r.deviceId?'':'<span style="font-size:10px;color:var(--muted);margin-left:6px;">sent before replies were added, so they can\'t be told</span>')+
           '</div>';
       }).join('');
@@ -3896,16 +3923,16 @@ function adminShowErrors_real(){
 }
 
 function resolveError(btn){
-  const id=btn.getAttribute('data-errid'), dev=btn.getAttribute('data-dev');
+  const id=btn.getAttribute('data-errid'), dev=btn.getAttribute('data-dev'), idea=btn.getAttribute('data-kind')==='idea';
   if(!initFirebase()){ toast('Can\'t reach the database — check your connection'); return; }
   const ref=firebase.database().ref('errors/'+id);
-  if(!dev){ try{ ref.remove(); }catch(e){} adminShowErrors(); toast('Error resolved ✓'); return; }
+  if(!dev){ try{ ref.remove(); }catch(e){} adminShowErrors(idea?'idea':''); toast(idea?'Done ✓':'Error resolved ✓'); return; }
   // Mark the report fixed with a short message; their phone shows it once, then deletes the report
-  const note=prompt('Message for them (shown once on their Home screen):','Thanks for letting me know, this is fixed now.');
+  const note=prompt('Message for them (shown once on their Home screen):',idea?'Thanks for the idea! I\'ve added it to my list.':'Thanks for letting me know, this is fixed now.');
   if(note===null) return;
   try{
     ref.update({fixed:true,note:String(note).slice(0,300),fixedTs:new Date().toISOString()})
-      .then(function(){ adminShowErrors(); toast('Resolved ✓ They\'ll see your note next time they open the app'); })
+      .then(function(){ adminShowErrors(idea?'idea':''); toast((idea?'Done':'Resolved')+' ✓ They\'ll see your note next time they open the app'); })
       .catch(function(e){ console.warn(e); toast('Couldn\'t save the note: '+((e&&e.code)||'the database refused')+'. Report kept.'); });
   }catch(e){ toast('Couldn\'t save the note'); }
 }
@@ -3945,15 +3972,48 @@ function checkFixedReports(){
 // Owner's phone notification for a new report, through the free ntfy app (subscribe to this topic).
 // Only says that a report came in (and from which screen): never the person's name or what they wrote.
 const NTFY_TOPIC='shiftroster-uxer1fhm0lazgc';
-function notifyOwnerOfReport(screen){
+function notifyOwnerOfReport(screen,idea){
   try{
-    const q='?title='+encodeURIComponent((window.IS_TEST_BUILD?'(Test) ':'')+'New Shift Roster error report')+'&tags=bug&click='+encodeURIComponent(location.origin+location.pathname);
+    const q='?title='+encodeURIComponent((window.IS_TEST_BUILD?'(Test) ':'')+(idea?'New Shift Roster suggestion':'New Shift Roster error report'))+'&tags='+(idea?'bulb':'bug')+'&click='+encodeURIComponent(location.origin+location.pathname);
     fetch('https://ntfy.sh/'+NTFY_TOPIC+q,{method:'POST',mode:'no-cors',keepalive:true,
-      body:'Someone sent a report from the '+(screen||'app')+' screen. Open Admin → View Error Reports.'}).catch(function(){});
+      body:idea?'Someone sent a feature idea. Open Admin → View Suggestions.':'Someone sent a report from the '+(screen||'app')+' screen. Open Admin → View Error Reports.'}).catch(function(){});
   }catch(e){}
 }
+// ═══ HELP & FEEDBACK: report a problem or suggest a feature (both go to Admin, with a reply note) ═══
+let fbKind='report';
+function setFbKind(k){
+  fbKind=k;
+  ['report','idea'].forEach(function(x){ const b=document.getElementById('fb-k-'+x); if(b) b.classList.toggle('btn-accent',x===k); });
+  const t=document.getElementById('fb-text'), h=document.getElementById('fb-hint');
+  if(t) t.placeholder=k==='idea'?'What would you like the app to do? e.g. a reminder before my shift, a way to…':'What went wrong? Which screen, which day or shift, and what you expected to see.';
+  if(h) h.textContent=(k==='idea'?'Your idea':'Your report')+' and name go to the app\'s maker. You\'ll get a note on your Dashboard when '+(k==='idea'?'there\'s a reply.':'it\'s fixed.');
+}
+function openFeedback(k){ setFbKind(k||'report'); const m=document.getElementById('fb-modal'); m.style.display='flex'; m.classList.add('open'); setTimeout(function(){ const t=document.getElementById('fb-text'); if(t) t.focus(); },60); }
+function closeFeedback(){ const m=document.getElementById('fb-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
+function submitFeedback(){
+  const ta=document.getElementById('fb-text'), msg=(ta?ta.value:'').trim();
+  if(!msg){ toast(fbKind==='idea'?'Type your idea first':'Describe the problem first'); return; }
+  sendFeedback(fbKind,msg,function(){ if(ta) ta.value=''; closeFeedback(); });
+}
+function sendFeedback(kind,msg,done){
+  if(!initFirebase()){ toast('Could not send — check your connection and try again'); return; }
+  const idea=kind==='idea';
+  try{
+    const pushed=firebase.database().ref('errors').push({
+      type:idea?'Suggestion':'User Report',msg:msg,user:S.myName||'Unknown',deviceId:getDeviceId(),
+      device:navigator.userAgent.slice(0,60),ts:new Date().toISOString(),screen:currentScreen||'unknown'
+    });
+    const key=pushed&&pushed.key;
+    pushed.then(function(){
+      toast(idea?'Thanks for the idea! 💡':'Report sent ✓ You\'ll get a note here when it\'s fixed');
+      try{ const mine=JSON.parse(localStorage.getItem('my_reports')||'[]'); if(key) mine.push(key); localStorage.setItem('my_reports',JSON.stringify(mine.slice(-20))); }catch(e){}
+      notifyOwnerOfReport(currentScreen,idea);
+      if(done) done();
+    }).catch(function(e){ toast('Could not send: '+((e&&e.code)||'check connection')); });
+  }catch(e){ toast('Could not send: '+((e&&e.message)||'check connection')); }
+}
 function submitErrorReport(){
-  const ta=document.getElementById('report-text');
+  const ta=document.getElementById('report-text'); if(!ta){ openFeedback('report'); return; }
   const msg=(ta?ta.value:'').trim();
   if(!msg){ toast('Enter a description'); return; }
   if(!initFirebase()){ toast('Could not send — check your connection and try again'); return; }
