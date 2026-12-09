@@ -3658,6 +3658,9 @@ function registerUser(){
   try{
     const copy=appIsCopy();
     if(window.IS_TEST_BUILD&&!copy) return; // testing is not real usage (a copy's test page still reports)
+    // Only real users: the app is set up (a link chosen), and not a search-engine bot or automated browser
+    if(!S||!S.anchorLink) return;
+    if(navigator.webdriver||/bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|bingpreview|google-inspectiontool/i.test(navigator.userAgent||'')) return;
     const todayStr=fmtDate(today());
     if(localStorage.getItem('usage_ping_day')===todayStr) return;
     if(!initFirebase()) return;
