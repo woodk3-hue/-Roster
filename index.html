@@ -10,6 +10,49 @@
 <meta name="author" content="K. Wood">
 <meta name="copyright" content="© 2025–2026 K. Wood. All rights reserved.">
 <script>
+// MOVING TO myshiftroster.app: the old app opens this page with the phone's saved data packed into the
+// address after '#move=' (the part after # never leaves the phone). Before the app starts: confirm,
+// save it, then reload without it (that also takes it out of the browser history).
+(function(){
+  const SP=Storage.prototype, nGet=SP.getItem, nSet=SP.setItem, nDel=SP.removeItem, nKey=SP.key;
+  window.__NS={get:nGet,set:nSet,del:nDel,key:nKey};
+  // If the app is already open when a move link arrives, start again so it's read before the app runs
+  window.addEventListener('hashchange',function(){ if((location.hash||'').indexOf('#move=')===0) location.reload(); });
+  const h=location.hash||'';
+  if(h.indexOf('#move=')!==0) return;
+  // Nothing else may write saved data while this runs (the app would save an empty setup over it)
+  SP.setItem=function(){}; SP.removeItem=function(){}; SP.clear=function(){};
+  window.__MOVING=true;
+  const test=/\/test\//.test(location.pathname), P=test?'TEST:':'';
+  const done=function(ok,msg){
+    if(!ok){ try{ alert(msg||'Sorry, the move didn\'t work. In the old app use Back Up, then Restore the file here.'); }catch(e){} }
+    location.replace(location.pathname+(ok?'?moved=1':''));
+  };
+  document.documentElement.style.background='#0f1117';
+  const show=function(){ try{ document.body.innerHTML='<div style="font:600 16px system-ui,sans-serif;color:#fff;text-align:center;padding:80px 24px;">📦 Moving your Shift Roster data…</div>'; }catch(e){} };
+  if(document.body) show(); else document.addEventListener('DOMContentLoaded',show);
+  const raw=h.slice(6);
+  const b64=function(t){ t=t.replace(/-/g,'+').replace(/_/g,'/'); while(t.length%4) t+='='; const bin=atob(t), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; };
+  const unpack=function(){
+    if(raw.indexOf('z.')===0){
+      const ds=new DecompressionStream('deflate-raw');
+      return new Response(new Blob([b64(raw.slice(2))]).stream().pipeThrough(ds)).text();
+    }
+    return Promise.resolve(new TextDecoder().decode(b64(raw.slice(2))));
+  };
+  unpack().then(function(txt){
+    const d=JSON.parse(txt);
+    if(!d||d.app!=='shift-roster'||!d.ls) return done(false,'That link doesn\'t contain Shift Roster data.');
+    let hasData=false; try{ const st=JSON.parse(nGet.call(localStorage,P+'qr_pwa_v2')||'null'); hasData=!!(st&&st.anchorLink); }catch(e){}
+    const who=d.name?(' for '+d.name):'';
+    if(!confirm('Move your Shift Roster data'+who+' onto this phone\'s new app?'+(hasData?'\n\nThis replaces the roster already set up here.':'')+'\n\n(Only tap OK if you started this from your own Shift Roster app.)')) return done(false,'Nothing was moved.');
+    // Replace this copy's data with the moved data
+    for(let i=localStorage.length-1;i>=0;i--){ const k=nKey.call(localStorage,i); if(k&&(test?k.indexOf('TEST:')===0:k.indexOf('TEST:')!==0)) nDel.call(localStorage,k); }
+    Object.keys(d.ls).forEach(function(k){ nSet.call(localStorage,P+k,d.ls[k]); });
+    nSet.call(localStorage,P+'moved_in',JSON.stringify({at:Date.now(),from:d.from||'',dropped:d.dropped||[]}));
+    done(true);
+  }).catch(function(){ done(false); });
+})();
 // TEST COPY: the same file served from /test/ keeps all of its saved data apart from the real
 // app (both live on the same website, so they would otherwise share it). See CLAUDE.md.
 window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
@@ -1308,6 +1351,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   </div>
   <!-- Backup reminder (shown by updateBackupReminder) -->
   <div id="whats-new"></div>
+  <div id="move-card"></div>
   <div id="report-fixed"></div>
   <div id="kofi-card" class="owner-only"></div>
   <div id="dash-roster-change" class="owner-only"></div>
@@ -3525,6 +3569,80 @@ function appIsCopy(){
   if(h==='myshiftroster.app'||h==='www.myshiftroster.app'||/(^|\.)myshiftroster\.pages\.dev$/.test(h)) return false;
   return true;
 }
+// ═══ MOVING TO myshiftroster.app ═══
+// Phase: 0 = off, 1 = card with "Later", 2 = card can't be put off. The test version shows it to try.
+const MOVE_PHASE=window.IS_TEST_BUILD?1:0;
+const NEW_HOME='https://myshiftroster.app';
+function onOldHome(){ return location.hostname==='woodk3-hue.github.io'||!!nsGet('move_target_override'); }
+function onNewHome(){ return /(^|\.)myshiftroster\.app$/.test(location.hostname)||/(^|\.)myshiftroster\.pages\.dev$/.test(location.hostname)||(!!nsGet('moved_in')&&!onOldHome()); }
+// Saved data under its real name (the test copy's names start with TEST:)
+function nsKeys(){ const N=window.__NS, out=[]; for(let i=0;i<localStorage.length;i++){ const k=N.key.call(localStorage,i); if(!k) continue; if(window.IS_TEST_BUILD){ if(k.indexOf('TEST:')===0) out.push(k.slice(5)); } else if(k.indexOf('TEST:')!==0) out.push(k); } return out; }
+function nsGet(k){ try{ return window.__NS.get.call(localStorage,(window.IS_TEST_BUILD?'TEST:':'')+k); }catch(e){ return null; } }
+function nsSet(k,v){ try{ window.__NS.set.call(localStorage,(window.IS_TEST_BUILD?'TEST:':'')+k,v); }catch(e){} }
+const MOVE_SKIP=['usage_ping_day','moved_to','move_later','moved_in','move_target_override','move_backup_at','move_backup_skipped','resume_screen','resume_cal_month'];
+function b64url(u8){ let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function packMove(dropCards){
+  try{ saveState(); }catch(e){}
+  const ls={}, dropped=[];
+  nsKeys().forEach(function(k){ if(MOVE_SKIP.indexOf(k)>=0) return; if(dropCards&&/(^|:)job_cards$/.test(k)){ dropped.push(k); return; } const v=nsGet(k); if(v!=null) ls[k]=v; });
+  const d={app:'shift-roster',v:1,from:location.host,at:Date.now(),name:(S&&S.myName)||'',ls:ls,dropped:dropped};
+  const bytes=new TextEncoder().encode(JSON.stringify(d));
+  if(typeof CompressionStream==='undefined') return Promise.resolve('j.'+b64url(bytes));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer().then(function(ab){ return 'z.'+b64url(new Uint8Array(ab)); });
+}
+function moveTarget(){ return (nsGet('move_target_override')||NEW_HOME)+(window.IS_TEST_BUILD?'/test/':'/'); }
+function startMove(){
+  const btn=document.getElementById('move-go'); if(btn){ btn.disabled=true; btn.textContent='Packing your data…'; }
+  packMove(false).then(function(p){ return p.length>1500000?packMove(true):p; }).then(function(p){
+    const url=moveTarget()+'#move='+p;
+    nsSet('moved_to',fmtDate(today()));
+    const w=window.open(url,'_blank');
+    if(!w) location.href=url;
+    renderMoveCard();
+  }).catch(function(){ if(btn){ btn.disabled=false; btn.textContent='📦 Move my data now'; } alert('Sorry, that didn\'t work on this phone. Use Back Up below, then Restore the file in the new app.'); });
+}
+// Safety net: save a backup file first (the Move button waits until it's done, unless skipped)
+function moveBackedUp(){ const t=+(nsGet('move_backup_at')||0); return t&&Date.now()-t<86400000; }
+function moveBackup(){ try{ exportBackup(); }catch(e){} nsSet('move_backup_at',String(Date.now())); renderMoveCard(); }
+function moveSkipBackup(){ if(!confirm('Move without a backup file? The move is safe, but a backup is your safety net if anything goes wrong.')) return; nsSet('move_backup_at',String(Date.now())); nsSet('move_backup_skipped','1'); renderMoveCard(); }
+function moveLater(){ nsSet('move_later',fmtDate(addDays(today(),3))); renderMoveCard(); }
+function renderMoveCard(){
+  if(/[?&]moved=1/.test(location.search)) try{ history.replaceState(null,'',location.pathname); }catch(e){}
+  const el=document.getElementById('move-card'); if(!el) return;
+  let html='';
+  if(onNewHome()){
+    // Arrived: say so and show how to add the new app to the home screen
+    let mi=null; try{ mi=JSON.parse(nsGet('moved_in')||'null'); }catch(e){}
+    if(mi&&!mi.seen){
+      const ios=/iPhone|iPad|iPod/.test(navigator.userAgent), standalone=window.matchMedia&&matchMedia('(display-mode: standalone)').matches;
+      html='<div class="card" style="margin-bottom:12px;padding:12px 14px;border:1px solid rgba(22,163,74,.55);background:rgba(22,163,74,.10);">'+
+        '<div style="display:flex;gap:10px;align-items:flex-start;"><div style="font-size:24px;line-height:1;">✅</div><div style="flex:1;font-size:13px;line-height:1.5;"><b>Your data has moved</b> to myshiftroster.app'+((mi.dropped||[]).length?' (job cards weren\'t moved — import the roster PDF again to add them)':'')+'.'+
+        (standalone?'':'<div style="margin-top:6px;"><b>Now add it to your home screen:</b><br>'+(ios?'In <b>Safari</b> tap <b>Share</b> (□↑) → <b>Add to Home Screen</b>.':'In <b>Chrome</b> tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).')+'<br>Then delete the old Shift Roster icon.</div>')+
+        '</div><button onclick="nsSet(\'moved_in\',JSON.stringify(Object.assign(JSON.parse(nsGet(\'moved_in\')||\'{}\'),{seen:1})));renderMoveCard();" aria-label="Close" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1;">×</button></div></div>';
+    }
+  } else if(onOldHome()&&MOVE_PHASE>0){
+    const moved=nsGet('moved_to'), later=nsGet('move_later');
+    if(moved){
+      html='<div class="card" style="margin-bottom:12px;padding:12px 14px;border:1px solid rgba(22,163,74,.55);background:rgba(22,163,74,.10);font-size:13px;line-height:1.5;">'+
+        '✅ <b>You\'ve moved to myshiftroster.app.</b> Please use the new app from now on; changes made here won\'t reach it.'+
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><a class="btn btn-accent btn-sm" href="'+moveTarget()+'" target="_blank" rel="noopener" style="text-decoration:none;">Open the new app</a>'+
+        '<button class="btn btn-sm" id="move-go" onclick="startMove()">Move my data again</button></div></div>';
+    } else if(!(MOVE_PHASE===1&&later&&later>fmtDate(today()))){
+      html='<div class="card" style="margin-bottom:12px;padding:12px 14px;border:2px solid #3b82f6;background:rgba(59,130,246,.12);">'+
+        '<div style="font-size:15px;font-weight:800;margin-bottom:4px;">📦 Shift Roster has moved to myshiftroster.app</div>'+
+        '<div style="font-size:13px;line-height:1.5;color:var(--muted);">Same app, new home. Tap the button and everything comes with you: roster, swaps, leave, claims, pay settings and Family Sync. It takes about a minute.</div>'+
+        (function(){ const bk=moveBackedUp(), skipped=nsGet('move_backup_skipped')==='1';
+          return '<div style="margin-top:10px;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Step 1 · Safety net</div>'+
+            (bk?'<div style="margin-top:4px;font-size:13px;color:#16a34a;font-weight:700;">'+(skipped?'Backup skipped':'✓ Backup saved')+'</div>'+(skipped?'':'<div style="font-size:11px;color:var(--muted);">The file is in your Downloads / Files (shift_roster_backup_'+fmtDate(today())+'.json). Keep it until you\'re happy with the new app.</div>')
+               :'<button class="btn" style="width:100%;margin-top:6px;padding:11px;font-size:14px;border:1px solid var(--accent);color:var(--accent);" onclick="moveBackup()">💾 Save a backup first</button>')+
+            '<div style="margin-top:12px;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Step 2 · Move</div>'+
+            '<button class="btn btn-accent" id="move-go" style="width:100%;margin-top:6px;font-size:15px;padding:12px;'+(bk?'':'opacity:.45;')+'" '+(bk?'onclick="startMove()"':'onclick="toast(\'Save the backup first (Step 1)\')"')+'>📦 Move my data now</button>'; })()+
+        '<div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px;">'+(MOVE_PHASE===1?'<a href="#" onclick="moveLater();return false;" style="color:var(--muted);">Later</a>':'<span></span>')+
+        (moveBackedUp()?'<span></span>':'<a href="#" onclick="moveSkipBackup();return false;" style="color:var(--muted);">Skip the backup</a>')+'</div></div>';
+    }
+  }
+  el.innerHTML=html;
+}
 // A copy running anywhere else shows who made the app and where the real one is (works offline too)
 function showCopyNotice(){
   try{
@@ -3540,6 +3658,9 @@ function registerUser(){
   try{
     const copy=appIsCopy();
     if(window.IS_TEST_BUILD&&!copy) return; // testing is not real usage (a copy's test page still reports)
+    // Only real users: the app is set up (a link chosen), and not a search-engine bot or automated browser
+    if(!S||!S.anchorLink) return;
+    if(navigator.webdriver||/bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|bingpreview|google-inspectiontool/i.test(navigator.userAgent||'')) return;
     const todayStr=fmtDate(today());
     if(localStorage.getItem('usage_ping_day')===todayStr) return;
     if(!initFirebase()) return;
@@ -5938,6 +6059,7 @@ function renderKofiCard(){
 function renderDash(){
   try{ renderPartnerToday(); }catch(e){}
   try{ renderKofiCard(); }catch(e){}
+  try{ renderMoveCard(); }catch(e){}
   const now=today();
   const mon=getMonday(now);
   const link=(!ROSTER||Object.keys(ROSTER).length===0)?null:getLinkForWeek(mon);
