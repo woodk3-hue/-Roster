@@ -2105,6 +2105,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <div id="admin-section" style="display:none;">
     <div class="settings-section" style="border-color:rgba(245,158,11,0.4);">
       <div class="settings-section-title" style="color:#f59e0b;">⚙ Admin Panel</div>
+      <div id="admin-auth" style="margin-bottom:12px;"></div>
       <div style="margin-bottom:12px;">
         <div class="form-label">Change User Access PIN</div>
         <div style="display:flex;gap:8px;">
@@ -3512,6 +3513,53 @@ function disableSync(){
 // ═══════════════════════════════════════════════════
 // PIN & ADMIN
 // ═══════════════════════════════════════════════════
+// ═══ ADMIN SIGN-IN (Google) ═══
+// Error reports and the usage list can be locked in the Firebase rules so only the owner's Google account
+// can read them. The sign-in library loads only on the owner's phone (after signing in once there).
+function loadFbAuth(){
+  return new Promise(function(res,rej){
+    if(typeof firebase!=='undefined'&&firebase.auth) return res();
+    const sc=document.createElement('script'); sc.src='https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js';
+    sc.onload=function(){ res(); }; sc.onerror=function(){ rej(new Error('blocked')); }; document.head.appendChild(sc);
+  }).then(function(){ if(!initFirebase()) throw new Error('nofb'); return new Promise(function(r){ const off=firebase.auth().onAuthStateChanged(function(u){ off(); r(u); }); }); });
+}
+function adminUser(){ try{ return (typeof firebase!=='undefined'&&firebase.auth&&firebase.auth().currentUser)||null; }catch(e){ return null; } }
+// Before reading admin data: restore the Google sign-in if this phone has used it
+function adminReady(){ return localStorage.getItem('admin_google')==='1'?loadFbAuth().catch(function(){ return null; }):Promise.resolve(null); }
+function adminSignIn(){
+  loadFbAuth().then(function(){
+    const prov=new firebase.auth.GoogleAuthProvider();
+    return firebase.auth().signInWithPopup(prov).catch(function(e){
+      if(/popup/i.test(e&&e.code||'')) return firebase.auth().signInWithRedirect(prov);
+      throw e;
+    });
+  }).then(function(){ localStorage.setItem('admin_google','1'); renderAdminAuth(); toast('Signed in ✓'); })
+    .catch(function(e){ alert('Sign-in didn\'t work'+(e&&e.code?' ('+e.code+')':'')+'.\n\nCheck Google sign-in is turned on in Firebase (Authentication → Sign-in method), and that this web address is in Authentication → Settings → Authorised domains.'); });
+}
+function adminSignOut(){ try{ firebase.auth().signOut(); }catch(e){} localStorage.removeItem('admin_google'); renderAdminAuth(); }
+function renderAdminAuth(){
+  const el=document.getElementById('admin-auth'); if(!el) return;
+  const u=adminUser();
+  el.innerHTML=u?'<div style="padding:8px 10px;border-radius:8px;background:rgba(22,163,74,.10);border:1px solid rgba(22,163,74,.5);font-size:12px;line-height:1.5;">✅ Signed in as <b>'+escHtml(u.email||u.displayName||'you')+'</b><br>Admin ID: <code style="user-select:all;">'+escHtml(u.uid)+'</code> <a href="#" onclick="try{navigator.clipboard.writeText(\''+u.uid+'\');toast(\'Copied\');}catch(e){}return false;">Copy</a><br><a href="#" onclick="adminSignOut();return false;" style="color:var(--muted);">Sign out</a></div>'
+    :'<button class="btn btn-sm" style="width:100%;" onclick="adminSignIn()">🔐 Sign in with Google (locks error reports and usage to you)</button>';
+}
+// Owner's phone: a Dashboard alert when new error reports have come in since you last looked
+function checkNewReports(){
+  if(localStorage.getItem('admin_google')!=='1') return;
+  adminReady().then(function(u){
+    if(!u) return;
+    firebase.database().ref('errors').orderByChild('ts').limitToLast(50).once('value',function(snap){
+      const seen=localStorage.getItem('admin_err_seen')||'';
+      const n=Object.values(snap.val()||{}).filter(function(r){ return !r.fixed&&(r.ts||'')>seen; }).length;
+      const el=document.getElementById('report-fixed'); if(!el) return;
+      const old=document.getElementById('admin-new-reports'); if(old) old.remove();
+      if(n>0){ const d=document.createElement('div'); d.id='admin-new-reports'; d.className='alert-card'; d.style.marginBottom='10px';
+        d.innerHTML='<div class="dot dot-red"></div><div style="flex:1;font-size:13px;">🐛 <b>'+n+' new error report'+(n>1?'s':'')+'</b> since you last looked. <a href="#" onclick="openAdminErrors();return false;" style="color:var(--accent);">View</a></div>';
+        el.parentNode.insertBefore(d,el); }
+    },function(){});
+  });
+}
+function openAdminErrors(){ showScreen('settings'); const sec=document.getElementById('admin-section'); if(sec) sec.style.display='block'; renderAdminAuth(); adminShowErrors(); setTimeout(function(){ const c=document.getElementById('admin-content'); if(c) c.scrollIntoView({block:'start'}); },200); }
 // Only a SHA-256 fingerprint of the admin password is kept here (the code is public)
 const ADMIN_PIN_HASH='4c2abbaa92a6d866da42624854f964c99b9f014d0e654f54ccd1b1d787ab86a6';
 async function sha256Hex(text){
@@ -3532,6 +3580,7 @@ function handleAdminTap(){
       if(h===ADMIN_PIN_HASH){
         const sec=document.getElementById('admin-section');
         if(sec) sec.style.display=sec.style.display==='none'?'block':'none';
+        adminReady().then(renderAdminAuth);
       } else alert('Incorrect admin PIN');
     }).catch(function(){ alert('Admin is not available on this browser'); });
   }
@@ -3701,13 +3750,15 @@ function adminChangePin(){
   toast('Access PIN updated ✓');
 }
 
-function adminShowUsers(){
+function adminDenied(el){ el.innerHTML='<div style="color:#ef4444;">The database refused this. Sign in with Google above (the rules only let your account read it).</div>'; }
+function adminShowUsers(){ adminReady().then(adminShowUsers_real); }
+function adminShowUsers_real(){
   const el=document.getElementById('admin-content');
   if(!el) return;
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
   if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
   try{
-    firebase.database().ref('usage').once('value',function(snap){
+    firebase.database().ref('usage').once('value').catch(function(){ adminDenied(el); return null; }).then(function(snap){ if(!snap) return;
       const all=Object.values(snap.val()||{});
       const mine=localStorage.getItem('usage_owner')==='1';
       const real=all.filter(function(u){ return u.lastSeen||u.firstSeen; });
@@ -3798,15 +3849,17 @@ function adminMarkOwnPhone(on){
   }catch(e){}
 }
 
-function adminShowErrors(){
+function adminShowErrors(){ adminReady().then(adminShowErrors_real); }
+function adminShowErrors_real(){
   const el=document.getElementById('admin-content');
   if(!el) return;
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
   // The database link is normally opened by the daily check-in, which the test version skips
   if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
   try{
-    firebase.database().ref('errors').orderByChild('ts').limitToLast(20).once('value',function(snap){
+    firebase.database().ref('errors').orderByChild('ts').limitToLast(20).once('value').catch(function(){ adminDenied(el); return null; }).then(function(snap){ if(!snap) return;
       const errs=snap.val()||{};
+      try{ localStorage.setItem('admin_err_seen',new Date().toISOString()); const nr=document.getElementById('admin-new-reports'); if(nr) nr.remove(); }catch(e){}
       const all=Object.entries(errs).map(function(e){ return Object.assign({id:e[0]},e[1]); })
         .sort(function(a,b){ return (b.ts||'').localeCompare(a.ts||''); });
       const waiting=all.filter(function(r){ return r.fixed; }).length;
@@ -3873,6 +3926,16 @@ function checkFixedReports(){
     function forget(key){ try{ const m=JSON.parse(localStorage.getItem('my_reports')||'[]').filter(function(k){ return k!==key; }); localStorage.setItem('my_reports',JSON.stringify(m)); }catch(e){} }
   }catch(e){}
 }
+// Owner's phone notification for a new report, through the free ntfy app (subscribe to this topic).
+// Only says that a report came in (and from which screen): never the person's name or what they wrote.
+const NTFY_TOPIC='shiftroster-uxer1fhm0lazgc';
+function notifyOwnerOfReport(screen){
+  try{
+    const q='?title='+encodeURIComponent((window.IS_TEST_BUILD?'(Test) ':'')+'New Shift Roster error report')+'&tags=bug&click='+encodeURIComponent(location.origin+location.pathname);
+    fetch('https://ntfy.sh/'+NTFY_TOPIC+q,{method:'POST',mode:'no-cors',keepalive:true,
+      body:'Someone sent a report from the '+(screen||'app')+' screen. Open Admin → View Error Reports.'}).catch(function(){});
+  }catch(e){}
+}
 function submitErrorReport(){
   const ta=document.getElementById('report-text');
   const msg=(ta?ta.value:'').trim();
@@ -3887,6 +3950,7 @@ function submitErrorReport(){
     const key=pushed&&pushed.key;
     pushed.then(function(){
       toast('Report sent ✓ You\'ll get a note here when it\'s fixed'); if(ta) ta.value='';
+      notifyOwnerOfReport(currentScreen);
       try{ const mine=JSON.parse(localStorage.getItem('my_reports')||'[]'); if(key) mine.push(key); localStorage.setItem('my_reports',JSON.stringify(mine.slice(-20))); }catch(e){}
     }).catch(function(e){ toast('Could not send: '+((e&&e.code)||'check connection')); });
   }catch(e){ toast('Could not send: '+((e&&e.message)||'check connection')); }
@@ -11518,6 +11582,7 @@ function initApp(){
     initApp();
     registerUser();
     setTimeout(checkFixedReports,2500);
+    setTimeout(checkNewReports,3000);
   }
 })();
 if(document.body) showCopyNotice(); else window.addEventListener('DOMContentLoaded',showCopyNotice);
