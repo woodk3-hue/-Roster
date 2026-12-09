@@ -22,3 +22,14 @@ https://woodk3-hue.github.io/-Roster/ . Real people use the root copy every day.
   it) and then the What's new card once.
 - Validate before pushing: `node --check sw.js`, load the page in headless Chromium
   (`/opt/pw-browsers/chromium`) and check there are no page errors.
+- **Run the release checks** before every release (and after any change to pay, cycle, CBO, leave,
+  claims or rules): `NODE_PATH=/opt/node22/lib/node_modules node checks/run-checks.js` (checks
+  `test/index.html`; add `index.html` to check the live copy). It compares the maths with
+  `checks/expected.json`. If a check fails, find out why before releasing. Only run it with
+  `--update` after a change to the maths the owner asked for, and say what changed.
+
+## Hosting
+
+- The app is also at **https://myshiftroster.app** (Cloudflare Pages, built from `main`; test copy at
+  `/test/`). People are moving there from the GitHub address with the Dashboard move card
+  (`MOVE_PHASE` in `index.html`). Every merge to `main` updates both addresses.

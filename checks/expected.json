@@ -1,0 +1,79 @@
+{
+  "pay": {
+    "fortnight": "2026-11-30",
+    "baseGross": 5320.32,
+    "blpGross": 1960.12,
+    "satGross": 0,
+    "sunGross": 560.03,
+    "phGross": 0,
+    "alWkndGross": 0,
+    "claimsGross": 258.39,
+    "claimsPendingN": 1,
+    "totalGross": 8098.86,
+    "totalPreTax": 100,
+    "totalTax": 2448,
+    "netPay": 5518.36,
+    "sgSuper": 749.74,
+    "excessHrs": 0
+  },
+  "payBeforeNineDay": {
+    "cph": 66.504,
+    "guar": 80,
+    "baseGross": 5320.32,
+    "totalGross": 6325.27,
+    "netPay": 4585.27
+  },
+  "cycle": {
+    "target": 152,
+    "beforeSubmit": {
+      "alt": 0,
+      "pending": 2.5,
+      "total": 168.44
+    },
+    "afterSubmit": {
+      "alt": 2.5,
+      "total": 170.94
+    }
+  },
+  "cbo": {
+    "noLeave": "9,12,15,19,22 due:2026-12-04",
+    "sickPlanned": "9,12,15,19,22 due:2026-12-04",
+    "carersPlanned": "0,1,4,8,11 due:2026-12-15",
+    "annualLeave": "9,2,5,9,12 due:2026-12-14",
+    "sickEditShift": "9,12,15,19,22 due:2026-12-04"
+  },
+  "leave": {
+    "dayBefore": 8,
+    "dayAfter": 8.44,
+    "across": 73.76
+  },
+  "claims": {
+    "meal": [
+      44.73,
+      46.74,
+      48.38,
+      49.83
+    ],
+    "dayMult": {
+      "wed": 1,
+      "blpFri": 1.75,
+      "sat": 1.5,
+      "sun": 2
+    },
+    "broughtForward": [
+      0,
+      0,
+      0.51,
+      1
+    ],
+    "deferred": [
+      1,
+      2,
+      3
+    ]
+  },
+  "rules": {
+    "shortGap": "82.1",
+    "normalDay": "none"
+  }
+}
