@@ -9298,22 +9298,7 @@ function renderClaimsSummary(){
     '</div>'+
     (Object.keys(byType).length?'<details class="show-more" style="margin:8px 0 0;"><summary>Paid this financial year by type</summary>'+
       Object.keys(byType).map(function(k){ const t=byType[k]; return '<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px solid var(--border);"><span>'+k+' · '+t.n+(t.h?' · '+(Math.round(t.h*100)/100)+'h':'')+'</span><b>'+fmt$(t.a)+'</b></div>'; }).join('')+'</details>':'')+
-    (toHand.length?'<button class="btn btn-sm" style="width:100%;margin-top:10px;" onclick="shareClaimsList()">📋 Share / copy the claims to hand in</button>':'')+
   '</div>';
-}
-// A plain list of the claims still to hand in (to send to yourself or use when filling in exception sheets)
-function shareClaimsList(){
-  const list=(S.claims||[]).filter(function(c){ return !c.submitted; }).sort(function(a,b){ return a.date.localeCompare(b.date); });
-  if(!list.length){ toast('Nothing to hand in ✓'); return; }
-  const lines=list.map(function(c){ const d=parseDate(c.date);
-    return DAY3[dayIdx(d)]+' '+fmtDDMM(d)+' — '+(CLAIM_TYPE_LABELS[c.type]||'Claim')+(c.job?' · job '+c.job:'')+(c.incident?' · Inc# '+c.incident:'')+
-      (c.type==='outdepot'&&c.depot?' · '+(c.depot==='Other'?(c.depotName||'other depot'):c.depot==='Relief'?'overnight relief'+(c.depotName?' at '+c.depotName:''):c.depot==='Nambour'?'Woombye':c.depot)+(c.hours?' '+c.hours+'h':''):'')+
-      (c.travelMins?' (travelled '+(Math.floor(c.travelMins/60)?Math.floor(c.travelMins/60)+'h ':'')+(c.travelMins%60?c.travelMins%60+'m':'')+')':'')+
-      (+c.amount>0?' · '+fmt$(+c.amount):''); });
-  const total=list.reduce(function(t,c){ return t+(+c.amount>0?+c.amount:0); },0);
-  const text='Claims to hand in'+(S.myName?' — '+S.myName:'')+'\n'+lines.join('\n')+'\nTotal: '+fmt$(total);
-  if(navigator.share){ navigator.share({title:'Claims to hand in',text:text}).catch(function(){}); return; }
-  try{ navigator.clipboard.writeText(text).then(function(){ toast('Copied ✓ Paste it into a message or email'); }); }catch(e){ prompt('Copy this:',text); }
 }
 function renderClaims(){
   try{ renderClaimsSummary(); }catch(e){}
