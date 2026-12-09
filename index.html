@@ -1990,6 +1990,37 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <button class="btn btn-accent" onclick="savePaySettings()">Save Pay Settings</button>
   </div>
 
+  <div class="settings-section partner-keep">
+    <div class="settings-section-title">Family Sync <button type="button" class="hb" onclick="openHelp('familysync',event)" aria-label="How to use this">?</button></div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Share your roster with your partner in real time.</div>
+    <div style="font-size:11px;color:#fbbf24;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:8px;padding:8px 10px;margin-bottom:10px;">⚠ Sync is the only feature that stores your data online: your roster, swaps, claims, leave and contacts are saved under your sync PIN so your partner can see them. Anyone who knows or guesses the PIN can see it too — use a long PIN that's hard to guess (8+ characters, letters and numbers).</div>
+    <div class="form-group">
+      <label class="form-label">My Role</label>
+      <div style="display:flex;gap:8px;margin-bottom:8px;">
+        <button class="btn" id="role-owner-btn" onclick="setRole('owner')" style="flex:1;">👑 Owner</button>
+        <button class="btn" id="role-partner-btn" onclick="setRole('partner')" style="flex:1;">👀 Person 2</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Sync PIN <span style="font-size:10px;color:var(--muted);">(share with partner)</span></label>
+      <div style="display:flex;gap:8px;">
+        <input type="text" class="form-input" id="sync-pin" placeholder="e.g. BLUE-TRAIN-42" style="flex:1;font-weight:700;letter-spacing:2px;text-transform:uppercase;">
+        <button class="btn btn-accent" onclick="enableSync()">Connect</button>
+      </div>
+    </div>
+    <div id="sync-info" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
+    <button class="btn btn-danger btn-sm" id="sync-disconnect-btn" style="display:none;margin-top:8px;width:100%;" onclick="disableSync()">Disconnect Sync</button>
+  </div>
+
+  <div class="settings-section partner-keep">
+    <div class="settings-section-title">Help <button type="button" class="hb" onclick="openHelp('report',event)" aria-label="How to use this">?</button></div>
+    <button class="btn btn-sm" style="width:100%;margin-bottom:12px;" onclick="showA2hs(true)">📲 How to save as an app on your phone</button>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Experiencing an issue? Send a report.</div>
+    <textarea class="form-textarea" id="report-text" placeholder="Describe the problem…" style="margin-bottom:8px;"></textarea>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Your report and name are sent to the app's developer. When it's fixed you'll get a note on your Home screen.</div>
+    <button class="btn btn-accent btn-sm" style="width:100%;" onclick="submitErrorReport()">📨 Send Report</button>
+  </div>
+
   <div class="settings-section">
     <div class="settings-section-title">Leave Balances <button type="button" class="hb" onclick="openHelp('leavebal',event)" aria-label="How to use this">?</button></div>
     <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">Update after each payslip</div>
@@ -2038,37 +2069,6 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   </div>
 
   <div class="partner-only" style="font-size:12px;color:var(--muted);margin:0 0 10px;">You're viewing your partner's roster through Family Sync. Their settings stay on their phone.</div>
-  <div class="settings-section partner-keep">
-    <div class="settings-section-title">Family Sync <button type="button" class="hb" onclick="openHelp('familysync',event)" aria-label="How to use this">?</button></div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Share your roster with your partner in real time.</div>
-    <div style="font-size:11px;color:#fbbf24;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:8px;padding:8px 10px;margin-bottom:10px;">⚠ Sync is the only feature that stores your data online: your roster, swaps, claims, leave and contacts are saved under your sync PIN so your partner can see them. Anyone who knows or guesses the PIN can see it too — use a long PIN that's hard to guess (8+ characters, letters and numbers).</div>
-    <div class="form-group">
-      <label class="form-label">My Role</label>
-      <div style="display:flex;gap:8px;margin-bottom:8px;">
-        <button class="btn" id="role-owner-btn" onclick="setRole('owner')" style="flex:1;">👑 Owner</button>
-        <button class="btn" id="role-partner-btn" onclick="setRole('partner')" style="flex:1;">👀 Person 2</button>
-      </div>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Sync PIN <span style="font-size:10px;color:var(--muted);">(share with partner)</span></label>
-      <div style="display:flex;gap:8px;">
-        <input type="text" class="form-input" id="sync-pin" placeholder="e.g. BLUE-TRAIN-42" style="flex:1;font-weight:700;letter-spacing:2px;text-transform:uppercase;">
-        <button class="btn btn-accent" onclick="enableSync()">Connect</button>
-      </div>
-    </div>
-    <div id="sync-info" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
-    <button class="btn btn-danger btn-sm" id="sync-disconnect-btn" style="display:none;margin-top:8px;width:100%;" onclick="disableSync()">Disconnect Sync</button>
-  </div>
-
-  <div class="settings-section partner-keep">
-    <div class="settings-section-title">Help <button type="button" class="hb" onclick="openHelp('report',event)" aria-label="How to use this">?</button></div>
-    <button class="btn btn-sm" style="width:100%;margin-bottom:12px;" onclick="showA2hs(true)">📲 How to save as an app on your phone</button>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Experiencing an issue? Send a report.</div>
-    <textarea class="form-textarea" id="report-text" placeholder="Describe the problem…" style="margin-bottom:8px;"></textarea>
-    <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">Your report and name are sent to the app's developer. When it's fixed you'll get a note on your Home screen.</div>
-    <button class="btn btn-accent btn-sm" style="width:100%;" onclick="submitErrorReport()">📨 Send Report</button>
-  </div>
-
   <div class="settings-section partner-keep">
     <div class="settings-section-title" id="about-disclaimer">About &amp; disclaimer</div>
     <div style="font-size:12px;line-height:1.5;color:var(--muted);">
@@ -3571,7 +3571,7 @@ function appIsCopy(){
 }
 // ═══ MOVING TO myshiftroster.app ═══
 // Phase: 0 = off, 1 = card with "Later", 2 = card can't be put off. The test version shows it to try.
-const MOVE_PHASE=window.IS_TEST_BUILD?1:0;
+const MOVE_PHASE=1;
 const NEW_HOME='https://myshiftroster.app';
 function onOldHome(){ return location.hostname==='woodk3-hue.github.io'||!!nsGet('move_target_override'); }
 function onNewHome(){ return /(^|\.)myshiftroster\.app$/.test(location.hostname)||/(^|\.)myshiftroster\.pages\.dev$/.test(location.hostname)||(!!nsGet('moved_in')&&!onOldHome()); }
@@ -3605,6 +3605,18 @@ function startMove(){
 function moveBackedUp(){ const t=+(nsGet('move_backup_at')||0); return t&&Date.now()-t<86400000; }
 function moveBackup(){ try{ exportBackup(); }catch(e){} nsSet('move_backup_at',String(Date.now())); renderMoveCard(); }
 function moveSkipBackup(){ if(!confirm('Move without a backup file? The move is safe, but a backup is your safety net if anything goes wrong.')) return; nsSet('move_backup_at',String(Date.now())); nsSet('move_backup_skipped','1'); renderMoveCard(); }
+// Add to Home Screen steps for the phone it's on (an iPad says it's a Mac, so check for touch too)
+function addToHomeSteps(){
+  const ua=navigator.userAgent||'';
+  const ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const ol=function(a){ return '<ol style="margin:4px 0 6px;padding-left:20px;">'+a.map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ol>'; };
+  if(ios){
+    if(/CriOS|FxiOS|EdgiOS|Brave/i.test(ua)) return ol(['Tap the <b>Share</b> button (□↑) next to the address bar','Tap <b>Add to Home Screen</b> (scroll down if you can\'t see it)','Tap <b>Add</b>'])+'<div style="font-size:11px;color:var(--muted);">Can\'t see it? Open <b>myshiftroster.app</b> in <b>Safari</b> instead.</div>';
+    return ol(['Tap the <b>Share</b> button (□↑) at the bottom of Safari (on iPad: top right)','Scroll down and tap <b>Add to Home Screen</b>','Tap <b>Add</b> (top right)']);
+  }
+  if(/SamsungBrowser/i.test(ua)) return ol(['Tap the menu <b>≡</b> at the bottom','Tap <b>Add page to</b> → <b>Home screen</b>']);
+  return ol(['Tap the menu <b>⋮</b> (top right)','Tap <b>Install app</b> or <b>Add to Home screen</b>','Tap <b>Install</b> / <b>Add</b>']);
+}
 function moveLater(){ nsSet('move_later',fmtDate(addDays(today(),3))); renderMoveCard(); }
 function renderMoveCard(){
   if(/[?&]moved=1/.test(location.search)) try{ history.replaceState(null,'',location.pathname); }catch(e){}
@@ -3614,10 +3626,10 @@ function renderMoveCard(){
     // Arrived: say so and show how to add the new app to the home screen
     let mi=null; try{ mi=JSON.parse(nsGet('moved_in')||'null'); }catch(e){}
     if(mi&&!mi.seen){
-      const ios=/iPhone|iPad|iPod/.test(navigator.userAgent), standalone=window.matchMedia&&matchMedia('(display-mode: standalone)').matches;
+      const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
       html='<div class="card" style="margin-bottom:12px;padding:12px 14px;border:1px solid rgba(22,163,74,.55);background:rgba(22,163,74,.10);">'+
         '<div style="display:flex;gap:10px;align-items:flex-start;"><div style="font-size:24px;line-height:1;">✅</div><div style="flex:1;font-size:13px;line-height:1.5;"><b>Your data has moved</b> to myshiftroster.app'+((mi.dropped||[]).length?' (job cards weren\'t moved — import the roster PDF again to add them)':'')+'.'+
-        (standalone?'':'<div style="margin-top:6px;"><b>Now add it to your home screen:</b><br>'+(ios?'In <b>Safari</b> tap <b>Share</b> (□↑) → <b>Add to Home Screen</b>.':'In <b>Chrome</b> tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).')+'<br>Then delete the old Shift Roster icon.</div>')+
+        (standalone?'':'<div style="margin-top:6px;"><b>Now add it to your home screen:</b>'+addToHomeSteps()+'Then delete the old Shift Roster icon.</div>')+
         '</div><button onclick="nsSet(\'moved_in\',JSON.stringify(Object.assign(JSON.parse(nsGet(\'moved_in\')||\'{}\'),{seen:1})));renderMoveCard();" aria-label="Close" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1;">×</button></div></div>';
     }
   } else if(onOldHome()&&MOVE_PHASE>0){
@@ -3723,7 +3735,12 @@ function adminShowUsers(){
         '<div>Active in the last 7 days: <b>'+active7+'</b></div>'+
         '<div>Active in the last 30 days: <b>'+active30+'</b></div>'+
         '<div style="margin-top:10px;font-weight:700;">By role</div>'+list(count('role'))+
-        '<div style="margin-top:10px;font-weight:700;">By website</div>'+list(count('host'))+
+        '<div style="margin-top:10px;font-weight:700;">By website</div>'+(function(){
+          const m={}; rows.forEach(function(u){ const k=u.host||'?'; if(!m[k]) m[k]={all:0,a30:0}; m[k].all++; if(daysAgo(u.lastSeen)<=30) m[k].a30++; });
+          const a30all=rows.filter(function(u){ return daysAgo(u.lastSeen)<=30; }).length||1;
+          return Object.keys(m).sort(function(a,b){ return m[b].a30-m[a].a30; }).map(function(k){ return '<div>'+escHtml(k)+': <b>'+m[k].all+'</b> <span style="color:var(--muted);">· active in the last 30 days: <b style="color:var(--text);">'+m[k].a30+'</b> ('+Math.round(m[k].a30*100/a30all)+'%)</span></div>'; }).join('');
+        })()+
+        '<div style="font-size:10px;color:var(--muted);margin-top:4px;">Moving to myshiftroster.app: when nearly all the phones active in the last 30 days show myshiftroster.app, the old address can be turned off.</div>'+
         '<div style="font-size:10px;color:var(--muted);margin-top:6px;">Any address other than your own means someone is running a copy of the app.</div>'+
         usageTimelineHtml(rows)+btn;
     });
@@ -11151,13 +11168,14 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown once after an update. Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-12-05b';
+const APP_VERSION='2026-12-09';
 const WHATS_NEW=[
-  'Claims now have an amount and go into your pay estimate, each type on its own line. They only count once you mark the exception sheet submitted.',
-  'Pick the date you\'ll hand in the exception sheet: the claim shows which fortnight and pay day it will be paid in, and the Dashboard reminds you on that day (and tells you the next pay if you miss the Sunday cut-off).',
-  'Meal claims fill in the EBA meal allowance for the meal\'s date ($48.38 now, $49.83 from 1 March 2027). You can still type your own amount.',
-  'Out Depot claims (EBA clause 78): Robina, Woombye and Gympie 2 hours, any other depot 1 hour, and Woombye/Gympie overnight relief 1 hour for each journey. Paid at your flat rate on the day you travelled. For any other depot, type which one (e.g. Shorncliffe).',
-  'Brought forward and deferred: the payment and the cycle time only count once that day\'s exception sheet is marked submitted. You can add a claim straight from Edit Shift.',
+  'Why the move? The app\'s old web address had my personal account name in it. myshiftroster.app is its own address, made just for the app.',
+  '📦 Shift Roster has a new home: myshiftroster.app. On the Dashboard tap 💾 Save a backup first, then 📦 Move my data now. Everything comes with you: roster, swaps, leave, claims, pay settings and Family Sync. It takes about a minute.',
+  'After moving, add the new app to your home screen (it shows you how on your phone) and delete the old Shift Roster icon.',
+  'Family Sync: both phones need to move. Afterwards check Settings → Family Sync says Connected; if not, enter your PIN again.',
+  'The old address still works for now, but changes made there won\'t reach the new app, so please move soon.',
+  'Also new: tap the month on the Calendar to jump to any month and year, Shift Finder can look up any year, carer\'s leave can be booked in Planned Leave, and Family Sync (share your roster with your partner\'s phone) is now near the top of Settings.',
   'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
 ];
 // ═══════════════════════════════════════════════════════════
@@ -11219,7 +11237,7 @@ applyOwnerNoteHidden();
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='Attention! New feature: your claims (Out Depot, meal, deferment and more) now show in the pay estimator. Read below for more information.';
+const WHATS_NEW_ATTENTION='Attention! Shift Roster is moving to myshiftroster.app. Please move your data from the Dashboard: it takes about a minute.';
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
@@ -11229,13 +11247,15 @@ function showWhatsNew(){
   el.innerHTML='<div class="card whats-new"><div style="display:flex;align-items:center;margin-bottom:6px;"><b>✨ What\'s new in this update</b><button onclick="document.getElementById(\'whats-new\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;">×</button></div>'+
     (WHATS_NEW_ATTENTION?'<div class="whats-new-attn">⚠️ '+escHtml(WHATS_NEW_ATTENTION)+'</div>':'')+
     (WHATS_NEW_NOTE?'<div style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.4);font-size:13px;line-height:1.5;">👋 '+escHtml(WHATS_NEW_NOTE)+'</div>':'')+
-    '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>'+
+    '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.slice(0,2).map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>'+
+    '<details class="show-more wn-more" style="margin:6px 0 0;"><summary>Read more</summary>'+
+    (WHATS_NEW.length>2?'<ul style="margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.slice(2).map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>':'')+
     (syncEnabled&&syncRole==='partner'?'':'<div style="margin-top:10px;font-size:13px;">☕ Like the app? <a href="#" onclick="openKofi();return false;" style="color:var(--accent);font-weight:700;">Say thanks with a coffee</a> — completely optional, the app stays free.</div>')+
     // Every update: remind people their data lives only on this phone
     '<div style="margin-top:12px;font-size:13px;font-weight:800;">Remember to back up regularly or risk losing your data.</div>'+
     '<div style="margin-top:6px;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.45);font-size:12.5px;line-height:1.45;">'+
       '<b>💾 Back up now, or you could lose your data.</b> Your roster, swaps, claims and settings are saved only on this phone. A new phone, deleting the app or clearing your browser wipes them. Save a backup file somewhere safe (email it to yourself or put it in Files / Google Drive).'+
-      '<button class="btn btn-accent btn-sm" style="width:100%;margin-top:8px;" onclick="exportBackup()">⬇ Back Up Now</button></div></div>';
+      '<button class="btn btn-accent btn-sm" style="width:100%;margin-top:8px;" onclick="exportBackup()">⬇ Back Up Now</button></div></details></div>';
 }
 
 // ═══════════════════════════════════════════════════════════
