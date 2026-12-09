@@ -10034,6 +10034,28 @@ function calcPayProjection(offsetFortnights){
   };
 }
 
+// PAYSLIP CHECK: when the pay received differs from the estimate, list the likely reasons for this fortnight
+function payslipHints(p,diff){
+  const ad=Math.abs(diff); if(ad<10) return '<div style="font-size:12px;color:#16a34a;margin-top:6px;">✓ Within '+fmt$(ad)+' of the estimate: that\'s just rounding and tax tables. All good.</div>';
+  const up=diff>0, out=[], cyc=p.cyc||{};
+  const fd=function(ds){ const d=parseDate(ds); return DAY3[dayIdx(d)]+' '+fmtDDMM(d); };
+  const miss=(p.missing||[]).filter(function(m){ return m.ds<=fmtDate(today()); });
+  if(miss.length) out.push('<b>'+miss.length+' day'+(miss.length>1?'s':'')+' with missing times</b> ('+miss.slice(0,3).map(function(m){ return fd(m.ds); }).join(', ')+(miss.length>3?'…':'')+'). Add the sign-on and sign-off in Edit Shift so the estimate uses the hours you worked.');
+  if(p.claimsPendingN){ const pl=p.claimsPendingN>1;
+    out.push(up?'<b>'+p.claimsPendingN+' claim'+(pl?'s':'')+' set for this pay ('+fmt$(p.claimsPendingGross)+') '+(pl?'aren\'t':'isn\'t')+' marked submitted.</b> If you handed '+(pl?'them':'it')+' in, tap ✓ Mark Submitted in Claims and '+(pl?'they\'ll':'it\'ll')+' be counted.'
+      :'<b>'+p.claimsPendingN+' claim'+(pl?'s':'')+' ('+fmt$(p.claimsPendingGross)+') '+(pl?'aren\'t':'isn\'t')+' in this estimate</b> because '+(pl?'they\'re':'it\'s')+' not marked submitted.'); }
+  if(p.claimsNoAmtN) out.push('<b>'+p.claimsNoAmtN+' claim'+(p.claimsNoAmtN>1?'s have':' has')+' no amount</b>, so '+(p.claimsNoAmtN>1?'they\'re':'it\'s')+' not counted. Open Claims and tap Edit.');
+  if(!up&&p.claimsGross>0) out.push('<b>Claims in this estimate ('+fmt$(p.claimsGross)+')</b> may not have been processed yet. Payroll sometimes pays exception sheets a fortnight later.');
+  if(cyc.altPending) out.push('<b>'+(Math.round(cyc.altPending*100)/100)+'h of roster alteration time</b> is waiting on exception sheets and isn\'t counted yet.');
+  if(p.excessHrs>0) out.push(up?'':'<b>Excess time ('+(Math.round(p.excessHrs*100)/100)+'h, about '+fmt$(p.excessGross)+')</b> is in this estimate because your cycle ends this fortnight. Payroll may pay it in the next pay instead.');
+  else if(up&&cyc.excess>0) out.push('<b>Excess time from your cycle</b> ('+(Math.round(cyc.excess*100)/100)+'h over '+cyc.target+'h) is paid at the end of the cycle. If your last cycle just ended, that could be the extra money.');
+  if(up) out.push('<b>Back pay or an allowance</b> (a rate rise, higher duties, an allowance or a correction) often shows as its own line on the payslip and isn\'t in the estimate.');
+  if(!up&&!(S.customDeductions||[]).length) out.push('<b>Deductions:</b> none are entered here. Add the ones on your payslip (union fees, salary sacrifice, health insurance…) under Details → Add deduction.');
+  out.push('<b>Tax:</b> the app uses the ATO tax table. Payroll\'s figure can differ, more if you have a HELP/student debt, don\'t claim the tax-free threshold, or asked for extra tax to be taken out.');
+  return '<details class="show-more" open style="margin:8px 0 0;"><summary>'+(up?'Why might I have been paid more?':'Why might I have been paid less?')+'</summary>'+
+    '<ul style="margin:4px 0 0;padding-left:18px;font-size:12px;line-height:1.5;">'+out.filter(Boolean).map(function(x){ return '<li style="margin-bottom:4px;">'+x+'</li>'; }).join('')+'</ul>'+
+    '<div style="font-size:11px;color:var(--muted);margin-top:4px;">Still doesn\'t add up? Compare each line under <b>Details</b> with your payslip, or <a href="#" onclick="openFeedback(\'report\');return false;" style="color:var(--accent);">report a problem</a>.</div></details>';
+}
 function saveActualPay(){
   const input=document.getElementById('actual-pay-input');
   if(!input) return;
@@ -10237,6 +10259,7 @@ function renderPayProjection(){
       '<button onclick="saveActualPay()" class="btn btn-sm btn-accent" style="flex-shrink:0;">Save</button>'+
     '</div>'+
     (diff!==null?'<div style="font-size:12px;color:'+diffColour+';">Difference: '+diffStr+' vs projection</div>':'')+
+    (diff!==null?payslipHints(p,diff):'')+
   '</div>';
 
   html+='<div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.4;">Estimate only — your payslip is what counts. Based on your calendar and the rates in Pay Settings.'+(syncEnabled&&syncRole==='partner'?'':' <a href="#" onclick="openKofi();return false;" style="color:var(--accent);white-space:nowrap;">☕ Say thanks</a>')+'</div>';
