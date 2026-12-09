@@ -3571,7 +3571,7 @@ function appIsCopy(){
 }
 // ═══ MOVING TO myshiftroster.app ═══
 // Phase: 0 = off, 1 = card with "Later", 2 = card can't be put off. The test version shows it to try.
-const MOVE_PHASE=window.IS_TEST_BUILD?1:0;
+const MOVE_PHASE=1;
 const NEW_HOME='https://myshiftroster.app';
 function onOldHome(){ return location.hostname==='woodk3-hue.github.io'||!!nsGet('move_target_override'); }
 function onNewHome(){ return /(^|\.)myshiftroster\.app$/.test(location.hostname)||/(^|\.)myshiftroster\.pages\.dev$/.test(location.hostname)||(!!nsGet('moved_in')&&!onOldHome()); }
@@ -3735,7 +3735,12 @@ function adminShowUsers(){
         '<div>Active in the last 7 days: <b>'+active7+'</b></div>'+
         '<div>Active in the last 30 days: <b>'+active30+'</b></div>'+
         '<div style="margin-top:10px;font-weight:700;">By role</div>'+list(count('role'))+
-        '<div style="margin-top:10px;font-weight:700;">By website</div>'+list(count('host'))+
+        '<div style="margin-top:10px;font-weight:700;">By website</div>'+(function(){
+          const m={}; rows.forEach(function(u){ const k=u.host||'?'; if(!m[k]) m[k]={all:0,a30:0}; m[k].all++; if(daysAgo(u.lastSeen)<=30) m[k].a30++; });
+          const a30all=rows.filter(function(u){ return daysAgo(u.lastSeen)<=30; }).length||1;
+          return Object.keys(m).sort(function(a,b){ return m[b].a30-m[a].a30; }).map(function(k){ return '<div>'+escHtml(k)+': <b>'+m[k].all+'</b> <span style="color:var(--muted);">· active in the last 30 days: <b style="color:var(--text);">'+m[k].a30+'</b> ('+Math.round(m[k].a30*100/a30all)+'%)</span></div>'; }).join('');
+        })()+
+        '<div style="font-size:10px;color:var(--muted);margin-top:4px;">Moving to myshiftroster.app: when nearly all the phones active in the last 30 days show myshiftroster.app, the old address can be turned off.</div>'+
         '<div style="font-size:10px;color:var(--muted);margin-top:6px;">Any address other than your own means someone is running a copy of the app.</div>'+
         usageTimelineHtml(rows)+btn;
     });
@@ -11163,13 +11168,13 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown once after an update. Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-12-05b';
+const APP_VERSION='2026-12-09';
 const WHATS_NEW=[
-  'Claims now have an amount and go into your pay estimate, each type on its own line. They only count once you mark the exception sheet submitted.',
-  'Pick the date you\'ll hand in the exception sheet: the claim shows which fortnight and pay day it will be paid in, and the Dashboard reminds you on that day (and tells you the next pay if you miss the Sunday cut-off).',
-  'Meal claims fill in the EBA meal allowance for the meal\'s date ($48.38 now, $49.83 from 1 March 2027). You can still type your own amount.',
-  'Out Depot claims (EBA clause 78): Robina, Woombye and Gympie 2 hours, any other depot 1 hour, and Woombye/Gympie overnight relief 1 hour for each journey. Paid at your flat rate on the day you travelled. For any other depot, type which one (e.g. Shorncliffe).',
-  'Brought forward and deferred: the payment and the cycle time only count once that day\'s exception sheet is marked submitted. You can add a claim straight from Edit Shift.',
+  '📦 Shift Roster has a new home: myshiftroster.app. On the Dashboard tap 💾 Save a backup first, then 📦 Move my data now. Everything comes with you: roster, swaps, leave, claims, pay settings and Family Sync. It takes about a minute.',
+  'After moving, add the new app to your home screen (it shows you how on your phone) and delete the old Shift Roster icon.',
+  'Family Sync: both phones need to move. Afterwards check Settings → Family Sync says Connected; if not, enter your PIN again.',
+  'The old address still works for now, but changes made there won\'t reach the new app, so please move soon.',
+  'Also new: tap the month on the Calendar to jump to any month and year, Shift Finder can look up any year, Out Depot claims are paid at the rate for the day (Saturday 150%, Sunday 200%, BLP 175%) and carer\'s leave can be booked in Planned Leave.',
   'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
 ];
 // ═══════════════════════════════════════════════════════════
@@ -11231,7 +11236,7 @@ applyOwnerNoteHidden();
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='Attention! New feature: your claims (Out Depot, meal, deferment and more) now show in the pay estimator. Read below for more information.';
+const WHATS_NEW_ATTENTION='Attention! Shift Roster is moving to myshiftroster.app. Please move your data from the Dashboard: it takes about a minute.';
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
