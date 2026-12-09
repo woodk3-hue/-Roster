@@ -1735,6 +1735,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <span class="profile-switch"></span><button onclick="showScreen('settings')" style="background:none;border:none;font-size:27px;cursor:pointer;padding:0 2px;line-height:1;color:#9ca3af;" aria-label="Settings">⚙</button>
     </div>
   </div>
+  <div id="claims-summary"></div>
   <div class="tab-row">
     <button class="tab-btn active" onclick="setClaimsTab('pending',this)">Pending</button>
     <button class="tab-btn" onclick="setClaimsTab('submitted',this)">Submitted</button>
@@ -9268,7 +9269,39 @@ function setClaimsTab(t,el){
   renderClaims();
 }
 
+// ═══ CLAIMS SUMMARY: to hand in, submitted and waiting for pay, paid this financial year ═══
+const CLAIM_TYPE_LABELS={meal:'Meal Claim',outdepot:'Out Depot',brought:'Brought Forward',deferred:'Deferred',emergency:'Emergency Working'};
+function claimPayday(c){ const fn=c.payFn||(c.submitted&&c.subDate?claimPayFor(c.subDate).fn:null); return fn?addDays(parseDate(fn),16):null; }
+function renderClaimsSummary(){
+  const el=document.getElementById('claims-summary'); if(!el) return;
+  const all=S.claims||[]; if(!all.length){ el.innerHTML=''; return; }
+  const td=today(), tds=fmtDate(td), fyStart=new Date(td.getMonth()>=6?td.getFullYear():td.getFullYear()-1,6,1);
+  const amt=function(c){ return +c.amount>0?+c.amount:0; };
+  const toHand=all.filter(function(c){ return !c.submitted; });
+  const waiting=all.filter(function(c){ const pd=claimPayday(c); return c.submitted&&(!pd||pd>=td); });
+  const paid=all.filter(function(c){ const pd=claimPayday(c); return c.submitted&&pd&&pd<td&&pd>=fyStart; });
+  const sum=function(a){ return a.reduce(function(t,c){ return t+amt(c); },0); };
+  // Soonest hand-in deadline (Sunday cut-off of the planned fortnight) among claims still to hand in
+  let soon=null, late=0;
+  toHand.forEach(function(c){ if(!c.planSub) return; const P=claimPayFor(c.planSub); if(fmtDate(P.cutoff)<tds) late++; else if(!soon||P.cutoff<soon.cutoff) soon=P; });
+  const byType={}; paid.forEach(function(c){ const k=CLAIM_TYPE_LABELS[c.type]||'Other'; if(!byType[k]) byType[k]={n:0,a:0,h:0}; byType[k].n++; byType[k].a+=amt(c); byType[k].h+=(+c.hours||0); });
+  const fy=fyStart.getFullYear()+'–'+String(fyStart.getFullYear()+1).slice(2);
+  const tile=function(lbl,n,a,sub,col){ return '<div style="flex:1;min-width:0;padding:10px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);">'+
+    '<div style="font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">'+lbl+'</div>'+
+    '<div style="font-size:18px;font-weight:900;color:'+col+';margin-top:2px;">'+fmt$(a)+'</div>'+
+    '<div style="font-size:11px;color:var(--muted);">'+n+' claim'+(n===1?'':'s')+(sub?' · '+sub:'')+'</div></div>'; };
+  el.innerHTML='<div class="card" style="padding:12px;margin-bottom:10px;">'+
+    '<div style="display:flex;gap:8px;">'+
+      tile('To hand in',toHand.length,sum(toHand),late?'<span style="color:#ef4444;font-weight:700;">'+late+' late</span>':(soon?'by Sun '+fmtDDMM(soon.cutoff):''),'var(--accent)')+
+      tile('Waiting for pay',waiting.length,sum(waiting),'','#3b82f6')+
+      tile('Paid '+fy,paid.length,sum(paid),'','#16a34a')+
+    '</div>'+
+    (Object.keys(byType).length?'<details class="show-more" style="margin:8px 0 0;"><summary>Paid this financial year by type</summary>'+
+      Object.keys(byType).map(function(k){ const t=byType[k]; return '<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px solid var(--border);"><span>'+k+' · '+t.n+(t.h?' · '+(Math.round(t.h*100)/100)+'h':'')+'</span><b>'+fmt$(t.a)+'</b></div>'; }).join('')+'</details>':'')+
+  '</div>';
+}
 function renderClaims(){
+  try{ renderClaimsSummary(); }catch(e){}
   const el=document.getElementById('claims-list');
   const now=today();
   let list=S.claims;
