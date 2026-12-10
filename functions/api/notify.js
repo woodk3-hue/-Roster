@@ -11,6 +11,9 @@
 //  - kind "event": Family Sync. "Cat added an event on Wed 24 Dec at 11:30 am". The phones to tell
 //    are read here from that sync PIN's own area (roster/<PIN>/push), never taken from the request,
 //    so only someone who knows the PIN can reach those phones, and only with an event message.
+//  - kind "shift": Family Sync. "Kim changed a shift · Fri 12 Dec: now 05:30–14:00 (was RDO)", to
+//    Person 2's phones on that PIN, only while the PIN's shared switch (roster/<PIN>/shiftAlert) is
+//    on and only for shifts within its number of days (Brisbane time).
 
 const VAPID_PUBLIC_KEY='BDQOMuxfZzAe8GKh6VOJiVe8YMrnPhiZCBRcWLzuQ9jjdtBMuWlURlPfl7okZntGv5TX6m1oAKfjw-3L67ILrWo';
 const OWNER_UID='9IlkXE87AcMpG1pzLQc6yEhnWG02';
@@ -90,6 +93,36 @@ async function sendOne(sub,msg,env){
   return res.status;
 }
 
+// Family Sync: tell Person 2 that the Owner changed a shift coming up soon
+function brisbaneToday(){ const d=new Date(Date.now()+10*3600*1000); return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()); }
+async function sendShift(req,env){
+  if(!validPath(req.path)) return json({error:'bad-path'},400);
+  const base=DB_URL+'/roster/'+encodeURIComponent(req.path);
+  const [list,setting]=await Promise.all([
+    fetch(base+'/push.json').then(function(r){ return r.json(); }).catch(function(){ return null; }),
+    fetch(base+'/shiftAlert.json').then(function(r){ return r.json(); }).catch(function(){ return null; })]);
+  if(!setting||!setting.on) return json({ok:true,sent:0,why:'off'});
+  const days=Math.max(1,Math.min(7,parseInt(setting.days,10)||2)), t0=brisbaneToday();
+  const changes=(Array.isArray(req.changes)?req.changes:[]).slice(0,7).filter(function(c){
+    const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(c&&c.date||''); if(!m) return false;
+    const diff=Math.round((Date.UTC(+m[1],+m[2]-1,+m[3])-t0)/86400000); return diff>=0&&diff<=days; });
+  if(!changes.length||!list||typeof list!=='object') return json({ok:true,sent:0});
+  const who=short(req.who,30)||'Your partner';
+  const lines=changes.map(function(c){ return niceDate(c.date)+': now '+(short(c.now,30)||'nothing')+(c.was?' (was '+short(c.was,30)+')':''); });
+  const msg={title:'🚆 '+who+' changed '+(changes.length>1?changes.length+' shifts':'a shift'),body:lines.join('\n'),
+    url:short(req.url,300),tag:'shift-'+changes[0].date};
+  if(msg.url&&!/^https:\/\/(myshiftroster\.app|woodk3-hue\.github\.io)\//.test(msg.url)) msg.url='';
+  let sent=0;
+  for(const id of Object.keys(list).slice(0,10)){
+    const e=list[id]; if(!e||id===req.fromDevice||e.role!=='partner'||e.shifts===false) continue;
+    const sub=cleanSub(e.sub); if(!sub) continue;
+    const st=await sendOne(sub,msg,env).catch(function(){ return 0; });
+    if(st===404||st===410) await fetch(base+'/push/'+encodeURIComponent(id)+'.json',{method:'DELETE'}).catch(function(){});
+    else if(st>=200&&st<300) sent++;
+  }
+  return json({ok:true,sent:sent});
+}
+
 // Family Sync: tell the other phones on this PIN that an event was added
 async function sendEvent(req,env){
   if(!validPath(req.path)) return json({error:'bad-path'},400);
@@ -117,6 +150,7 @@ export async function onRequestPost(context){
   if(!env.VAPID_PRIVATE_KEY) return json({error:'not-set-up'},503);
   let req; try{ req=await context.request.json(); }catch(e){ return json({error:'bad-request'},400); }
   if(req&&req.kind==='event') return sendEvent(req,env);
+  if(req&&req.kind==='shift') return sendShift(req,env);
   const sub=cleanSub(req.sub); if(!sub) return json({error:'bad-subscription'},400);
   let msg;
   if(req.kind==='test'){
