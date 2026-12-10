@@ -33,3 +33,11 @@ https://woodk3-hue.github.io/-Roster/ . Real people use the root copy every day.
 - The app is also at **https://myshiftroster.app** (Cloudflare Pages, built from `main`; test copy at
   `/test/`). People are moving there from the GitHub address with the Dashboard move card
   (`MOVE_PHASE` in `index.html`). Every merge to `main` updates both addresses.
+
+## Notifications (in progress)
+
+- Phone notifications (web push) are built in `test/` and sent by `functions/api/notify.js` (Cloudflare
+  Pages Function; private key is the Cloudflare secret `VAPID_PRIVATE_KEY`, never in the code).
+- The real app hides Settings → Notifications while `PUSH_LIVE=false` in `index.html`. When the owner
+  wants them live: set `PUSH_LIVE=true`, copy `test/sw.js` → `sw.js` (it has the push handlers and uses
+  `badge-96.png`), bump the cache number, and release with the banner.
