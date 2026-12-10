@@ -11958,7 +11958,7 @@ if(LOOSE_TIME){
 }
 
 // A note from the app's maker: shown at the top of Settings and the setup screen
-const OWNER_NOTE='Hi everyone! This app is just a little hobby project of mine. It\'s been shared around a lot, so welcome if you\'re new. I don\'t know every rule, so if something isn\'t working right or looks incorrect, please let me know. Kim Wood (my number is on the Drivers list) 😊';
+const OWNER_NOTE='Hi everyone! This app is just a little hobby project of mine. It\'s been shared around a lot, so welcome if you\'re new. I don\'t know every rule, so if something isn\'t working right or looks incorrect, please let me know: send me a message with the Help 👆 button at the top of the Dashboard 😊';
 document.querySelectorAll('.owner-note-text').forEach(function(el){ el.textContent=OWNER_NOTE; });
 // Settings: the "Hi everyone" note can be closed; it comes back only if the message changes
 function ownerNoteKey(){ let h=0; for(let i=0;i<OWNER_NOTE.length;i++) h=(h*31+OWNER_NOTE.charCodeAt(i))|0; return String(h); }
