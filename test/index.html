@@ -1329,7 +1329,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <button class="btn" style="width:100%;" onclick="document.getElementById('jobcards-pdf-input').click()">🗂 Import Job Cards PDF</button>
       <div id="setup-jobcards-status" style="font-size:12px;margin-top:6px;"></div>
     </div>
-    <div class="disclaimer-note">Shift Roster is a free personal tool, not an official Queensland Rail or union app. Your posted roster, payslip and the Enterprise Agreement always come first. Pay, rule checks and times are estimates and guides only. Use at your own risk. See Settings → About &amp; disclaimer.</div>
+    <div class="disclaimer-note">Shift Roster is a free personal tool, not an official Queensland Rail or union app. Your posted roster, payslip and the Enterprise Agreement always come first. Pay, rule checks and times are estimates and guides only. Use at your own risk. See Settings → About, privacy &amp; disclaimer.</div>
     <button class="btn btn-accent" style="width:100%;margin-top:6px;" onclick="finishSetup()">Get Started</button>
     <div style="margin-top:28px;padding-top:16px;border-top:1px solid var(--border);">
       <div style="font-size:13px;font-weight:700;">Already used the app?</div>
@@ -2058,7 +2058,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 
   <div class="settings-section partner-keep">
     <div class="settings-section-title">Family Sync <button type="button" class="hb" onclick="openHelp('familysync',event)" aria-label="How to use this">?</button></div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Share your roster with your partner in real time.</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Share your roster with your partner in real time. <a href="#" onclick="openPrivacy(event)" style="color:var(--accent);">What's stored?</a></div>
     <div style="font-size:11px;color:#fbbf24;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:8px;padding:8px 10px;margin-bottom:10px;">⚠ Sync is the only feature that stores your data online: your roster, swaps, claims, leave and contacts are saved under your sync PIN so your partner can see them. Anyone who knows or guesses the PIN can see it too — use a long PIN that's hard to guess (8+ characters, letters and numbers).</div>
     <div class="form-group">
       <label class="form-label">My Role</label>
@@ -2159,7 +2159,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 
   <div class="partner-only" style="font-size:12px;color:var(--muted);margin:0 0 10px;">You're viewing your partner's roster through Family Sync. Their settings stay on their phone.</div>
   <div class="settings-section partner-keep">
-    <div class="settings-section-title" id="about-disclaimer">About &amp; disclaimer</div>
+    <div class="settings-section-title" id="about-disclaimer">About, privacy &amp; disclaimer</div>
     <div style="font-size:12px;line-height:1.5;color:var(--muted);">
       <p style="margin:0 0 6px;">Shift Roster is a free, personal tool made by a train driver. It is <b>not made, checked or endorsed by Queensland Rail</b> or any union.</p>
       <ul style="margin:0;padding-left:18px;">
@@ -2169,6 +2169,24 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <li>Keep your own backups. The app is provided as is and you use it at your own risk; the developer is not responsible for missed shifts, pay errors, lost data or any other loss.</li>
         <li><b>Copyright:</b> © 2025–2026 K. Wood. All rights reserved.</li>
       </ul>
+      <div id="privacy-security" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;font-weight:800;color:var(--text);">🔒 Privacy &amp; security</div>
+      <div style="line-height:1.55;">
+      <p style="margin:0 0 8px;"><b style="color:var(--text);">Your data stays on this phone.</b> Your roster, shifts, pay, claims, leave, contacts, payslip checks and settings are saved on this device only. Nothing leaves it unless you use one of the optional features below.</p>
+      <p style="margin:0 0 4px;"><b style="color:var(--text);">Only if you use a feature:</b></p>
+      <ul style="margin:0 0 8px;padding-left:18px;">
+        <li><b>💬 Messages</b> (Report a problem / Suggest a feature): your message, any replies, the name you set in the app, which screen you were on, a short description of your phone and browser, and the times. Stored online (Google Firebase) so the app's maker can read and reply. Kept until the maker deletes it.</li>
+        <li><b>🔄 Family Sync</b>: the Owner's roster and what it shares (shifts, swaps, leave, events, claims) is stored online under your sync PIN, so Person 2 can see it. Only someone with the PIN can reach it. If notifications are on, it also holds each phone's notification code, the name you chose (e.g. "Cat") and your notification switches. Disconnect and choose delete to remove it.</li>
+        <li><b>🔔 Notifications</b>: your phone gets an anonymous notification code. It has no name, number or email in it, and it only works with the app's private key. Turning notifications off removes it.</li>
+        <li><b>⏰ Reminders</b> (swap emails, claims): your upcoming reminder times and short wording, with no names or claim details (e.g. "Swap email due tomorrow, W/C 28/12"). Stored online (Cloudflare) only until each one is sent, then deleted.</li>
+      </ul>
+      <p style="margin:0 0 4px;"><b style="color:var(--text);">Good to know:</b></p>
+      <ul style="margin:0;padding-left:18px;">
+        <li>Notifications travel <b>encrypted</b>. Google and Apple deliver them but can't read them.</li>
+        <li>People can't see each other's data. Messages can only be read by the app's maker, who as the account owner could also open the stored data above.</li>
+        <li>The app has no ads and no tracking. A once-a-day check-in counts how many phones use the app: a random device code, driver or guard, the first and last day used, and which web address. No name, roster or pay.</li>
+        <li>Backups you save go where you choose. They aren't sent anywhere by the app.</li>
+      </ul>
+    </div>
       <p style="margin:10px 0 0;">💬 <b>A note from me:</b> I've spent a lot of hours and my own money making this so everyone can benefit from it. I fix bugs and errors every day. It's not perfect and it's still a work in progress, so please let me know if anything looks wrong.</p>
       <div class="owner-only" style="margin-top:10px;"><button class="btn btn-accent btn-sm" onclick="openKofi()">☕ Buy me a coffee</button> <span style="font-size:11px;color:var(--muted);">Optional: a small thank-you through Ko-fi. The app stays free.</span></div>
     </div>
@@ -3420,6 +3438,15 @@ const LABOUR_DAYS={ has:function(ds){ const d=parseDate(ds); return d.getMonth()
 // STATE
 // ═══════════════════════════════════════════════════════════
 // ── PARTNER'S ROSTER ──
+function openPrivacy(ev){
+  if(ev){ ev.preventDefault(); ev.stopPropagation(); }
+  showScreen('settings');
+  setTimeout(function(){
+    const el=document.getElementById('privacy-security'), sc=document.getElementById('screen-settings');
+    unfoldSettingFor(el);
+    if(el&&sc) sc.scrollTop=Math.max(0,el.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-20);
+  },150);
+}
 function openDisclaimer(){
   showScreen('settings');
   setTimeout(function(){
@@ -4332,11 +4359,12 @@ function buildReminders(){
     (S.swaps||[]).forEach(function(sw){
       if(S.swapEmailSent&&S.swapEmailSent[sw.id]) return;
       let w; try{ w=swapEmailWindow(sw); }catch(e){ return; }
-      const who=(sw.driver?'with '+sw.driver+', ':'')+'W/C '+fmtDDMM(parseDate(sw.wc)), by=swapEmailWhen(w.due);
+      // No names in reminders: they're stored online until sent (see Privacy & security)
+      const who='W/C '+fmtDDMM(parseDate(sw.wc)), by=swapEmailWhen(w.due);
       const openAt=atLocal(fmtDate(new Date(w.open)),8,0);
-      if(openAt>now&&openAt<w.due) out.push({at:openAt,title:'🔄 You can send a swap email now',body:'Swap '+who+'. Send by '+by+'.',tag:'swap-'+sw.id,url:home+'?go=swaps'});
+      if(openAt>now&&openAt<w.due) out.push({at:openAt,title:'🔄 You can send a swap email now',body:'Swap for '+who+'. Send by '+by+'.',tag:'swap-'+sw.id,url:home+'?go=swaps'});
       const dayBefore=w.due-DAY_MS_APP;
-      if(dayBefore>now) out.push({at:dayBefore,title:'🔄 Swap email due tomorrow',body:'Swap '+who+'. Send by '+by+'.',tag:'swap-'+sw.id,url:home+'?go=swaps'});
+      if(dayBefore>now) out.push({at:dayBefore,title:'🔄 Swap email due tomorrow',body:'Swap for '+who+'. Send by '+by+'.',tag:'swap-'+sw.id,url:home+'?go=swaps'});
     });
   }
   if(prefs.claims){
@@ -4348,9 +4376,9 @@ function buildReminders(){
       const cut=fmtDate(claimPayFor(c.planSub).cutoff); (byCut[cut]=byCut[cut]||[]).push(what);
     });
     Object.keys(byDay).forEach(function(ds){ const at=atLocal(ds,8,0), l=byDay[ds];
-      if(at>now) out.push({at:at,title:'🧾 Hand in '+(l.length>1?l.length+' exception sheets':'your exception sheet')+' today',body:l.join(', '),tag:'claims-'+ds,url:home+'?go=claims'}); });
+      if(at>now) out.push({at:at,title:'🧾 Hand in '+(l.length>1?l.length+' exception sheets':'your exception sheet')+' today',body:'Tap to see which in Claims.',tag:'claims-'+ds,url:home+'?go=claims'}); });
     Object.keys(byCut).forEach(function(ds){ const at=atLocal(fmtDate(addDays(parseDate(ds),-1)),18,0), l=byCut[ds];
-      if(at>now) out.push({at:at,title:'🧾 Claims cut-off tomorrow (Sun '+fmtDDMM(parseDate(ds))+')',body:(l.length>1?l.length+' claims':'1 claim')+' still to hand in: '+l.join(', '),tag:'cutoff-'+ds,url:home+'?go=claims'}); });
+      if(at>now) out.push({at:at,title:'🧾 Claims cut-off tomorrow (Sun '+fmtDDMM(parseDate(ds))+')',body:(l.length>1?l.length+' claims':'1 claim')+' still to hand in. Tap to see them in Claims.',tag:'cutoff-'+ds,url:home+'?go=claims'}); });
   }
   const tt=+localStorage.getItem('rem_test_at')||0;
   if(tt>now) out.push({at:tt,title:'⏰ Timed reminders work',body:'Swap email and claim reminders will arrive like this.',tag:'remtest',url:home});
@@ -4438,7 +4466,7 @@ function renderPushSettings(){
   if(!pushFeatureShown()) return;
   const sup=pushSupport(), on=pushOn()&&sup.ok, prefs=pushPrefs();
   const note=function(t){ return '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">'+t+'</div>'; };
-  let h=note('Optional. Get a notification on this device for the things you choose. Nothing is sent unless you turn it on, and you can turn it off any time.');
+  let h=note('Optional. Get a notification on this device for the things you choose. Nothing is sent unless you turn it on, and you can turn it off any time. <a href="#" onclick="openPrivacy(event)" style="color:var(--accent);">What\'s stored?</a>');
   if(!sup.ok){
     const why={old:'Notifications work on the app\'s new address. Move to <b>myshiftroster.app</b> first (see the card on your Dashboard), then turn them on there.',
       homescreen:'On iPhone, notifications only work when the app is <b>saved to your Home Screen</b> and opened from its icon (iOS 16.4 or newer). <a href="#" onclick="showA2hs(true);return false;" style="color:var(--accent);">How to save it</a>',
