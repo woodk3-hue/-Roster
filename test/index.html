@@ -5098,9 +5098,11 @@ function acctDevice(){
 function acctSig(o){ const j=JSON.stringify(o||{}); return j.length+'-'+hashString(j); }
 function acctErr(e){
   const m=(e&&(e.message||e.code))||String(e);
-  if(/roster_state|PGRST205|42P01|does not exist/i.test(m)) return 'The account table isn\'t set up yet (roster_state) — run the setup SQL in Supabase';
+  const code=(e&&e.code)||'';
+  if(/PGRST205|42P01/.test(code)||/does not exist|Could not find the table/i.test(m)) return 'The account table isn\'t set up yet (roster_state). Run docs/supabase-roster_state.sql in Supabase → SQL Editor. ('+escHtml(m)+')';
+  if(code==='42501'||/permission denied|row-level security/i.test(m)) return 'Supabase refused access to roster_state: '+escHtml(m)+'. Run the grant line in docs/supabase-roster_state.sql.';
   if(/fetch|network|offline/i.test(m)) return 'Could not reach your account — check your connection';
-  return 'Account sync error: '+m;
+  return 'Account sync error: '+escHtml(m)+(code?' ('+escHtml(code)+')':'');
 }
 function acctWhen(ms){ const d=new Date(+ms); return fmtDDMM(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes()); }
 async function acctSession(){
