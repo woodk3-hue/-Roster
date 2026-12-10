@@ -4203,13 +4203,17 @@ function submitFeedback(){
 // /api/notify on myshiftroster.app (Cloudflare), which holds the private key.
 const VAPID_PUBLIC_KEY='BDQOMuxfZzAe8GKh6VOJiVe8YMrnPhiZCBRcWLzuQ9jjdtBMuWlURlPfl7okZntGv5TX6m1oAKfjw-3L67ILrWo';
 const PUSH_API='/api/notify';
+// Notifications need the updated sw.js, which only goes live with a "release with banner".
+// Until then the real app hides Settings → Notifications; the test copy always shows it.
+const PUSH_LIVE=false;
+function pushFeatureShown(){ return !!window.IS_TEST_BUILD||PUSH_LIVE; }
 const PUSH_KINDS=[
   {k:'replies',label:'💬 Replies to my messages',sub:'When Kim answers a report or suggestion you sent',ready:true},
   {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Cat added an event on Wed 24 Dec at 11:30 am"',ready:false},
   {k:'swaps',label:'🔄 Swap emails to send',sub:'A reminder when a swap email is due',ready:false},
   {k:'claims',label:'🧾 Claims to send',sub:'A reminder before the claims cut-off',ready:false}
 ];
-function pushOn(){ return localStorage.getItem('push_on')==='1'&&!!pushSubJson(); }
+function pushOn(){ return pushFeatureShown()&&localStorage.getItem('push_on')==='1'&&!!pushSubJson(); }
 function pushSubJson(){ try{ return JSON.parse(localStorage.getItem('push_sub')||'null'); }catch(e){ return null; } }
 function pushPrefs(){ let p={}; try{ p=JSON.parse(localStorage.getItem('push_prefs')||'{}')||{}; }catch(e){} PUSH_KINDS.forEach(function(x){ if(p[x.k]===undefined) p[x.k]=true; }); return p; }
 function pushForReplies(){ return pushOn()&&pushPrefs().replies?pushSubJson():null; }
@@ -4281,6 +4285,8 @@ function pushReplyTo(id,text){
 }
 function renderPushSettings(){
   const el=document.getElementById('push-settings'); if(!el) return;
+  const secEl=el.closest('.settings-section'); if(secEl) secEl.style.display=pushFeatureShown()?'':'none';
+  if(!pushFeatureShown()) return;
   const sup=pushSupport(), on=pushOn()&&sup.ok, prefs=pushPrefs();
   const note=function(t){ return '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">'+t+'</div>'; };
   let h=note('Optional. Get a notification on this phone for the things you choose. Nothing is sent unless you turn it on, and you can turn it off any time.');
