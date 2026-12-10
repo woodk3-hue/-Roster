@@ -2574,109 +2574,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 </div>
 
 <!-- Swap Modal -->
-<div class="modal-overlay" id="swap-modal" style="display:none;">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <div class="modal-title" id="swap-modal-title">Record Swap</div>
-    <div class="form-row">
-      <div class="form-group">
-        <label class="form-label">W/C Date (Monday)</label>
-        <input type="date" class="form-input" id="swm-wc">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Link Given</label>
-        <input type="number" class="form-input" id="swm-given" min="1">
-      </div>
-    </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label class="form-label">Link Received</label>
-        <input type="number" class="form-input" id="swm-received" min="1" oninput="previewSwapFromModal()">
-      </div>
-      <div class="form-group">
-        <label class="form-label" id="swm-driver-label">Driver Name</label>
-        <input type="text" class="form-input" id="swm-driver" placeholder="Name">
-      </div>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Scope</label>
-      <div style="display:flex;gap:8px;">
-        <button class="btn btn-accent" style="flex:1;" id="swm-scope-week" onclick="setSwapModalScope('week')">Whole Week</button>
-        <button class="btn" style="flex:1;" id="swm-scope-day" onclick="setSwapModalScope('day')">Single Day</button>
-      </div>
-    </div>
-    <div id="swm-day-pick" class="form-group" style="display:none;">
-      <label class="form-label">Which Day?</label>
-      <select class="form-select" id="swm-day"></select>
-    </div>
-    <div id="swm-preview" style="display:none;background:var(--surface2);border-radius:8px;padding:10px;margin-bottom:8px;font-size:12px;"></div>
-    <div class="modal-footer">
-      <button class="btn" onclick="closeSwapModal()">Cancel</button>
-      <button class="btn btn-accent" style="flex:1;" onclick="saveSwap()">Record Swap</button>
-    </div>
-  </div>
-</div>
-
 <!-- Leave Adjustment Modal -->
-<div class="modal-overlay" id="leave-adj-modal" style="display:none;">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <div class="modal-title">Adjust Leave Balance</div>
-    <div class="form-group">
-      <label class="form-label">Leave Type</label>
-      <select class="form-select" id="lam-leave-type">
-        <option value="al">Annual Leave</option>
-        <option value="lsl">Long Service Leave</option>
-        <option value="pc">Personal / Sick Leave</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Adjustment Type</label>
-      <select class="form-select" id="lam-type">
-        <option value="accrual">Accrual</option>
-        <option value="payroll">Payroll Adjustment</option>
-        <option value="manual">Manual Correction</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Direction</label>
-      <div style="display:flex;gap:8px;">
-        <button class="btn btn-accent" id="lam-inc-btn" style="flex:1;" onclick="setLamDir('increase')">+ Increase</button>
-        <button class="btn" id="lam-dec-btn" style="flex:1;" onclick="setLamDir('decrease')">− Decrease</button>
-      </div>
-      <input type="hidden" id="lam-dir" value="increase">
-    </div>
-    <div class="form-group">
-      <label class="form-label">Hours</label>
-      <div class="spinner-row">
-        <button class="spinner-btn" onclick="adjustLamHours(-1)">−</button>
-        <input type="number" class="form-input" id="lam-hours" step="0.25" min="0" placeholder="0.00"
-               style="text-align:center;font-size:18px;font-weight:700;" oninput="clampLamHours()">
-        <button class="spinner-btn" onclick="adjustLamHours(1)">+</button>
-      </div>
-      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
-        <button class="btn btn-sm" onclick="setLamHours(8)">8h</button>
-        <button class="btn btn-sm" onclick="setLamHours(4)">4h</button>
-        <button class="btn btn-sm" onclick="setLamHours(1)">1h</button>
-        <button class="btn btn-sm" onclick="setLamHours(0.5)">30m</button>
-        <button class="btn btn-sm" onclick="setLamHours(0.25)">15m</button>
-      </div>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Date</label>
-      <input type="date" class="form-input" id="lam-date">
-    </div>
-    <div class="form-group">
-      <label class="form-label">Reason</label>
-      <input type="text" class="form-input" id="lam-reason" placeholder="e.g. Leave taken 07/08–22/08">
-    </div>
-    <div class="modal-footer">
-      <button class="btn" onclick="closeLeaveAdjModal()">Cancel</button>
-      <button class="btn btn-accent" style="flex:1;" onclick="saveLeaveAdj()">Save Adjustment</button>
-    </div>
-  </div>
-</div>
-
 <!-- Leave Modal -->
 <div class="modal-overlay" id="leave-modal" style="display:none;">
   <div class="modal">
@@ -4571,15 +4469,8 @@ function sendFeedback(kind,msg,done){
     });
   }).catch(sendFailed);
 }
-function submitErrorReport(){
-  const ta=document.getElementById('report-text'); if(!ta){ openFeedback('report'); return; }
-  const msg=(ta?ta.value:'').trim();
-  if(!msg){ toast('Enter a description'); return; }
-  sendFeedback('report',msg,function(){ if(ta) ta.value=''; });
-}
 
 // Errors are only logged on the device; nothing is sent automatically
-function logError(err,context){ console.error(context||'',err); }
 
 function setMyRole(role){
   S.myRole=role; saveState();
@@ -4596,9 +4487,7 @@ function setMyRole(role){
 // Swap forms name the other person by your job: "Other Driver" or "Other Guard"
 function swapPartnerLabel(){ return (S.myRole==='guard')?'Other Guard':'Other Driver'; }
 function updateSwapModalLabels(isEdit){
-  const lbl=swapPartnerLabel(), isGuard=(S.myRole==='guard');
-  const t=document.getElementById('swap-modal-title'); if(t) t.textContent=(isEdit?'Edit ':'Record ')+(isGuard?'Guard':'Driver')+' Swap';
-  const a=document.getElementById('swm-driver-label'); if(a) a.textContent=lbl+' Name';
+  const lbl=swapPartnerLabel();
   const b=document.getElementById('sw-driver-label'); if(b) b.textContent=lbl;
   const c=document.getElementById('blps-driver-label'); if(c) c.textContent=lbl+' Name';
 }
@@ -5818,16 +5707,16 @@ function cboDayKind(ds){
   return 'off';
 }
 function cboDayCounts(start,days){
-  const out=[]; let n=0, lastEnd=null, dayOff=false;
+  const out=[]; let n=0, lastEnd=null;
   const GAP=32*3600000;
   for(let i=0;i<days;i++){
     const ds=fmtDate(addDays(start,i)), k=cboDayKind(ds);
-    if(k==='reset'){ n=0; lastEnd=null; dayOff=false; continue; }
+    if(k==='reset'){ n=0; lastEnd=null; continue; }
     const dayStart=parseDate(ds).getTime();
     // "Incoming": no shift, but the day still counts — either marked so, or the day before's shift
     // finished on it (payroll counts every day a shift touches)
     if(k==='incoming'||(k==='off'&&lastEnd!=null&&lastEnd>dayStart)){ n++; out.push({ds:ds,n:n,kind:'incoming',end:lastEnd!=null?lastEnd:dayStart}); continue; }
-    if(k==='off'){ dayOff=true; continue; }
+    if(k==='off') continue;
     let st=dayStart, en=dayStart+86400000;
     // A sick day counts as a day, at its rostered times (or the times typed, for part of a shift)
     if(k==='sick'){
@@ -5844,7 +5733,7 @@ function cboDayCounts(start,days){
     // A break of 32 hours or more between shifts restarts the count (a day a shift only finishes on
     // doesn't stop that)
     if(lastEnd!=null&&st-lastEnd>=GAP) n=0;
-    n++; lastEnd=en; dayOff=false;
+    n++; lastEnd=en;
     out.push({ds:ds,n:n,kind:k,end:en});
   }
   return out;
@@ -6225,7 +6114,6 @@ function mealKindFor(job){
   if(o===true) return 'nonrev'; if(o===false) return 'rev'; if(o==='loco') return 'loco';
   const d=decodeJob(b); return d?d.meal:'rev';
 }
-function isNonRevenueJob(job){ return mealKindFor(job)==='nonrev'; }
 function setMealKind(job,kind){
   const b=jobBase(job); if(!b||mealKindFor(b)===kind) return;
   const d=decodeJob(b);
@@ -6238,8 +6126,6 @@ function setMealKind(job,kind){
   S.nonRevReset1=true; // marks made with this switch are kept
   saveState(); if(dayPanelDate) renderDayPanel(dayPanelDate);
 }
-function setNonRevenue(job,on){ setMealKind(job,on?'nonrev':'rev'); }
-function toggleNonRevenue(job){ setNonRevenue(job,!isNonRevenueJob(job)); }
 // Meal windows for a shift (EBA 85.1 / 85.4 / 85.6), shown in the day panel
 // Meal break windows for a shift starting at minute s, len minutes long (EBA 85.1 / 85.4 / 85.6)
 function mealWindowInfo(s,len,kind){
@@ -6538,7 +6424,7 @@ function tcCalc(){
     else if(TC_STEPS[st.k]&&TC_STEPS[st.k].m!=null) base=TC_STEPS[st.k].m;
     st.base=base;
     const m=st.m!=null?st.m:base;
-    const minEl=document.getElementById('tc-m-'+i), atEl=document.getElementById('tc-at-'+i);
+    const minEl=document.getElementById('tc-m-'+i);
     if(minEl&&document.activeElement!==minEl) minEl.value=m!=null?m:'';
     if(minEl) minEl.classList.toggle('tc-missing',m==null);
     mins.push(m);
@@ -6673,19 +6559,8 @@ function setToolsView(v){
 
 // ── Rules card on the Dash ──
 function renderDashRules(){
-  const el=document.getElementById('dash-rules'); if(!el) return;
-  el.innerHTML=''; return;   // Rules open from the 📘 button at the top of Home
-  if(!S.anchorLink||!ROSTER||!Object.keys(ROSTER).length){ el.innerHTML=''; return; }
-  const p=rulePeriodFor(today()), w=ruleWeekendCounts();
-  let probs=0; for(let i=0;i<28;i++) activeRuleIssues(fmtDate(addDays(today(),i))).forEach(function(x){ if(x.side!=='after') probs++; });
-  const ok=function(b){ return b?'<span style="color:var(--early);">✓</span>':'<span style="color:#ef4444;">⚠</span>'; };
-  el.innerHTML='<div class="card" style="margin-top:12px;">'+
-    '<div style="display:flex;align-items:center;margin-bottom:4px;"><div class="tc-title" style="margin:0;">📘 Rules &amp; EBA</div><a href="#" class="rule-ref" style="margin-left:auto;" onclick="openRules();return false;">See all ›</a></div>'+
-    '<div class="rule-line">'+ok(p.leis>=p.minLeis&&p.att<=p.maxAtt)+' '+p.name+': '+p.leis+' leisure days (min '+p.minLeis+') · '+p.att+' attendances (max '+p.maxAtt+')</div>'+
-    '<div class="rule-line">'+ok(w.sat<=w.maxSat&&w.sun<=w.maxSun)+' Weekend shifts this year: Sat '+w.sat+' of '+w.maxSat+' · Sun '+w.sun+' of '+w.maxSun+'</div>'+
-    '<div class="rule-line">'+ok(!probs)+' '+(probs?probs+' rule problem'+(probs>1?'s':'')+' in the next 4 weeks (see Alerts)':'No rule problems in the next 4 weeks')+'</div>'+
-    '<input type="search" class="form-input" placeholder="Search rules, e.g. swap, meal, walk" style="margin-top:8px;" onkeydown="if(event.key===\'Enter\'){openRules(this.value);this.value=\'\';}" onchange="if(this.value){openRules(this.value);this.value=\'\';}">'+
-  '</div>';
+  // Rules open from the 📘 button at the top of Home; this spot on the Dash stays empty
+  const el=document.getElementById('dash-rules'); if(el) el.innerHTML='';
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -6783,17 +6658,6 @@ function renderDash(){
   document.getElementById('dash-date-sub').textContent=now.toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   document.getElementById('dash-wc-label').textContent='WC '+fmtDDMM(mon);
 
-  // Show no-roster banner if needed
-  let noRosterBanner=document.getElementById('no-roster-banner');
-  if(!noRosterBanner){
-    noRosterBanner=document.createElement('div');
-    noRosterBanner.id='no-roster-banner';
-    noRosterBanner.style.cssText='background:#78350f;color:#fde68a;padding:10px 14px;border-radius:8px;font-size:12px;margin-bottom:12px;display:none;';
-    noRosterBanner.innerHTML='📄 No roster loaded — <strong onclick="showScreen(\'settings\')" style="cursor:pointer;text-decoration:underline;">Go to Settings to import your roster PDF</strong>';
-    const dashContent=document.getElementById('dash-content')||document.querySelector('#screen-dash .screen-content');
-    if(dashContent) dashContent.insertBefore(noRosterBanner,dashContent.firstChild);
-  }
-  noRosterBanner.style.display=(!ROSTER||Object.keys(ROSTER).length===0)?'block':'none';
 
   // Current Link card — show worked link (swapped or rostered)
   const weekSwapRec=S.swaps.find(function(sw){ return sw.wc===fmtDate(mon)&&sw.scope==='week'; });
@@ -6817,7 +6681,6 @@ function renderDash(){
   }catch(e){}
   // Stats
   const openClaims=S.claims.filter(function(c){ return !c.submitted; }).length;
-  const upcomingSwaps=S.swaps.filter(function(sw){ const d=parseDate(sw.wc); return d>=now; }).length;
   document.getElementById('dash-claims-open').textContent=openClaims;
   const clTile=document.getElementById('dash-claims-tile'); if(clTile) clTile.style.display=openClaims?'':'none';
 
@@ -6834,10 +6697,6 @@ function renderDash(){
         const wcDate=parseDate(sw.wc);
         // Email window: from 2 weeks before the week, due 82 hours before the first swapped shift
         const est=swapEmailStatus(sw);
-        const emailDue=new Date(est.w.due);
-        const daysLeft=Math.ceil((emailDue-now)/(24*60*60*1000));
-        const sent=S.swapEmailSent[sw.id];
-        const countdown=daysLeft<=0?'<span style="color:#ef4444;font-weight:700;">Due Now!</span>':daysLeft===1?'<span style="color:var(--accent);">Tomorrow</span>':'in <span class="swap-email-countdown">'+daysLeft+'</span> days';
         // One compact line per swap: tap it to edit, ✉ writes the email, Sent ticks it off
         return '<div class="swap-email-card swap-email-row" id="sec-'+sw.id+'" data-swid="'+sw.id+'" onclick="if(!event.target.closest(\'button,input,.swap-edit\'))editSwap(\''+sw.id+'\',this)">'+
           '<div class="ser-main"><div class="ser-top">W/C '+fmtDDMM(wcDate)+' · '+(sw.scope==='blp'?'<span style="color:#6366f1;">BLP swap</span>':sw.linkGiven+' → '+sw.linkReceived)+(sw.driver?' <span class="ser-who">· '+escHtml(sw.driver)+'</span>':'')+'</div>'+
@@ -6982,7 +6841,7 @@ function renderDashWeek(now){
   const el=document.getElementById('dash-week'); if(!el) return;
   if(syncRole==='partner'||!S.anchorLink){ el.innerHTML=''; return; }
   const items=[], add=function(ds,ico,html,cls){ items.push({ds:ds,ico:ico,html:html,cls:cls||''}); };
-  const todayStr=fmtDate(now), end=addDays(now,6), endStr=fmtDate(end);
+  const todayStr=fmtDate(now), end=addDays(now,6);
   let co=null; try{ co=cboOutlook(addDays(now,-30),37); }catch(e){}
   for(let i=0;i<7;i++){
     const d=addDays(now,i), ds=fmtDate(d);
@@ -7177,10 +7036,6 @@ function openCalendarToWeek(mondayStr){
   if(calNav) calNav.classList.add('active');
 }
 
-function markPMFEmail(btn){
-  markSwapEmailSent(btn.getAttribute('data-pmfid'));
-  renderPMFinder();
-}
 function openClaimFromShift(){
   // Opens over Edit Shift (your edits stay), with the shift's date and job filled in
   const ds=shiftModalDs, job=(document.getElementById('sm-job')||{}).value||'';
@@ -7197,12 +7052,6 @@ function dismissAlert(key){
 
 function markSwapEmailSentById(btn){
   markSwapEmailSent(btn.getAttribute('data-swapid'));
-}
-function undoSwapEmailSentById(btn){
-  const id=btn.getAttribute('data-swapid');
-  delete S.swapEmailSent[id];
-  saveState(); renderDash();
-  toast('Email status cleared');
 }
 function markSwapEmailSent(id){
   S.swapEmailSent[id]=fmtDate(today());
@@ -7432,7 +7281,6 @@ function renderCalCell(d, otherMonth){
   if(hasWorkedOverride){
     const wStart=ovForCell.start;
     const wEnd=ovForCell.end||null;
-    const durDisp=wStart&&wEnd?fmtDur(wStart,wEnd):null;
     // Show badge for special day types so context is still visible
     if(tk==='blp'||tk==='blp_worked'){
       inner+='<div class="cal-badge b-blp" style="margin-bottom:2px;">BLP</div>';
@@ -7457,7 +7305,6 @@ function renderCalCell(d, otherMonth){
       inner+='<div class="cal-time" style="'+timeColor(wStart)+';">' +wStart+'</div>';
     }
   } else if((tk==='blp_worked'||tk==='slp_worked')&&sh.time&&sh.endTime){
-    const durDisp=fmtDur(sh.time,sh.endTime);
     // Show badge first so BLP/SLP stays visible
     inner+='<div class="cal-badge '+(tk==='blp_worked'?'b-blp':'b-slp')+'" style="margin-bottom:2px;">'+(tk==='blp_worked'?'BLP':'SLP')+'</div>';
     inner+='<div class="cal-time" style="color:var(--early);">'+sh.time+'</div>';
@@ -7756,8 +7603,6 @@ function broughtFwdCalc(ds){
       :'<div>✓ '+gapWords(g)+' off after your '+ruleDayName(prevDs)+' shift, so the 12-hour break is OK.</div>';
   }
   const cph=(S.settings&&S.settings.cph)?payRatesFor(parseDate(ds)).cph:0;
-  const shiftH=f.end!=null?(f.end-newStart)/3600000:null;
-  const money=function(h){ return cph?' (≈ '+fmt$(h*cph*1.75)+')':''; };
   const r2=function(h){ return Math.round(h*100)/100; };
   const over2=diff>120?'<div style="color:#fca5a5;">Brought forward more than 2 hours: that\'s only allowed if you agree (EBA 90.7).</div>':'';
   if(ontoLeis){
@@ -8550,49 +8395,7 @@ function generateSwapEmail(sw){
   toast(ok?'Email copied to clipboard':'Copy failed — check clipboard');
 }
 
-function renderBlpSwapEmailCards(){
-  const el=document.getElementById('blp-swap-email-cards');
-  if(!el) return;
-  const now=today();
-  const DAY3N=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-  const pending=S.swaps.filter(function(sw){
-    return sw.scope==='blp'&&parseDate(sw.wc)>now;
-  });
-  if(!pending.length){
-    el.innerHTML='<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">No pending BLP swap emails.</div>';
-    return;
-  }
-  el.innerHTML='';
-  pending.forEach(function(sw){
-    const sent=S.swapEmailSent&&S.swapEmailSent[sw.id];
-    if(sent) return;
-    const wcDate=parseDate(sw.wc);
-    const card=document.createElement('div');
-    card.className='swap-email-card';
-    const g=(sw.blpGiveIdxs||[]).slice().sort().map(function(i){ return DAY3N[i]; }).join('/')||'?', r=blpRecvList(sw).sort().map(function(i){ return DAY3N[i]; }).join('/')||'?';
-    const myNewBlp=g+' → '+r, theirNewBlp=r+' → '+g;
-    card.innerHTML=
-      '<div style="font-size:12px;font-weight:800;">W/C '+fmtDDMM(wcDate)+
-        ' &nbsp;<span style="color:#6366f1;font-weight:700;">BLP Swap</span>'+
-        (sw.driver?' &nbsp;<span style="color:var(--muted);font-weight:400;">'+sw.driver+'</span>':'')+
-      '</div>'+
-      '<div style="font-size:11px;color:var(--muted);margin-top:2px;">'+swapEmailStatus(sw).html+'</div>'+
-      '<div style="font-size:11px;color:var(--muted);margin-top:2px;">'+
-        (S.myName||'Driver')+' BLP: '+myNewBlp+' &nbsp;·&nbsp; '+
-        (sw.driver||'Them')+' BLP: '+theirNewBlp+
-      '</div>'+
-      '<div style="display:flex;gap:6px;margin-top:6px;">'+
-        '<button class="btn btn-sm btn-accent" style="flex:1;" data-blpid="'+sw.id+'" onclick="generateBlpSwapEmailById(this.getAttribute('+"'data-blpid'"+'\))">📧 Generate Email</button>'+
-        '<button class="btn btn-sm" data-swapid="'+sw.id+'" onclick="markSwapEmailSentById(this)">Mark Sent</button>'+
-      '</div>';
-    el.appendChild(card);
-  });
-}
 
-function generateBlpSwapEmailById(id){
-  const sw=S.swaps.find(function(s){ return s.id===id; });
-  if(sw) generateBlpSwapEmail(sw);
-}
 
 // ── BLP SWAP ────────────────────────────────────────────
 let blpSwapGiveDays=[];  // indices of days being given away
@@ -8631,13 +8434,7 @@ function chooseSwapForm(k){
   if(!open) setTimeout(function(){ const c=document.getElementById(k==='rec'?'swap-card-rec':'swap-card-blp'); if(c) c.scrollIntoView({behavior:'smooth',block:'nearest'}); },60);
 }
 function toggleBlpSwapSection(){
-  setSwapForm(document.getElementById('swap-card-blp').style.display==='none'?'blp':null); return;
-  const body=document.getElementById('blp-swap-body');
-  const arrow=document.getElementById('blp-swap-arrow');
-  if(!body) return;
-  const open=body.style.display==='block';
-  body.style.display=open?'none':'block';
-  if(arrow) arrow.textContent=open?'▸':'▾';
+  setSwapForm(document.getElementById('swap-card-blp').style.display==='none'?'blp':null);
 }
 
 function onBlpSwapWCChange(){
@@ -8712,7 +8509,6 @@ function saveBlpSwap(){
   const mon=getMonday(parseDate(wc));
   const monStr=fmtDate(mon);
   const link=getLinkForWeek(mon);
-  const DAY3N=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
   // Their shift on received day (optional)
   const recvTime=single?timeVal('blps-recv-time'):'';
@@ -8814,16 +8610,6 @@ function renderBlpEmailCards(){
 }
 
 // A BLP swap's new rest days: mine = my roster's BLP/SLP days minus those given, plus the day received; theirs = the days I gave
-function blpSwapNewDays(sw){
-  const DAY3N=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-  const mon=getMonday(parseDate(sw.wc));
-  const link=sw.linkGiven||getLinkForWeek(mon);
-  const orig=[];
-  for(let i=0;i<7;i++){ const sh=parseShift(getRaw(link,i,mon)); if(sh.typeKey==='blp'||sh.typeKey==='slp') orig.push(i); }
-  const give=sw.blpGiveIdxs||[];
-  const mine=orig.filter(function(i){ return give.indexOf(i)<0; }).concat(blpRecvList(sw).filter(function(i){ return orig.indexOf(i)<0; })).sort();
-  return {mine:mine.map(function(i){ return DAY3N[i]; }).join('/')||'—', theirs:give.map(function(i){ return DAY3N[i]; }).join('/')||'—'};
-}
 function generateBlpEmail(btn){
   const sw=S.swaps.find(function(s){ return s.id===btn.getAttribute('data-blpid'); });
   if(sw) generateBlpSwapEmail(sw);
@@ -9032,118 +8818,12 @@ function saveSwapEdit(id){
   toast('Swap updated · Link '+(sw.scope==='blp'?'BLP':link)+(driver?' · '+driver:''));
 }
 
-function renderSwapWeekBrowser(){
-  const now=today();
-  const mon=addDays(getMonday(now),swapWeekOff*7);
-  const sun=addDays(mon,6);
-  const link=getLinkForWeek(mon);
-  const desc=swapWeekOff===0?'This week':swapWeekOff<0?(-swapWeekOff)+'w ago':'In '+swapWeekOff+'w';
-  document.getElementById('swap-week-label').textContent=(link?'Link '+link+' · ':'')+fmtShort(mon)+' – '+fmtShort(sun);
-  document.getElementById('swap-week-sub').textContent=desc;
-  document.getElementById('swap-week-header').textContent='Week of '+fmtShort(mon);
 
-  let rows='';
-  for(let i=0;i<7;i++){
-    const d=addDays(mon,i);
-    const ds=fmtDate(d);
-    const raw=link?getRaw(link,i,mon):'';
-    const sh=parseShift(raw);
-    const ov=S.days[ds];
-    const isSat=i===5,isSun=i===6;
-    const pillCls=sh.typeKey==='blp'?'dp-blp':sh.typeKey==='slp'?'dp-slp':['am1','am2','am3'].includes(sh.typeKey)?'dp-spare':['pm1','pm2','pm3'].includes(sh.typeKey)?'dp-pm':'dp-normal';
-    const label=sh.time?sh.code+' '+sh.time:sh.code;
-    const swapTag=ov&&ov.type==='swap'?'<span style="font-size:10px;color:var(--accent2);margin-left:6px;">⇄ Link '+ov.swapTo+(ov.swapPartner?' · '+ov.swapPartner:'')+'</span>':'';
-    rows+='<div style="display:grid;grid-template-columns:32px 1fr;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);">'+
-      '<div style="font-size:11px;font-weight:700;color:'+(isSat||isSun?'#ef4444':'var(--muted)')+';">'+DAY3[i]+'</div>'+
-      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="day-pill '+pillCls+'">'+label+'</span>'+swapTag+'</div>'+
-    '</div>';
-  }
-  document.getElementById('swap-week-days').innerHTML=rows;
-}
 
-function swapNavWeek(d){ swapWeekOff+=d; renderSwapWeekBrowser(); }
 
-function openSwapModal(){
-  editSwapId=null;
-  const now=today();
-  const mon=addDays(getMonday(now),swapWeekOff*7);
-  const link=getLinkForWeek(mon);
-  document.getElementById('swm-wc').value=fmtDate(mon);
-  document.getElementById('swm-given').value=link||HOME_LINK;
-  document.getElementById('swm-received').value='';
-  document.getElementById('swm-driver').value='';
-  (function(){const _ge=document.getElementById('swm-preview');if(_ge)_ge.style.display='none';})();
-  updateSwapModalLabels(false);
-  setSwapModalScope('week');
-  populateSwapDaySelect(mon,link);
-  (function(){const _m=document.getElementById('swap-modal');if(_m){_m.style.display='flex';_m.classList.add('open');}})();
-}
-function closeSwapModal(){ (function(){const _m=document.getElementById('swap-modal');if(_m){_m.style.display='none';_m.classList.remove('open');}})(); }
 
-function setSwapModalScope(s){
-  swapModalScope=s;
-  document.getElementById('swm-scope-week').className='btn '+(s==='week'?'btn-accent':'');
-  document.getElementById('swm-scope-day').className='btn '+(s==='day'?'btn-accent':'');
-  (function(){const _ge=document.getElementById('swm-day-pick');if(_ge)_ge.style.display=s==='day'?'':'none';})();
-}
 
-function populateSwapDaySelect(mon,link){
-  const sel=document.getElementById('swm-day');
-  sel.innerHTML=DAYS.map((dn,i)=>{
-    const raw=link?getRaw(link,i,mon):'';
-    const sh=parseShift(raw);
-    const lbl=sh.time?sh.time+' '+sh.code:sh.code;
-    return '<option value="'+i+'">'+dn+' – '+lbl+'</option>';
-  }).join('');
-}
 
-function previewSwapFromModal(){
-  const lnk=parseInt(document.getElementById('swm-received').value);
-  const prev=document.getElementById('swm-preview');
-  if(!lnk||lnk<1||lnk>rosterSize()||!ROSTER[String(lnk)]){ prev.style.display='none'; return; }
-  const days=ROSTER[String(lnk)];
-  prev.style.display='block';
-  prev.innerHTML='<div style="font-size:10px;font-weight:700;color:var(--muted);margin-bottom:6px;">Link '+lnk+' — Their week</div>'+
-    DAYS.map((dn,i)=>{
-      const sh=parseShift(days[i]);
-      const lbl=sh.time?sh.time+' '+sh.code:sh.code;
-      return '<div style="display:flex;gap:8px;font-size:11px;padding:2px 0;">'+
-        '<span style="color:var(--muted);width:28px;">'+DAY3[i]+'</span>'+
-        '<span style="font-weight:600;">'+lbl+'</span>'+
-      '</div>';
-    }).join('');
-}
-
-function saveSwap(){
-  const wc=document.getElementById('swm-wc').value;
-  const given=parseInt(document.getElementById('swm-given').value);
-  const received=parseInt(document.getElementById('swm-received').value);
-  const driver=document.getElementById('swm-driver').value.trim();
-  if(!wc||!received||received<1||received>rosterSize()){ toast('Enter a valid link to receive'); return; }
-  const mon=parseDate(wc);
-  const monStr=fmtDate(getMonday(mon));
-
-  // Record in S.swaps log
-  const swapRec={id:uid(),wc:monStr,linkGiven:given||HOME_LINK,linkReceived:received,driver,scope:swapModalScope};
-  S.swaps.push(swapRec);
-
-  // Also stamp S.days for calendar display
-  if(swapModalScope==='week'){
-    for(let i=0;i<7;i++){
-      const ds=fmtDate(addDays(mon,i));
-      S.days[ds]={type:'swap',swapFrom:given||HOME_LINK,swapTo:received,swapPartner:driver,start:'',end:'',job:'',guards:'',notes:''};
-    }
-  } else {
-    const idx=parseInt(document.getElementById('swm-day').value);
-    const ds=fmtDate(addDays(mon,idx));
-    S.days[ds]={type:'swap',swapFrom:given||HOME_LINK,swapTo:received,swapPartner:driver,start:'',end:'',job:'',guards:'',notes:''};
-  }
-
-  saveState();
-  closeSwapModal();
-  renderSwaps();
-  toast('Swap recorded · Link '+received+(driver?' · '+driver:''));
-}
 
 
 function onMyLinkInput(){
@@ -9735,7 +9415,6 @@ function copySelectedSFF(){
 }
 
 // Keep legacy aliases so any other references still work
-function renderPMFinder(){ renderShiftFinder(); }
 
 
 function countBlpSlp(link,from,to){
@@ -9904,7 +9583,6 @@ function renderClaimsSummary(){
 function renderClaims(){
   try{ renderClaimsSummary(); }catch(e){}
   const el=document.getElementById('claims-list');
-  const now=today();
   let list=S.claims;
   if(claimsTab==='pending') list=list.filter(c=>!c.submitted);
   else if(claimsTab==='submitted') list=list.filter(c=>c.submitted);
@@ -10115,7 +9793,6 @@ function openClaimModal_real(id){
   updateClaimPayInfo();
   (function(){const _m=document.getElementById('claim-modal');if(_m){_m.style.display='flex';_m.classList.add('open');}})();
 }
-function editClaim(id){ openClaimModal(id); }
 function closeClaimModal(){ (function(){const _m=document.getElementById('claim-modal');if(_m){_m.style.display='none';_m.classList.remove('open');}})(); }
 
 function onClaimTypeChange(){
@@ -10164,7 +9841,6 @@ function saveClaim(){
 // ═══════════════════════════════════════════════════════════
 function renderPay(){
   if(runLeaveAuto()) saveState();
-  const cph=S.settings.cph||66.50;
   const hpd=leaveDayHrs();
   const alInput=document.getElementById('pay-al-input');
   const lslInput=document.getElementById('pay-lsl-input');
@@ -10253,7 +9929,6 @@ function calcChargeableDays(startStr, endStr){
   var end=parseDate(endStr);
   while(cur<=end){
     var ds=fmtDate(cur);
-    var dow=cur.getDay();
     // Skip Sat/Sun only if no roster (they can be rostered working days)
     // Use actual roster for this date
     // BLP/SLP days aren't charged — from the link actually worked that week (follows whole-week swaps)
@@ -10361,27 +10036,6 @@ function runLeaveAuto(){
 }
 
 // ── LEAVE ADJUSTMENTS ───────────────────────────────────
-function setLamDir(dir){
-  document.getElementById('lam-dir').value=dir;
-  document.getElementById('lam-inc-btn').className='btn '+(dir==='increase'?'btn-accent':'');
-  (function(){const _ge=document.getElementById('lam-inc-btn');if(_ge)_ge.style.flex='1';})();
-  document.getElementById('lam-dec-btn').className='btn '+(dir==='decrease'?'btn-accent':'');
-  (function(){const _ge=document.getElementById('lam-dec-btn');if(_ge)_ge.style.flex='1';})();
-}
-function adjustLamHours(delta){
-  const el=document.getElementById('lam-hours');
-  const cur=parseFloat(el.value)||0;
-  el.value=Math.max(0,Math.round((cur+delta*0.25)*100)/100).toFixed(2);
-}
-function setLamHours(val){
-  const el=document.getElementById('lam-hours');
-  const cur=parseFloat(el.value)||0;
-  el.value=(cur+val).toFixed(2);
-}
-function clampLamHours(){
-  const el=document.getElementById('lam-hours');
-  if(parseFloat(el.value)<0) el.value='0';
-}
 
 // ── PAY CALCULATION ─────────────────────────────────────
 
@@ -10422,28 +10076,8 @@ function deleteDedFromModal(){
 let payDetailsKeepOpen=false;
 function addCustomDed(taxType){ openDedModal(null,taxType); }
 
-function removeCustomDed(id){
-  S.customDeductions=(S.customDeductions||[]).filter(function(d){ return d.id!==id; });
-  saveState(); payDetailsKeepOpen=true; renderPayProjection();
-}
 
-function updateCustomDed(el){
-  const id=el.getAttribute('data-dedid');
-  const field=el.getAttribute('data-field');
-  const idx=(S.customDeductions||[]).findIndex(function(d){ return d.id===id; });
-  if(idx<0) return;
-  if(field==='amount') S.customDeductions[idx].amount=parseFloat(el.value)||0;
-  else S.customDeductions[idx].name=el.value;
-  saveState(); renderPayProjection();
-}
 
-function savePaySetting(key, val){
-  const v=parseFloat(val);
-  if(isNaN(v)||v<0) return;
-  S.settings[key]=v;
-  saveState();
-  renderPayProjection();
-}
 
 // "2026–27" style tax year for a date (years start 1 July)
 // Saved pay history has its dates as text, so accept text dates as well as Date objects
@@ -10517,7 +10151,6 @@ function calcPayProjection(offsetFortnights){
 
     // Get the effective shift to know the roster type for this day
     const sh=getEffectiveShift(ds);
-    const rosterTk=sh.typeKey;
 
     // Leave days: no weekend penalty for hours entered — except annual leave, which is paid the
     // penalty on the Saturday/Sunday hours in the master roster (EBA 67.6). LSL and personal leave aren't.
@@ -10936,35 +10569,7 @@ function saveLeaveBalanceInline(type, val){
   toast('Balance updated');
 }
 
-function openLeaveAdjModal(){
-  document.getElementById('lam-leave-type').value='al';
-  document.getElementById('lam-type').value='accrual';
-  document.getElementById('lam-dir').value='increase';
-  document.getElementById('lam-hours').value='';
-  document.getElementById('lam-date').value=fmtDate(today());
-  document.getElementById('lam-reason').value='';
-  (function(){const _m=document.getElementById('leave-adj-modal');if(_m){_m.style.display='flex';_m.classList.add('open');}})();
-}
-function closeLeaveAdjModal(){ (function(){const _m=document.getElementById('leave-adj-modal');if(_m){_m.style.display='none';_m.classList.remove('open');}})(); }
 
-function saveLeaveAdj(){
-  const leaveType=document.getElementById('lam-leave-type').value;
-  const type=document.getElementById('lam-type').value;
-  const dir=document.getElementById('lam-dir').value;
-  const hours=parseFloat(document.getElementById('lam-hours').value);
-  const date=document.getElementById('lam-date').value;
-  const reason=document.getElementById('lam-reason').value.trim();
-  if(!hours||hours<=0){ toast('Enter hours'); return; }
-  if(!date){ toast('Enter date'); return; }
-  if(!S.leaveAdj) S.leaveAdj=[];
-  // Snapshot base balances before first adjustment
-  if(!S.leaveAdjBase) S.leaveAdjBase={al:S.leave.al,lsl:S.leave.lsl,pc:S.leave.pc};
-  const adj={id:uid(),leaveType,type,dir,hours,date,reason};
-  S.leaveAdj.push(adj);
-  recalcLeaveFromAdj();
-  saveState(); closeLeaveAdjModal(); renderPay();
-  toast('Balance adjusted by '+(dir==='increase'?'+':'-')+hours+'h');
-}
 
 function recalcLeaveFromAdj(){
   // Recalculate balances from scratch using base values stored at first save
@@ -11040,54 +10645,7 @@ function renderLeaveAdjHistory(){
   });
 }
 
-function importLeaveFromCalendar(){
-  // Scan S.days for AL/LSL/SL entries and group consecutive days into ranges
-  const leaveTypes=['al','lsl','sl','sick'];
-  const typeMap={'al':'al','lsl':'lsl','sl':'sl','sick':'sl'};
 
-  // Collect all leave days from S.days sorted by date
-  const leaveDays=[];
-  Object.keys(S.days).sort().forEach(function(ds){
-    const ov=S.days[ds];
-    if(ov&&leaveTypes.includes(ov.type)){
-      leaveDays.push({ds:ds,type:typeMap[ov.type]||ov.type});
-    }
-  });
-
-  if(!leaveDays.length){ toast('No leave found in calendar'); return; }
-
-  // Group consecutive days of same type into ranges
-  const ranges=[];
-  let cur=null;
-  leaveDays.forEach(function(day){
-    if(!cur||cur.type!==day.type||daysDiff(cur.end,day.ds)>3){
-      // New range (gap > 3 days = weekend/BLP gap is ok, > 3 = new block)
-      if(cur) ranges.push(cur);
-      cur={type:day.type,start:day.ds,end:day.ds};
-    } else {
-      cur.end=day.ds;
-    }
-  });
-  if(cur) ranges.push(cur);
-
-  // Skip ranges already in S.plannedLeave (same start date)
-  const existingStarts=(S.plannedLeave||[]).map(function(lv){ return lv.start; });
-  let added=0;
-  ranges.forEach(function(r){
-    if(!existingStarts.includes(r.start)){
-      S.plannedLeave.push({id:uid(),type:r.type,start:r.start,end:r.end,notes:'Imported from calendar'});
-      added++;
-    }
-  });
-
-  if(added===0){ toast('All calendar leave already in list'); return; }
-  saveState(); renderPay();
-  toast(added+' leave period'+(added>1?'s':'')+' imported');
-}
-
-function daysDiff(ds1,ds2){
-  return Math.abs((parseDate(ds2)-parseDate(ds1))/(24*60*60*1000));
-}
 
 // Shows the first few items and tucks the rest under a "Show N more" toggle
 function firstFewThenMore(items,keep){
@@ -11518,8 +11076,6 @@ function renderPayHistory(){
       const deds=ph.customDeductions||[];
       const preDeds=deds.filter(function(d){ return d.taxType==='pre'; });
       const postDeds=deds.filter(function(d){ return d.taxType==='post'; });
-      const totalPre=preDeds.reduce(function(s,d){ return s+d.amount; },0);
-      const totalPost=postDeds.reduce(function(s,d){ return s+d.amount; },0);
 
       function drow(label,val,sub,col){
         return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)22;">'+
@@ -11605,7 +11161,6 @@ function saveActualPayForFn(btn){
 
 function renderStats(){
   const yr=new Date().getFullYear().toString();
-  const yrs=Object.keys(S.stats).sort((a,b)=>b-a);
   const el=document.getElementById('stats-content');
 
   // Compute from raw data
@@ -11997,7 +11552,7 @@ function toast(msg){
 }
 
 // Modal close on backdrop tap
-['shift-modal','claim-modal','contact-modal','swap-modal','leave-modal','leave-adj-modal','appt-modal'].forEach(id=>{
+['shift-modal','claim-modal','contact-modal','leave-modal','appt-modal'].forEach(id=>{
   document.getElementById(id).addEventListener('click',function(e){
     if(e.target===this){this.style.display='none';this.classList.remove('open');}
   });
@@ -12279,7 +11834,7 @@ function showInstallBanner(){
   document.getElementById('install-btn').onclick=async function(){
     if(deferredPrompt){
       deferredPrompt.prompt();
-      const result=await deferredPrompt.userChoice;
+      await deferredPrompt.userChoice;
       deferredPrompt=null;
       hideInstallBanner();
     }
