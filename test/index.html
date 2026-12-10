@@ -889,6 +889,16 @@ body.day-mode .rest-next.short,.day-mode .rest-next.short{color:#b91c1c;}
 }
 body.day-mode .toast{background:rgba(240,242,248,0.96);border-color:var(--border);}
 .toast.show{opacity:1;}
+/* Owner only: the Admin button replaces Help on the Dashboard header */
+.admin-pill{display:none;position:relative;background:rgba(10,132,255,.14);border:1px solid #0A84FF;color:#4da3ff;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;padding:5px 10px;line-height:1;margin-left:auto;margin-right:10px;white-space:nowrap;font-family:inherit;}
+body.is-admin .admin-pill{display:inline-block;}
+body.is-admin .help-pill{display:none;}
+#admin-pill-count:not(:empty){position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ef4444;color:#fff;font-size:11px;line-height:18px;text-align:center;}
+#screen-admin .fold-title::after{display:none;}
+#screen-admin .admin-dup{display:none;}
+#screen-admin #admin-content{font-size:13px;}
+#screen-admin #admin-content.thread-open{display:flex;flex-direction:column;min-height:calc(100vh - var(--nav-height) - 148px - env(safe-area-inset-bottom,0px));}
+#screen-admin #admin-content.thread-open .chat-bar{margin-top:auto;}
 /* Chat reply bar, kept at the bottom like a texting app */
 .chat-bar{position:sticky;bottom:0;z-index:3;display:flex;gap:8px;align-items:flex-end;margin:10px -4px 0;padding:8px 4px;background:var(--bg2);border-top:1px solid var(--border);}
 .modal .chat-bar{bottom:calc(-20px - env(safe-area-inset-bottom,0px));margin:10px -16px calc(-20px - env(safe-area-inset-bottom,0px));padding:8px 16px calc(28px + env(safe-area-inset-bottom,0px));}
@@ -1357,6 +1367,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <div class="dash-link-line" id="dash-link-line"></div>
     </div>
     <button class="help-pill" onclick="openFeedback()" title="Help & feedback" aria-label="Help and feedback" style="background:rgba(245,158,11,.12);border:1px solid var(--accent);color:var(--accent);border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;padding:5px 10px;line-height:1;margin-left:auto;margin-right:10px;white-space:nowrap;font-family:inherit;">Help 👆</button>
+    <button class="admin-pill" onclick="openAdminScreen()" title="Admin" aria-label="Admin">🛡 Admin<span id="admin-pill-count"></span></button>
     <button class="owner-only dash-rules-ico" onclick="openRules()" title="Rules" style="background:none;border:none;font-size:19px;cursor:pointer;padding:0;line-height:1;margin-right:10px;">📘</button>
     <div class="link-badge dash-link-badge" id="dash-link-badge" title="Link you're working this week" onclick="openHelp('link',event)">—</div>
     <span class="profile-switch"></span><button onclick="showScreen('settings')" style="background:none;border:none;font-size:27px;cursor:pointer;padding:0 2px;line-height:1;color:#9ca3af;" aria-label="Settings">⚙</button>
@@ -1920,6 +1931,21 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 <!-- ═══════════════════════════════════════
      SETTINGS
 ════════════════════════════════════════ -->
+<div id="screen-admin" class="screen">
+  <div class="screen-header">
+    <div><div class="screen-title">🛡 Admin</div><div class="screen-subtitle">Only you can see this</div></div>
+    <button onclick="showScreen('dash')" style="background:none;border:none;font-size:24px;cursor:pointer;color:var(--muted);margin-left:auto;" aria-label="Close">✕</button>
+  </div>
+  <div id="admin-home">
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="adminShowErrors()">💬 Messages</button>
+      <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="adminShowUsers()">👥 Usage</button>
+    </div>
+    <div id="admin-top"></div>
+    <details id="admin-more" class="show-more" style="margin-top:16px;"><summary>⚙ More admin tools (sign-in, PIN, fridge)</summary><div id="admin-more-body" style="margin-top:10px;"></div></details>
+  </div>
+</div>
+
 <div id="screen-settings" class="screen">
   <div class="screen-header"><div class="screen-title">Settings <button type="button" class="hb" onclick="openHelp('settings',event)" aria-label="How to use this">?</button></div>
     <div id="sync-status" style="font-size:11px;padding:3px 8px;border-radius:8px;background:var(--surface2);color:var(--muted);">Sync Off</div>
@@ -2155,8 +2181,8 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
           <button class="btn btn-accent btn-sm" onclick="adminChangePin()">Update</button>
         </div>
       </div>
-      <button class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="adminShowUsers()">👥 Usage</button>
-      <button class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="adminShowErrors()">💬 Messages</button>
+      <button class="btn btn-sm admin-dup" style="width:100%;margin-bottom:8px;" onclick="adminShowUsers()">👥 Usage</button>
+      <button class="btn btn-sm admin-dup" style="width:100%;margin-bottom:8px;" onclick="adminShowErrors()">💬 Messages</button>
       <div id="admin-content" style="margin-top:12px;font-size:12px;"></div>
     </div>
     <div class="settings-section" style="border-color:rgba(245,158,11,0.4);">
@@ -3597,7 +3623,20 @@ function autoShowAdmin(){
   adminReady().then(function(u){
     if(!u||u.uid!==OWNER_UID) return;
     const sec=document.getElementById('admin-section'); if(sec&&sec.style.display==='none'){ sec.style.display='block'; renderAdminAuth(); }
+    markAdmin();
   });
+}
+// Owner's phone: show the 🛡 Admin button on the Dashboard (instead of Help)
+function markAdmin(){ document.body.classList.add('is-admin'); }
+function openAdminScreen(noLoad){
+  const sec=document.getElementById('admin-section'), more=document.getElementById('admin-more-body'), top=document.getElementById('admin-top'), c0=document.getElementById('admin-content');
+  if(sec&&more&&sec.parentNode!==more) more.appendChild(sec);
+  if(c0&&top&&c0.parentNode!==top){ top.appendChild(c0); c0.style.marginTop='0'; }
+  if(sec) sec.style.display='block';
+  showScreen('admin');
+  adminReady().then(renderAdminAuth);
+  const c=document.getElementById('admin-content');
+  if(!noLoad&&c&&!c.innerHTML.trim()) adminShowErrors();
 }
 function adminUser(){ try{ return (typeof firebase!=='undefined'&&firebase.auth&&firebase.auth().currentUser)||null; }catch(e){ return null; } }
 // Before reading admin data: restore the Google sign-in if this phone has used it
@@ -3630,13 +3669,14 @@ function checkNewReports(){
       const ni=fresh.filter(function(r){ return r.type==='Suggestion'; }).length, n=fresh.length, nr=n-ni;
       const el=document.getElementById('report-fixed'); if(!el) return;
       const old=document.getElementById('admin-new-reports'); if(old) old.remove();
+      const pc=document.getElementById('admin-pill-count'); if(pc) pc.textContent=n>0?String(n):'';
       if(n>0){ const d=document.createElement('div'); d.id='admin-new-reports'; d.className='alert-card'; d.style.marginBottom='10px';
         d.innerHTML='<div class="dot dot-red"></div><div style="flex:1;font-size:13px;">'+(nr?'🐛 <b>'+nr+' error report'+(nr>1?'s':'')+'</b> ':'')+(nr&&ni?'and ':'')+(ni?'💡 <b>'+ni+' suggestion'+(ni>1?'s':'')+'</b> ':'')+'waiting for you. <a href="#" onclick="openAdminErrors();return false;" style="color:var(--accent);">Open Messages</a></div>';
         el.parentNode.insertBefore(d,el); }
     },function(){});
   });
 }
-function openAdminErrors(kind){ showScreen('settings'); const sec=document.getElementById('admin-section'); if(sec) sec.style.display='block'; renderAdminAuth(); adminShowErrors(kind); setTimeout(function(){ const c=document.getElementById('admin-content'); if(c) c.scrollIntoView({block:'start'}); },200); }
+function openAdminErrors(kind){ openAdminScreen(true); adminShowErrors(kind); }
 // Only a SHA-256 fingerprint of the admin password is kept here (the code is public)
 const ADMIN_PIN_HASH='4c2abbaa92a6d866da42624854f964c99b9f014d0e654f54ccd1b1d787ab86a6';
 async function sha256Hex(text){
@@ -3657,6 +3697,7 @@ function handleAdminTap(){
       if(h===ADMIN_PIN_HASH){
         const sec=document.getElementById('admin-section');
         if(sec) sec.style.display=sec.style.display==='none'?'block':'none';
+        if(sec&&sec.style.display==='block') markAdmin();
         adminReady().then(renderAdminAuth);
       } else alert('Incorrect admin PIN');
     }).catch(function(){ alert('Admin is not available on this browser'); });
@@ -3832,6 +3873,7 @@ function adminShowUsers(){ adminReady().then(adminShowUsers_real); }
 function adminShowUsers_real(){
   const el=document.getElementById('admin-content');
   if(!el) return;
+  el.classList.remove('thread-open');
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
   if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
   try{
@@ -3932,6 +3974,7 @@ function adminShowErrors_real(kind){
   kind=(kind==='idea'||kind==='report')?kind:'';
   const el=document.getElementById('admin-content');
   if(!el) return;
+  el.classList.remove('thread-open');
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
   if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
   firebase.database().ref('errors').once('value').catch(function(){ adminDenied(el); return null; }).then(function(snap){ if(!snap) return;
@@ -3942,6 +3985,7 @@ function adminShowErrors_real(kind){
     const all=every.filter(function(r){ return kind==='idea'?r.type==='Suggestion':kind==='report'?r.type!=='Suggestion':true; });
     const open=all.filter(function(r){ return threadStatus(r)!=='done'; }), done=all.filter(function(r){ return threadStatus(r)==='done'; });
     const unreadN=every.filter(threadUnreadKim).length;
+    const pc=document.getElementById('admin-pill-count'); if(pc) pc.textContent=unreadN?String(unreadN):'';
     const AV=['#0A84FF','#34C759','#FF9F0A','#BF5AF2','#FF375F','#64D2FF','#5E5CE6'];
     const row=function(r){ const ms=threadMsgs(r), last=ms[ms.length-1], unread=threadUnreadKim(r), name=r.user||'Someone';
       const col=AV[[...name].reduce(function(h,c){ return h+c.charCodeAt(0); },0)%AV.length];
@@ -3966,6 +4010,7 @@ function adminOpenThread(id,kind){
   firebase.database().ref('errors/'+id).once('value').then(function(snap){
     const r=snap.val(); if(!r){ toast('That conversation was deleted'); adminShowErrors(kind); return; }
     r.id=id; adminThreadCache[id]=r;
+    el.classList.add('thread-open');
     if(threadUnreadKim(r)) firebase.database().ref('errors/'+id).update({unreadKim:null,seenByKim:true}).catch(function(){});
     const done=threadStatus(r)==='done';
     el.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><a href="#" onclick="adminShowErrors(\''+(kind||'')+'\');return false;" style="color:var(--accent);font-size:13px;">‹ Messages</a>'+
