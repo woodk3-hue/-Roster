@@ -4260,7 +4260,7 @@ const VAPID_PUBLIC_KEY='BDQOMuxfZzAe8GKh6VOJiVe8YMrnPhiZCBRcWLzuQ9jjdtBMuWlURlPf
 const PUSH_API='/api/notify';
 // Notifications need the updated sw.js, which only goes live with a "release with banner".
 // Until then the real app hides Settings → Notifications; the test copy always shows it.
-const PUSH_LIVE=false;
+const PUSH_LIVE=true;
 function pushFeatureShown(){ return !!window.IS_TEST_BUILD||PUSH_LIVE; }
 const PUSH_KINDS=[
   {k:'replies',label:'💬 Replies to my messages',sub:'When Kim answers a report or suggestion you sent',ready:true},
@@ -11904,14 +11904,15 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown once after an update. Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-12-09';
+const APP_VERSION='2026-12-10';
+const WHATS_NEW_TITLE='🎉 Notifications are now here!';
 const WHATS_NEW=[
-  'Why the move? The app\'s old web address had my personal account name in it. myshiftroster.app is its own address, made just for the app.',
-  '📦 Shift Roster has a new home: myshiftroster.app. On the Dashboard tap 💾 Save a backup first, then 📦 Move my data now. Everything comes with you: roster, swaps, leave, claims, pay settings and Family Sync. It takes about a minute.',
-  'After moving, add the new app to your home screen (it shows you how on your phone) and delete the old Shift Roster icon.',
-  'Family Sync: both phones need to move. Afterwards check Settings → Family Sync says Connected; if not, enter your PIN again.',
-  'The old address still works for now, but changes made there won\'t reach the new app, so please move soon.',
-  'Also new: tap the month on the Calendar to jump to any month and year, Shift Finder can look up any year, carer\'s leave can be booked in Planned Leave, and Family Sync (share your roster with your partner\'s phone) is now near the top of Settings.',
+  '🔔 New: optional notifications. Turn them on in Settings → 🔔 Notifications and choose what you get. Nothing is sent unless you turn it on, and you can turn it off any time.',
+  '💬 Replies: when I answer a report or suggestion you sent, your phone lets you know. Your messages are now a chat you can reply to, in 💬 My messages.',
+  '🔄 Family Sync: get told when your partner adds an event. Person 2 can also be told when the Owner changes a shift in the next few days (you choose 1–7 days).',
+  '⏰ Reminders for swap emails (when you can send one, and the day before it\'s due) and claims (on your hand-in day, and the day before the cut-off).',
+  '📱 On iPhone, notifications need the app saved to your Home Screen (iOS 16.4 or newer). Android works in Chrome. In Brave, see the note in Settings → Notifications.',
+  '🔒 New Privacy & security in Settings → About explains what\'s stored and where. Your roster and pay stay on your phone.',
   'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
 ];
 // ═══════════════════════════════════════════════════════════
@@ -11973,14 +11974,14 @@ applyOwnerNoteHidden();
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='Attention! Shift Roster is moving to myshiftroster.app. Please move your data from the Dashboard: it takes about a minute.';
+const WHATS_NEW_ATTENTION='Notifications only work on myshiftroster.app. If you\'re still on the old address, please move your data from the Dashboard (it takes about a minute).';
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
   try{ localStorage.setItem('app_version_seen',APP_VERSION); }catch(e){}
   if(!seen&&!S.anchorLink) return; // a brand-new install doesn't need the update notes
   const el=document.getElementById('whats-new'); if(!el) return;
-  el.innerHTML='<div class="card whats-new"><div style="display:flex;align-items:center;margin-bottom:6px;"><b>✨ What\'s new in this update</b><button onclick="document.getElementById(\'whats-new\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;">×</button></div>'+
+  el.innerHTML='<div class="card whats-new"><div style="display:flex;align-items:center;margin-bottom:6px;"><b style="font-size:16px;">'+escHtml(WHATS_NEW_TITLE||'✨ What\'s new in this update')+'</b><button onclick="document.getElementById(\'whats-new\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;">×</button></div>'+
     (WHATS_NEW_ATTENTION?'<div class="whats-new-attn">⚠️ '+escHtml(WHATS_NEW_ATTENTION)+'</div>':'')+
     (WHATS_NEW_NOTE?'<div style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.4);font-size:13px;line-height:1.5;">👋 '+escHtml(WHATS_NEW_NOTE)+'</div>':'')+
     '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.slice(0,2).map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>'+
