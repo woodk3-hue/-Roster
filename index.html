@@ -889,6 +889,7 @@ body.day-mode .rest-next.short,.day-mode .rest-next.short{color:#b91c1c;}
 }
 body.day-mode .toast{background:rgba(240,242,248,0.96);border-color:var(--border);}
 .toast.show{opacity:1;}
+.toast.warn{white-space:normal;width:max-content;max-width:calc(100% - 32px);text-align:center;border-color:#ef4444;color:#fff;background:rgba(127,29,29,0.96);}
 
 /* ── EMPTY STATE ── */
 .empty-state{
@@ -1422,7 +1423,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   </div>
   <div class="card fb-card" style="margin-top:12px;padding:12px 14px;">
     <div style="font-size:14px;font-weight:800;margin-bottom:2px;">💬 Help &amp; feedback</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Something not right, or an idea that would make the app better? I read every one.</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Something not right, or an idea that would make the app better? I read every one, and you can see my replies in <a href="#" onclick="openMyMessages();return false;" style="color:var(--accent);font-weight:700;">My messages</a>.</div>
     <div style="display:flex;gap:8px;">
       <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="openFeedback('report')">🐛 Report a problem</button>
       <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="openFeedback('idea')">💡 Suggest a feature</button>
@@ -1812,7 +1813,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <summary>Balance Adjustment History <button type="button" class="hb" onclick="openHelp('leaveadj',event)" aria-label="How to use this">?</button></summary>
     <div id="leave-adj-list" style="margin-top:8px;"></div>
   </details>
-
+  <button type="button" class="btn" style="width:100%;margin-top:10px;" onclick="showScreen('stats');setTimeout(function(){var e=document.getElementById('pay-history-list');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});},150)">📈 Pay History (on Stats) ›</button>
 
 </div>
 
@@ -2038,6 +2039,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="settings-section-title">Help &amp; Feedback <button type="button" class="hb" onclick="openHelp('report',event)" aria-label="How to use this">?</button></div>
     <button class="btn btn-accent" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('report')">🐛 Report a problem</button>
     <button class="btn" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('idea')">💡 Suggest a feature</button>
+    <button class="btn" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openMyMessages()">💬 My messages</button>
     <button class="btn btn-sm" style="width:100%;" onclick="showA2hs(true)">📲 How to save as an app on your phone</button>
   </div>
 
@@ -2310,6 +2312,13 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 </div>
 
 <!-- Claim Modal -->
+<div class="modal-overlay" id="msgs-modal" style="display:none;z-index:335;" onclick="if(event.target===this)closeMyMessages()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div style="display:flex;align-items:center;margin-bottom:10px;"><div class="modal-title" id="msgs-title" style="margin:0;flex:1;">💬 My messages</div><button onclick="closeMyMessages()" aria-label="Close" style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;">×</button></div>
+    <div id="msgs-body"></div>
+  </div>
+</div>
 <div class="modal-overlay" id="fb-modal" style="display:none;z-index:330;" onclick="if(event.target===this)closeFeedback()">
   <div class="modal">
     <div class="modal-handle"></div>
@@ -2320,9 +2329,10 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     </div>
     <textarea class="form-textarea" id="fb-text" style="min-height:120px;"></textarea>
     <div id="fb-hint" style="font-size:11px;color:var(--muted);margin:6px 0 4px;"></div>
+    <a href="#" onclick="closeFeedback();openMyMessages();return false;" style="font-size:12px;color:var(--accent);font-weight:700;">💬 My messages: see replies to what you've sent</a>
     <div class="modal-footer">
       <button class="btn" onclick="closeFeedback()">Cancel</button>
-      <button class="btn btn-accent" style="flex:1;" id="fb-send" onclick="submitFeedback()">📨 Send</button>
+      <button class="btn btn-accent" style="flex:1;background:#34C759;border-color:#34C759;color:#fff;" id="fb-send" onclick="submitFeedback()">📨 Send</button>
     </div>
   </div>
 </div>
@@ -3595,14 +3605,14 @@ function checkNewReports(){
   if(localStorage.getItem('admin_google')!=='1') return;
   adminReady().then(function(u){
     if(!u) return;
-    firebase.database().ref('errors').orderByChild('ts').limitToLast(50).once('value',function(snap){
+    firebase.database().ref('errors').once('value',function(snap){
       const seen=localStorage.getItem('admin_err_seen')||'';
-      const fresh=Object.values(snap.val()||{}).filter(function(r){ return !r.fixed&&(r.ts||'')>seen; });
+      const fresh=Object.values(snap.val()||{}).filter(function(r){ return r.unreadKim===true||(!r.fixed&&!r.seenByKim&&threadStatus(r)!=='done'&&(r.ts||'')>seen); });
       const ni=fresh.filter(function(r){ return r.type==='Suggestion'; }).length, n=fresh.length, nr=n-ni;
       const el=document.getElementById('report-fixed'); if(!el) return;
       const old=document.getElementById('admin-new-reports'); if(old) old.remove();
       if(n>0){ const d=document.createElement('div'); d.id='admin-new-reports'; d.className='alert-card'; d.style.marginBottom='10px';
-        d.innerHTML='<div class="dot dot-red"></div><div style="flex:1;font-size:13px;">'+(nr?'🐛 <b>'+nr+' new error report'+(nr>1?'s':'')+'</b> ':'')+(nr&&ni?'and ':'')+(ni?'💡 <b>'+ni+' new suggestion'+(ni>1?'s':'')+'</b> ':'')+'since you last looked. <a href="#" onclick="openAdminErrors('+(nr?'':'\'idea\'')+');return false;" style="color:var(--accent);">View</a></div>';
+        d.innerHTML='<div class="dot dot-red"></div><div style="flex:1;font-size:13px;">'+(nr?'🐛 <b>'+nr+' error report'+(nr>1?'s':'')+'</b> ':'')+(nr&&ni?'and ':'')+(ni?'💡 <b>'+ni+' suggestion'+(ni>1?'s':'')+'</b> ':'')+'waiting for you. <a href="#" onclick="openAdminErrors('+(nr?'':'\'idea\'')+');return false;" style="color:var(--accent);">View</a></div>';
         el.parentNode.insertBefore(d,el); }
     },function(){});
   });
@@ -3903,45 +3913,85 @@ function adminShowErrors_real(kind){
   const el=document.getElementById('admin-content');
   if(!el) return;
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
-  // The database link is normally opened by the daily check-in, which the test version skips
   if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
-  try{
-    firebase.database().ref('errors').orderByChild('ts').limitToLast(60).once('value').catch(function(){ adminDenied(el); return null; }).then(function(snap){ if(!snap) return;
-      const errs=snap.val()||{};
-      try{ localStorage.setItem('admin_err_seen',new Date().toISOString()); const nr=document.getElementById('admin-new-reports'); if(nr) nr.remove(); }catch(e){}
-      const all=Object.entries(errs).map(function(e){ return Object.assign({id:e[0]},e[1]); })
-        .filter(function(r){ return IDEAS?r.type==='Suggestion':r.type!=='Suggestion'; })
-        .sort(function(a,b){ return (b.ts||'').localeCompare(a.ts||''); });
-      const waiting=all.filter(function(r){ return r.fixed; }).length;
-      const rows=all.filter(function(r){ return !r.fixed; });
-      if(!rows.length){ el.innerHTML='<div style="color:var(--muted);">'+(IDEAS?'No suggestions yet.':'No errors reported.')+(waiting?' ('+waiting+(IDEAS?' replied':' fixed')+', waiting for the person to open the app)':'')+'</div>'; return; }
-      if(!rows.length){ el.innerHTML='<div style="color:var(--muted);">No errors reported.</div>'; return; }
-      el.innerHTML=rows.map(function(r){
-        return '<div style="padding:8px 0;border-bottom:1px solid var(--border);">'+
-          '<div style="font-weight:700;font-size:11px;color:'+(IDEAS?'#a78bfa':'#ef4444')+';">'+(IDEAS?'💡 Suggestion':escHtml(r.type||'Error'))+'</div>'+
-          '<div style="font-size:12px;white-space:pre-wrap;">'+escHtml(r.msg||'').slice(0,IDEAS?600:300)+'</div>'+
-          '<div style="font-size:10px;color:var(--muted);">'+(r.user||'?')+' · '+(r.ts?r.ts.slice(0,16).replace('T',' '):'?')+'</div>'+
-          '<button data-errid="'+r.id+'" data-dev="'+escHtml(r.deviceId||'')+'" data-msg="'+escHtml((r.msg||'').slice(0,120))+'" data-kind="'+(IDEAS?'idea':'')+'" onclick="resolveError(this)" style="font-size:10px;padding:2px 8px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);cursor:pointer;margin-top:4px;">'+(IDEAS?'✓ Done'+(r.deviceId?' &amp; reply':''):'✓ Resolve'+(r.deviceId?' &amp; tell them':''))+'</button>'+
-          (r.deviceId?'':'<span style="font-size:10px;color:var(--muted);margin-left:6px;">sent before replies were added, so they can\'t be told</span>')+
-          '</div>';
-      }).join('');
-    });
-  }catch(e){ el.innerHTML='<div style="color:#ef4444;">Firebase not connected</div>'; }
+  firebase.database().ref('errors').once('value').catch(function(){ adminDenied(el); return null; }).then(function(snap){ if(!snap) return;
+    try{ localStorage.setItem('admin_err_seen',new Date().toISOString()); const nr=document.getElementById('admin-new-reports'); if(nr) nr.remove(); }catch(e){}
+    const all=Object.entries(snap.val()||{}).map(function(e){ return Object.assign({id:e[0]},e[1]); })
+      .filter(function(r){ return IDEAS?r.type==='Suggestion':r.type!=='Suggestion'; })
+      .sort(function(a,b){ return threadLast(b).localeCompare(threadLast(a)); });
+    adminThreadCache={}; all.forEach(function(r){ adminThreadCache[r.id]=r; });
+    const open=all.filter(function(r){ return threadStatus(r)!=='done'; }), done=all.filter(function(r){ return threadStatus(r)==='done'; });
+    const row=function(r){ const ms=threadMsgs(r), last=ms[ms.length-1], unread=threadUnreadKim(r);
+      return '<div onclick="adminOpenThread(\''+r.id+'\',\''+(IDEAS?'idea':'')+'\')" style="padding:9px 4px;border-bottom:1px solid var(--border);cursor:pointer;">'+
+        '<div style="display:flex;gap:6px;align-items:center;"><b style="font-size:13px;flex:1;">'+escHtml(r.user||'Someone')+'</b>'+(unread?'<span style="font-size:10px;font-weight:800;color:#fff;background:#ef4444;border-radius:8px;padding:1px 6px;">NEW</span>':'')+'<span style="font-size:10px;color:var(--muted);">'+fmtThreadTs(last.ts)+'</span></div>'+
+        '<div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+(last.from==='kim'?'You: ':'')+escHtml(last.text||'')+'</div>'+
+        '<div style="font-size:10px;color:var(--muted);">'+ms.length+' message'+(ms.length>1?'s':'')+'</div></div>'; };
+    el.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:14px;">'+(IDEAS?'💡 Suggestions':'🐛 Error reports')+'</b><a href="#" onclick="adminExportThreads();return false;" style="font-size:11px;color:var(--accent);">⬇ Export all</a></div>'+
+      (open.length?open.map(row).join(''):'<div style="color:var(--muted);font-size:12px;padding:6px 0;">Nothing open.</div>')+
+      (done.length?'<details class="show-more" style="margin-top:8px;"><summary>Done ('+done.length+')</summary>'+done.map(row).join('')+'</details>':'');
+  });
 }
-
-function resolveError(btn){
-  const id=btn.getAttribute('data-errid'), dev=btn.getAttribute('data-dev'), idea=btn.getAttribute('data-kind')==='idea';
-  if(!initFirebase()){ toast('Can\'t reach the database — check your connection'); return; }
+let adminThreadCache={};
+function adminOpenThread(id,kind){
+  const el=document.getElementById('admin-content'); if(!el||!initFirebase()) return;
+  firebase.database().ref('errors/'+id).once('value').then(function(snap){
+    const r=snap.val(); if(!r){ toast('That conversation was deleted'); adminShowErrors(kind); return; }
+    r.id=id; adminThreadCache[id]=r;
+    if(threadUnreadKim(r)) firebase.database().ref('errors/'+id).update({unreadKim:null,seenByKim:true}).catch(function(){});
+    const done=threadStatus(r)==='done';
+    el.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><a href="#" onclick="adminShowErrors(\''+(kind||'')+'\');return false;" style="color:var(--accent);font-size:13px;">‹ Back</a>'+
+      '<b style="flex:1;font-size:14px;">'+escHtml(r.user||'Someone')+'</b><span style="font-size:10px;color:var(--muted);">'+escHtml(r.type==='Suggestion'?'💡 Suggestion':'🐛 Report')+' · '+escHtml(r.screen||'')+'</span></div>'+
+      threadBubblesHtml(r,'kim')+
+      '<textarea class="form-textarea" id="admin-reply" placeholder="Reply to '+escHtml(r.user||'them')+'…" style="min-height:70px;margin-top:8px;"></textarea>'+
+      '<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">'+
+        '<button class="btn btn-accent btn-sm" style="flex:1;background:#34C759;border-color:#34C759;color:#fff;" onclick="adminReplyThread(\''+id+'\',\''+(kind||'')+'\',false)">📨 Send reply</button>'+
+        (done?'<button class="btn btn-sm" onclick="adminSetThreadStatus(\''+id+'\',\''+(kind||'')+'\',\'open\')">↩ Reopen</button>'
+             :'<button class="btn btn-sm" onclick="adminReplyThread(\''+id+'\',\''+(kind||'')+'\',true)">✓ '+(r.type==='Suggestion'?'Done':'Fixed')+'</button>')+
+        '<button class="btn btn-sm" style="color:#ef4444;" onclick="adminDeleteThread(\''+id+'\',\''+(kind||'')+'\')">Delete</button></div>'+
+      '<div style="font-size:10px;color:var(--muted);margin-top:4px;">They see your reply on their Dashboard and in My messages, and can reply back. ✓ '+(r.type==='Suggestion'?'Done':'Fixed')+' sends what you typed (if anything) and moves it to Done; it stays on record.</div>'+
+      (r.deviceId?'':'<div style="font-size:10px;color:#f59e0b;margin-top:4px;">Sent before replies were added, so they won\'t see a reply.</div>');
+  });
+}
+// Sending with a clear "Unable to send" if there is no signal. Firebase holds writes made offline
+// without failing, so check the connection first and give up after a while.
+function fbConnected(ms){
+  return new Promise(function(res,rej){
+    if(navigator.onLine===false) return rej({code:'offline'});
+    let done=false; const ref=firebase.database().ref('.info/connected');
+    const h=function(snap){ if(snap.val()===true&&!done){ done=true; clearTimeout(t); ref.off('value',h); res(); } };
+    const t=setTimeout(function(){ if(!done){ done=true; ref.off('value',h); rej({code:'offline'}); } },ms||6000);
+    ref.on('value',h);
+  });
+}
+function fbTimeout(p,ms){ return Promise.race([p,new Promise(function(_,rej){ setTimeout(function(){ rej({code:'timeout'}); },ms||15000); })]); }
+function sendFailed(e){
+  const c=e&&e.code;
+  const msg=(c==='offline'||c==='timeout')?'⚠️ Unable to send. No connection. Check your signal and try again.':'⚠️ Unable to send'+(c?' ('+c+')':'')+'. Please try again.';
+  const el=document.getElementById('toast'); if(!el){ alert(msg); return; }
+  el.textContent=msg; el.classList.add('show','warn'); clearTimeout(sendFailed._t);
+  sendFailed._t=setTimeout(function(){ el.classList.remove('show'); },5000);
+}
+function adminReplyThread(id,kind,markDone){
+  const ta=document.getElementById('admin-reply'), text=(ta?ta.value:'').trim();
+  if(!text&&!markDone){ toast('Type a reply first'); return; }
+  const now=new Date().toISOString(), up={lastTs:now,seenByKim:true,unreadKim:null};
+  if(markDone) up.status='done';
   const ref=firebase.database().ref('errors/'+id);
-  if(!dev){ try{ ref.remove(); }catch(e){} adminShowErrors(idea?'idea':''); toast(idea?'Done ✓':'Error resolved ✓'); return; }
-  // Mark the report fixed with a short message; their phone shows it once, then deletes the report
-  const note=prompt('Message for them (shown once on their Home screen):',idea?'Thanks for the idea! I\'ve added it to my list.':'Thanks for letting me know, this is fixed now.');
-  if(note===null) return;
-  try{
-    ref.update({fixed:true,note:String(note).slice(0,300),fixedTs:new Date().toISOString()})
-      .then(function(){ adminShowErrors(idea?'idea':''); toast((idea?'Done':'Resolved')+' ✓ They\'ll see your note next time they open the app'); })
-      .catch(function(e){ console.warn(e); toast('Couldn\'t save the note: '+((e&&e.code)||'the database refused')+'. Report kept.'); });
-  }catch(e){ toast('Couldn\'t save the note'); }
+  fbConnected().then(function(){ return fbTimeout(text?ref.child('msgs').push({from:'kim',text:text.slice(0,1000),ts:now}).then(function(){ up.unreadUser=true; return ref.update(up); }):ref.update(up)); })
+    .then(function(){ toast(markDone?'Moved to Done ✓':'Reply sent ✓'); adminOpenThread(id,kind); }).catch(sendFailed);
+}
+function adminSetThreadStatus(id,kind,st){ firebase.database().ref('errors/'+id).update({status:st}).then(function(){ adminOpenThread(id,kind); }); }
+function adminDeleteThread(id,kind){ if(!confirm('Delete this conversation for good? (Export first if you want a record.)')) return; firebase.database().ref('errors/'+id).remove().then(function(){ toast('Deleted'); adminShowErrors(kind); }); }
+// A record you keep: every report and suggestion with its messages, as a spreadsheet (CSV)
+function adminExportThreads(){
+  if(!initFirebase()) return;
+  firebase.database().ref('errors').once('value').then(function(snap){
+    const q=function(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }, rows=[['Type','Name','Status','Started','Message time','From','Message','Screen'].map(q).join(',')];
+    Object.entries(snap.val()||{}).forEach(function(e){ const r=Object.assign({id:e[0]},e[1]);
+      threadMsgs(r).forEach(function(m){ rows.push([r.type==='Suggestion'?'Suggestion':'Report',r.user||'',threadStatus(r),r.ts||'',m.ts||'',m.from==='kim'?'Kim':(r.user||'Them'),m.text||'',r.screen||''].map(q).join(',')); }); });
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([rows.join('\r\n')],{type:'text/csv'})); a.download='shift_roster_messages_'+fmtDate(today())+'.csv'; a.click();
+    toast('Saved: open it in Excel or Sheets');
+  }).catch(function(){ toast('Sign in with Google first'); });
 }
 // This phone's anonymous ID (also used by the daily usage check-in)
 function getDeviceId(){
@@ -3950,40 +4000,84 @@ function getDeviceId(){
   return id;
 }
 // On opening: if this phone has sent a report, see whether it's been marked fixed
+// ═══ CONVERSATIONS: each report or suggestion is a chat between the person and Kim ═══
+function threadMsgs(r){
+  const out=[{from:'user',text:r.msg||'',ts:r.ts||''}];
+  if(r.note&&!r.msgs) out.push({from:'kim',text:r.note,ts:r.fixedTs||r.ts||''}); // replies from before chats
+  Object.values(r.msgs||{}).sort(function(a,b){ return (a.ts||'').localeCompare(b.ts||''); }).forEach(function(m){ out.push(m); });
+  return out;
+}
+function threadLast(r){ const m=threadMsgs(r); return r.lastTs||m[m.length-1].ts||''; }
+function threadStatus(r){ return r.status||(r.fixed?'done':'open'); }
+function threadUnreadKim(r){ return r.unreadKim===true||(!r.seenByKim&&threadStatus(r)!=='done'&&!r.msgs&&!r.fixed); }
+function fmtThreadTs(ts){ if(!ts) return ''; const d=new Date(ts); if(isNaN(d)) return ''; return (fmtDate(d)===fmtDate(today())?'':fmtDDMM(d)+' ')+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}); }
+function threadBubblesHtml(r,me){
+  return '<div style="display:flex;flex-direction:column;gap:6px;">'+threadMsgs(r).map(function(m){
+    const mine=(me==='kim')===(m.from==='kim');
+    return '<div style="align-self:'+(mine?'flex-end':'flex-start')+';max-width:85%;border-radius:20px;padding:9px 14px;'+(mine?'background:#0A84FF;color:#fff;':'background:var(--surface2);border:1px solid var(--border);')+'">'+
+      '<div style="font-size:13px;line-height:1.4;white-space:pre-wrap;">'+escHtml(m.text||'')+'</div>'+
+      '<div style="font-size:10px;opacity:.7;margin-top:2px;text-align:right;">'+(m.from==='kim'?'Kim':(me==='kim'?escHtml(r.user||'Them'):'You'))+' · '+fmtThreadTs(m.ts)+'</div></div>';
+  }).join('')+'</div>';
+}
+// The person's own conversations (keys of what this phone sent), fetched on opening
+let myThreads=[];
+function myThreadKeys(){ try{ return JSON.parse(localStorage.getItem('my_reports')||'[]'); }catch(e){ return []; } }
+function forgetThread(key){ try{ localStorage.setItem('my_reports',JSON.stringify(myThreadKeys().filter(function(k){ return k!==key; }))); }catch(e){} }
+function loadMyThreads(){
+  const keys=myThreadKeys(); if(!keys.length||!initFirebase()) return Promise.resolve([]);
+  return Promise.all(keys.map(function(k){ return fbDb.ref('errors/'+k).once('value').then(function(s){ const r=s.val(); if(!r){ forgetThread(k); return null; } r.id=k; return r; }).catch(function(){ return null; }); }))
+    .then(function(list){ myThreads=list.filter(Boolean).sort(function(a,b){ return threadLast(b).localeCompare(threadLast(a)); }); return myThreads; });
+}
+function threadUnreadUser(r){ if(r.unreadUser===true) return true; if(r.note&&!r.msgs){ return localStorage.getItem('seen_reply_'+r.id)!=='1'; } return false; }
 function checkFixedReports(){
-  try{
-    let mine=[]; try{ mine=JSON.parse(localStorage.getItem('my_reports')||'[]'); }catch(e){}
-    if(!mine.length) return;
-    if(!initFirebase()) return;
-    const found=[]; let left=mine.length;
-    const finish=function(){
-      if(--left>0) return;
-      if(!found.length) return;
-      const el=document.getElementById('report-fixed');
-      if(el) el.innerHTML='<div class="card report-fixed-card"><div style="display:flex;align-items:center;margin-bottom:6px;"><b>✅ Your report has been looked at</b><button onclick="document.getElementById(\'report-fixed\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;" aria-label="Close">×</button></div>'+
-        found.map(function(it){ return '<div style="font-size:13px;line-height:1.45;margin-top:6px;">'+(it.note?escHtml(it.note):'Marked as fixed.')+(it.msg?'<div style="font-size:11px;color:var(--muted);margin-top:2px;">You wrote: “'+escHtml(String(it.msg).slice(0,120))+(String(it.msg).length>120?'…':'')+'”</div>':'')+'</div>'; }).join('')+
-        '<div style="font-size:11px;color:var(--muted);margin-top:8px;">— Kim</div></div>';
-    };
-    mine.forEach(function(key){
-      const ref=fbDb.ref('errors/'+key);
-      ref.once('value',function(snap){
-        const r=snap.val();
-        if(!r){ forget(key); }                    // gone (resolved the old way, or tidied up)
-        else if(r.fixed){ found.push(r); forget(key); ref.remove().catch(function(){}); }
-        finish();
-      },function(){ finish(); });
-    });
-    function forget(key){ try{ const m=JSON.parse(localStorage.getItem('my_reports')||'[]').filter(function(k){ return k!==key; }); localStorage.setItem('my_reports',JSON.stringify(m)); }catch(e){} }
-  }catch(e){}
+  loadMyThreads().then(function(list){
+    const el=document.getElementById('report-fixed'); if(!el) return;
+    const un=list.filter(threadUnreadUser);
+    if(!un.length){ el.innerHTML=''; return; }
+    const last=function(r){ const m=threadMsgs(r).filter(function(x){ return x.from==='kim'; }); return m.length?m[m.length-1].text:''; };
+    el.innerHTML='<div class="card report-fixed-card" onclick="openMyMessages(\''+un[0].id+'\')" style="cursor:pointer;">'+
+      '<div style="display:flex;align-items:center;gap:8px;"><div style="font-size:22px;">💬</div><div style="flex:1;"><b>Kim replied to your '+(un[0].type==='Suggestion'?'suggestion':'report')+(un.length>1?' (+'+(un.length-1)+' more)':'')+'</b>'+
+      '<div style="font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">"'+escHtml(last(un[0]))+'"</div></div><span style="color:var(--accent);font-weight:700;font-size:13px;">Open ›</span></div></div>';
+  });
+}
+// My messages: the list, then a conversation with a reply box
+function openMyMessages(openId){
+  const m=document.getElementById('msgs-modal'); m.style.display='flex'; m.classList.add('open');
+  document.getElementById('msgs-body').innerHTML='<div style="color:var(--muted);">Loading…</div>';
+  loadMyThreads().then(function(){ if(openId) openMyThread(openId); else renderMyThreadList(); });
+}
+function closeMyMessages(){ const m=document.getElementById('msgs-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } checkFixedReports(); }
+function renderMyThreadList(){
+  const b=document.getElementById('msgs-body'); document.getElementById('msgs-title').textContent='💬 My messages';
+  if(!myThreads.length){ b.innerHTML='<div style="color:var(--muted);font-size:13px;line-height:1.5;">No messages yet. Reports and suggestions you send from this phone show here, with any replies.</div><button class="btn btn-accent btn-sm" style="width:100%;margin-top:10px;" onclick="closeMyMessages();openFeedback()">Send a report or suggestion</button>'; return; }
+  b.innerHTML=myThreads.map(function(r){ const ms=threadMsgs(r), last=ms[ms.length-1], un=threadUnreadUser(r);
+    return '<div onclick="openMyThread(\''+r.id+'\')" style="padding:10px 4px;border-bottom:1px solid var(--border);cursor:pointer;">'+
+      '<div style="display:flex;gap:6px;align-items:center;"><b style="font-size:13px;flex:1;">'+(r.type==='Suggestion'?'💡 Suggestion':'🐛 Report')+(threadStatus(r)==='done'?' <span style="font-size:10px;color:#16a34a;">✓ '+(r.type==='Suggestion'?'Done':'Fixed')+'</span>':'')+'</b>'+(un?'<span style="font-size:10px;font-weight:800;color:#fff;background:#ef4444;border-radius:8px;padding:1px 6px;">NEW</span>':'')+'<span style="font-size:10px;color:var(--muted);">'+fmtThreadTs(last.ts)+'</span></div>'+
+      '<div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+(last.from==='kim'?'Kim: ':'You: ')+escHtml(last.text||'')+'</div></div>'; }).join('');
+}
+function openMyThread(id){
+  const r=myThreads.find(function(x){ return x.id===id; }); if(!r){ renderMyThreadList(); return; }
+  if(r.unreadUser) fbDb.ref('errors/'+id).update({unreadUser:null}).catch(function(){});
+  r.unreadUser=null; try{ localStorage.setItem('seen_reply_'+id,'1'); }catch(e){}
+  document.getElementById('msgs-title').textContent=r.type==='Suggestion'?'💡 Your suggestion':'🐛 Your report';
+  document.getElementById('msgs-body').innerHTML='<a href="#" onclick="renderMyThreadList();return false;" style="color:var(--accent);font-size:13px;">‹ All messages</a><div style="margin-top:8px;">'+threadBubblesHtml(r,'user')+'</div>'+
+    '<textarea class="form-textarea" id="my-reply" placeholder="Reply to Kim…" style="min-height:70px;margin-top:10px;"></textarea>'+
+    '<button class="btn btn-accent btn-sm" style="width:100%;margin-top:6px;background:#34C759;border-color:#34C759;color:#fff;" onclick="sendMyReply(\''+id+'\')">📨 Send</button>';
+}
+function sendMyReply(id){
+  const ta=document.getElementById('my-reply'), text=(ta?ta.value:'').trim(); if(!text){ toast('Type a message first'); return; }
+  const now=new Date().toISOString(), ref=fbDb.ref('errors/'+id), r=myThreads.find(function(x){ return x.id===id; });
+  fbConnected().then(function(){ return fbTimeout(ref.child('msgs').push({from:'user',text:text.slice(0,1000),ts:now}).then(function(){ return ref.update({lastTs:now,unreadKim:true,status:'open'}); })); })
+    .then(function(){ toast('Sent ✓'); notifyOwnerOfReport('reply',r&&r.type==='Suggestion','reply'); return loadMyThreads().then(function(){ openMyThread(id); }); }, sendFailed);
 }
 // Owner's phone notification for a new report, through the free ntfy app (subscribe to this topic).
 // Only says that a report came in (and from which screen): never the person's name or what they wrote.
 const NTFY_TOPIC='shiftroster-uxer1fhm0lazgc';
-function notifyOwnerOfReport(screen,idea){
+function notifyOwnerOfReport(screen,idea,reply){
   try{
-    const q='?title='+encodeURIComponent((window.IS_TEST_BUILD?'(Test) ':'')+(idea?'New Shift Roster suggestion':'New Shift Roster error report'))+'&tags='+(idea?'bulb':'bug')+'&click='+encodeURIComponent(location.origin+location.pathname);
+    const q='?title='+encodeURIComponent((window.IS_TEST_BUILD?'(Test) ':'')+(reply?'New reply in Shift Roster messages':idea?'New Shift Roster suggestion':'New Shift Roster error report'))+'&tags='+(idea?'bulb':'bug')+'&click='+encodeURIComponent(location.origin+location.pathname);
     fetch('https://ntfy.sh/'+NTFY_TOPIC+q,{method:'POST',mode:'no-cors',keepalive:true,
-      body:idea?'Someone sent a feature idea. Open Admin → View Suggestions.':'Someone sent a report from the '+(screen||'app')+' screen. Open Admin → View Error Reports.'}).catch(function(){});
+      body:reply?'Someone replied to a '+(idea?'suggestion':'report')+'. Open Admin → View '+(idea?'Suggestions.':'Error Reports.'):idea?'Someone sent a feature idea. Open Admin → View Suggestions.':'Someone sent a report from the '+(screen||'app')+' screen. Open Admin → View Error Reports.'}).catch(function(){});
   }catch(e){}
 }
 // ═══ HELP & FEEDBACK: report a problem or suggest a feature (both go to Admin, with a reply note) ═══
@@ -3993,7 +4087,7 @@ function setFbKind(k){
   ['report','idea'].forEach(function(x){ const b=document.getElementById('fb-k-'+x); if(b) b.classList.toggle('btn-accent',x===k); });
   const t=document.getElementById('fb-text'), h=document.getElementById('fb-hint');
   if(t) t.placeholder=k==='idea'?'What would you like the app to do? e.g. a reminder before my shift, a way to…':'What went wrong? Which screen, which day or shift, and what you expected to see.';
-  if(h) h.textContent=(k==='idea'?'Your idea':'Your report')+' and name go to the app\'s maker. You\'ll get a note on your Dashboard when '+(k==='idea'?'there\'s a reply.':'it\'s fixed.');
+  if(h) h.textContent=(k==='idea'?'Your idea':'Your report')+' and name go to the app\'s maker. Replies show on your Dashboard and in My messages, and you can reply back.';
 }
 function openFeedback(k){ setFbKind(k||'report'); const m=document.getElementById('fb-modal'); m.style.display='flex'; m.classList.add('open'); setTimeout(function(){ const t=document.getElementById('fb-text'); if(t) t.focus(); },60); }
 function closeFeedback(){ const m=document.getElementById('fb-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
@@ -4003,40 +4097,27 @@ function submitFeedback(){
   sendFeedback(fbKind,msg,function(){ if(ta) ta.value=''; closeFeedback(); });
 }
 function sendFeedback(kind,msg,done){
-  if(!initFirebase()){ toast('Could not send — check your connection and try again'); return; }
+  if(!initFirebase()){ sendFailed({code:'offline'}); return; }
   const idea=kind==='idea';
-  try{
+  fbConnected().then(function(){
     const pushed=firebase.database().ref('errors').push({
       type:idea?'Suggestion':'User Report',msg:msg,user:S.myName||'Unknown',deviceId:getDeviceId(),
-      device:navigator.userAgent.slice(0,60),ts:new Date().toISOString(),screen:currentScreen||'unknown'
+      device:navigator.userAgent.slice(0,60),ts:new Date().toISOString(),lastTs:new Date().toISOString(),status:'open',screen:currentScreen||'unknown'
     });
     const key=pushed&&pushed.key;
-    pushed.then(function(){
-      toast(idea?'Thanks for the idea! 💡':'Report sent ✓ You\'ll get a note here when it\'s fixed');
+    return fbTimeout(pushed).then(function(){
+      toast(idea?'Thanks for the idea! 💡 Replies show in My messages':'Report sent ✓ Replies show in My messages');
       try{ const mine=JSON.parse(localStorage.getItem('my_reports')||'[]'); if(key) mine.push(key); localStorage.setItem('my_reports',JSON.stringify(mine.slice(-20))); }catch(e){}
       notifyOwnerOfReport(currentScreen,idea);
       if(done) done();
-    }).catch(function(e){ toast('Could not send: '+((e&&e.code)||'check connection')); });
-  }catch(e){ toast('Could not send: '+((e&&e.message)||'check connection')); }
+    });
+  }).catch(sendFailed);
 }
 function submitErrorReport(){
   const ta=document.getElementById('report-text'); if(!ta){ openFeedback('report'); return; }
   const msg=(ta?ta.value:'').trim();
   if(!msg){ toast('Enter a description'); return; }
-  if(!initFirebase()){ toast('Could not send — check your connection and try again'); return; }
-  try{
-    const pushed=firebase.database().ref('errors').push({
-      type:'User Report',msg:msg,user:S.myName||'Unknown',deviceId:getDeviceId(),
-      device:navigator.userAgent.slice(0,60),
-      ts:new Date().toISOString(),screen:currentScreen||'unknown'
-    });
-    const key=pushed&&pushed.key;
-    pushed.then(function(){
-      toast('Report sent ✓ You\'ll get a note here when it\'s fixed'); if(ta) ta.value='';
-      notifyOwnerOfReport(currentScreen);
-      try{ const mine=JSON.parse(localStorage.getItem('my_reports')||'[]'); if(key) mine.push(key); localStorage.setItem('my_reports',JSON.stringify(mine.slice(-20))); }catch(e){}
-    }).catch(function(e){ toast('Could not send: '+((e&&e.code)||'check connection')); });
-  }catch(e){ toast('Could not send: '+((e&&e.message)||'check connection')); }
+  sendFeedback('report',msg,function(){ if(ta) ta.value=''; });
 }
 
 // Errors are only logged on the device; nothing is sent automatically
@@ -11392,7 +11473,7 @@ function uid(){ return Math.random().toString(36).slice(2,10); }
 
 function toast(msg){
   const el=document.getElementById('toast');
-  el.textContent=msg; el.classList.add('show');
+  el.textContent=msg; el.classList.remove('warn'); el.classList.add('show');
   setTimeout(()=>el.classList.remove('show'),2200);
 }
 
