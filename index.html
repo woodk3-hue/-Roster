@@ -936,6 +936,10 @@ input[type=checkbox].ios-switch:disabled{opacity:.5;cursor:default;}
 .guide-notice b{color:var(--text)}
 .guide-notice .gn-ico{color:var(--accent);font-size:15px;line-height:1.2}
 .guide-notice a{color:var(--accent);font-weight:700;white-space:nowrap}
+.guide-notice.gn-one{align-items:center;padding:7px 12px}
+.guide-notice .gn-line{flex:1;min-width:0;display:flex;gap:8px;align-items:center}
+.guide-notice .gn-txt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guide-notice .gn-line a{flex-shrink:0;margin-left:auto}
 .kofi-top{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45)}
 .kofi-top .kt-txt{flex:1;font-size:12px;line-height:1.4;color:var(--muted)}
 .kofi-top .kt-txt b{color:var(--text)}
@@ -1329,7 +1333,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <button class="btn" style="width:100%;" onclick="document.getElementById('jobcards-pdf-input').click()">🗂 Import Job Cards PDF</button>
       <div id="setup-jobcards-status" style="font-size:12px;margin-top:6px;"></div>
     </div>
-    <div class="disclaimer-note">Shift Roster is a free personal tool, not an official Queensland Rail or union app. Your posted roster, payslip and the Enterprise Agreement always come first. Pay, rule checks and times are estimates and guides only. Use at your own risk. See Settings → About &amp; disclaimer.</div>
+    <div class="disclaimer-note">Shift Roster is a free personal tool, not an official Queensland Rail or union app. Your posted roster, payslip and the Enterprise Agreement always come first. Pay, rule checks and times are estimates and guides only. Use at your own risk. See Settings → About, privacy &amp; disclaimer.</div>
     <button class="btn btn-accent" style="width:100%;margin-top:6px;" onclick="finishSetup()">Get Started</button>
     <div style="margin-top:28px;padding-top:16px;border-top:1px solid var(--border);">
       <div style="font-size:13px;font-weight:700;">Already used the app?</div>
@@ -1374,9 +1378,9 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   </div>
 
   <!-- Always shown: the app is a guide, not an official tool (people share it with each other) -->
-  <div class="guide-notice" role="note">
+  <div class="guide-notice gn-one" role="note">
     <span class="gn-ico">⚠</span>
-    <div><b>Guide only. Not an official Queensland Rail or union app.</b> Your posted roster, payslip and the Enterprise Agreement always come first. Pay, rules and times are estimates; check anything important with the Roster Office or your delegate. <a href="#" onclick="openDisclaimer();return false;">Full disclaimer</a></div>
+    <div class="gn-line"><b class="gn-txt">Guide only. Not an official QR or union app.</b><a href="#" onclick="openDisclaimer();return false;">Read more</a></div>
   </div>
   <!-- Backup reminder (shown by updateBackupReminder) -->
   <div id="whats-new"></div>
@@ -1445,15 +1449,6 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="section-label">Alerts <button type="button" class="hb" onclick="openHelp('alerts',event)" aria-label="How to use this">?</button></div>
     <div id="dash-alerts"><div class="empty-state" style="padding:16px;">No alerts — all good! 👍</div></div>
     <div id="dash-rules"></div>
-  </div>
-  <div class="card fb-card" style="margin-top:12px;padding:12px 14px;">
-    <div style="font-size:14px;font-weight:800;margin-bottom:2px;">💬 Help &amp; feedback</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Something not right, or an idea that would make the app better? I read every one, and you can see my replies in My messages.</div>
-    <div style="display:flex;gap:8px;">
-      <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="openFeedback('report')">🐛 Report a problem</button>
-      <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="openFeedback('idea')">💡 Suggest a feature</button>
-    </div>
-    <button class="btn btn-sm" style="width:100%;padding:10px;margin-top:8px;" onclick="openMyMessages()">💬 My messages</button>
   </div>
 </div>
 
@@ -1955,6 +1950,56 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <div class="owner-note" id="settings-owner-note" role="note" style="position:relative;padding-right:34px;">👋 <span class="owner-note-text"></span><button type="button" onclick="hideOwnerNote()" aria-label="Hide this message" style="position:absolute;top:6px;right:6px;background:none;border:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:2px 6px;">×</button></div>
   <div class="kofi-top owner-only"><div class="kt-txt"><b>☕ Enjoying the app?</b><br>Say thanks with a coffee. Optional, the app stays free.</div><button type="button" onclick="openKofi()">☕ Buy me a coffee</button></div>
 
+  <div class="settings-section partner-keep">
+    <div class="settings-section-title">🔔 Notifications <button type="button" class="hb" onclick="openHelp('notifications',event)" aria-label="How to use this">?</button></div>
+    <div id="push-settings"></div>
+  </div>
+
+  <div class="settings-section partner-keep">
+    <div class="settings-section-title">Family Sync <button type="button" class="hb" onclick="openHelp('familysync',event)" aria-label="How to use this">?</button></div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Share your roster with your partner in real time. <a href="#" onclick="openPrivacy(event)" style="color:var(--accent);">What's stored?</a></div>
+    <div style="font-size:11px;color:#fbbf24;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:8px;padding:8px 10px;margin-bottom:10px;">⚠ Sync is the only feature that stores your data online: your roster, swaps, claims, leave and contacts are saved under your sync PIN so your partner can see them. Anyone who knows or guesses the PIN can see it too — use a long PIN that's hard to guess (8+ characters, letters and numbers).</div>
+    <div class="form-group">
+      <label class="form-label">My Role</label>
+      <div style="display:flex;gap:8px;margin-bottom:8px;">
+        <button class="btn" id="role-owner-btn" onclick="setRole('owner')" style="flex:1;">👑 Owner</button>
+        <button class="btn" id="role-partner-btn" onclick="setRole('partner')" style="flex:1;">👀 Person 2</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Sync PIN <span style="font-size:10px;color:var(--muted);">(share with partner)</span></label>
+      <div style="display:flex;gap:8px;">
+        <input type="text" class="form-input" id="sync-pin" placeholder="e.g. BLUE-TRAIN-42" style="flex:1;font-weight:700;letter-spacing:2px;text-transform:uppercase;">
+        <button class="btn btn-accent" onclick="enableSync()">Connect</button>
+      </div>
+    </div>
+    <div id="sync-info" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
+    <div id="sync-name-row" class="form-group" style="display:none;margin-top:10px;">
+      <label class="form-label">Your name</label>
+      <input type="text" class="form-input" id="sync-my-name" maxlength="30" placeholder="e.g. Cat" onchange="saveSyncName(this.value)">
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Shown in notifications when you add an event, e.g. "Cat added an event".</div>
+    </div>
+    <div id="sync-shift-row" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+      <label style="display:flex;gap:10px;align-items:center;cursor:pointer;">
+        <div style="flex:1;"><div style="font-size:14px;font-weight:600;">🚆 Tell Person 2 when a shift changes</div>
+          <div style="font-size:11px;color:var(--muted);">Either of you can change this. It's the same on both phones.</div></div>
+        <input type="checkbox" class="ios-switch" id="sync-shift-on" onchange="setShiftAlert({on:this.checked})">
+      </label>
+      <div id="sync-shift-days-row" style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;">
+        Only for shifts in the next
+        <select class="form-input" id="sync-shift-days" style="width:auto;padding:6px 10px;" onchange="setShiftAlert({days:+this.value})">
+          <option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option><option value="6">6 days</option><option value="7">7 days</option>
+        </select>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px;">Person 2 also needs <b>Settings → 🔔 Notifications</b> turned on, with <b>Shift changes</b> switched on.</div>
+    </div>
+    <button class="btn btn-danger btn-sm" id="sync-disconnect-btn" style="display:none;margin-top:8px;width:100%;" onclick="disableSync()">Disconnect Sync</button>
+    <div class="owner-only" id="partner-section" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">👥 Partner's Roster <button type="button" class="hb" onclick="openHelp('partner',event)" aria-label="How to use this">?</button></div>
+      <div id="partner-box"></div>
+    </div>
+  </div>
+
   <div class="settings-section">
     <div class="settings-section-title">My Roster Link <button type="button" class="hb" onclick="openHelp('mylink',event)" aria-label="How to use this">?</button></div>
     <div class="form-row">
@@ -2056,41 +2101,6 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <button class="btn btn-accent" onclick="savePaySettings()">Save Pay Settings</button>
   </div>
 
-  <div class="settings-section partner-keep">
-    <div class="settings-section-title">Family Sync <button type="button" class="hb" onclick="openHelp('familysync',event)" aria-label="How to use this">?</button></div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Share your roster with your partner in real time.</div>
-    <div style="font-size:11px;color:#fbbf24;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:8px;padding:8px 10px;margin-bottom:10px;">⚠ Sync is the only feature that stores your data online: your roster, swaps, claims, leave and contacts are saved under your sync PIN so your partner can see them. Anyone who knows or guesses the PIN can see it too — use a long PIN that's hard to guess (8+ characters, letters and numbers).</div>
-    <div class="form-group">
-      <label class="form-label">My Role</label>
-      <div style="display:flex;gap:8px;margin-bottom:8px;">
-        <button class="btn" id="role-owner-btn" onclick="setRole('owner')" style="flex:1;">👑 Owner</button>
-        <button class="btn" id="role-partner-btn" onclick="setRole('partner')" style="flex:1;">👀 Person 2</button>
-      </div>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Sync PIN <span style="font-size:10px;color:var(--muted);">(share with partner)</span></label>
-      <div style="display:flex;gap:8px;">
-        <input type="text" class="form-input" id="sync-pin" placeholder="e.g. BLUE-TRAIN-42" style="flex:1;font-weight:700;letter-spacing:2px;text-transform:uppercase;">
-        <button class="btn btn-accent" onclick="enableSync()">Connect</button>
-      </div>
-    </div>
-    <div id="sync-info" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
-    <button class="btn btn-danger btn-sm" id="sync-disconnect-btn" style="display:none;margin-top:8px;width:100%;" onclick="disableSync()">Disconnect Sync</button>
-  </div>
-
-  <div class="settings-section partner-keep">
-    <div class="settings-section-title">Help &amp; Feedback <button type="button" class="hb" onclick="openHelp('report',event)" aria-label="How to use this">?</button></div>
-    <button class="btn btn-accent" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('report')">🐛 Report a problem</button>
-    <button class="btn" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('idea')">💡 Suggest a feature</button>
-    <button class="btn" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openMyMessages()">💬 My messages</button>
-    <button class="btn btn-sm" style="width:100%;" onclick="showA2hs(true)">📲 How to save as an app on your phone</button>
-  </div>
-
-  <div class="settings-section partner-keep">
-    <div class="settings-section-title">🔔 Notifications <button type="button" class="hb" onclick="openHelp('notifications',event)" aria-label="How to use this">?</button></div>
-    <div id="push-settings"></div>
-  </div>
-
   <div class="settings-section">
     <div class="settings-section-title">Leave Balances <button type="button" class="hb" onclick="openHelp('leavebal',event)" aria-label="How to use this">?</button></div>
     <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">Update after each payslip</div>
@@ -2133,14 +2143,17 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <button class="btn" style="width:100%;" onclick="openRules()">📘 Open Rules</button>
   </div>
 
-  <div class="settings-section owner-only" id="partner-section">
-    <div class="settings-section-title">Partner's Roster <button type="button" class="hb" onclick="openHelp('partner',event)" aria-label="How to use this">?</button></div>
-    <div id="partner-box"></div>
+  <div class="settings-section partner-keep">
+    <div class="settings-section-title">Help &amp; Feedback <button type="button" class="hb" onclick="openHelp('report',event)" aria-label="How to use this">?</button></div>
+    <button class="btn btn-accent" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('report')">🐛 Report a problem</button>
+    <button class="btn" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('idea')">💡 Suggest a feature</button>
+    <button class="btn" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openMyMessages()">💬 My messages</button>
+    <button class="btn btn-sm" style="width:100%;" onclick="showA2hs(true)">📲 How to save as an app on your phone</button>
   </div>
 
   <div class="partner-only" style="font-size:12px;color:var(--muted);margin:0 0 10px;">You're viewing your partner's roster through Family Sync. Their settings stay on their phone.</div>
   <div class="settings-section partner-keep">
-    <div class="settings-section-title" id="about-disclaimer">About &amp; disclaimer</div>
+    <div class="settings-section-title" id="about-disclaimer">About, privacy &amp; disclaimer</div>
     <div style="font-size:12px;line-height:1.5;color:var(--muted);">
       <p style="margin:0 0 6px;">Shift Roster is a free, personal tool made by a train driver. It is <b>not made, checked or endorsed by Queensland Rail</b> or any union.</p>
       <ul style="margin:0;padding-left:18px;">
@@ -2150,6 +2163,24 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <li>Keep your own backups. The app is provided as is and you use it at your own risk; the developer is not responsible for missed shifts, pay errors, lost data or any other loss.</li>
         <li><b>Copyright:</b> © 2025–2026 K. Wood. All rights reserved.</li>
       </ul>
+      <div id="privacy-security" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;font-weight:800;color:var(--text);">🔒 Privacy &amp; security</div>
+      <div style="line-height:1.55;">
+      <p style="margin:0 0 8px;"><b style="color:var(--text);">Your data stays on this phone.</b> Your roster, shifts, pay, claims, leave, contacts, payslip checks and settings are saved on this device only. Nothing leaves it unless you use one of the optional features below.</p>
+      <p style="margin:0 0 4px;"><b style="color:var(--text);">Only if you use a feature:</b></p>
+      <ul style="margin:0 0 8px;padding-left:18px;">
+        <li><b>💬 Messages</b> (Report a problem / Suggest a feature): your message, any replies, the name you set in the app, which screen you were on, a short description of your phone and browser, and the times. Stored online (Google Firebase) so the app's maker can read and reply. Kept until the maker deletes it.</li>
+        <li><b>🔄 Family Sync</b>: the Owner's roster and what it shares (shifts, swaps, leave, events, claims) is stored online under your sync PIN, so Person 2 can see it. Only someone with the PIN can reach it. If notifications are on, it also holds each phone's notification code, the name you chose (e.g. "Cat") and your notification switches. Disconnect and choose delete to remove it.</li>
+        <li><b>🔔 Notifications</b>: your phone gets an anonymous notification code. It has no name, number or email in it, and it only works with the app's private key. Turning notifications off removes it.</li>
+        <li><b>⏰ Reminders</b> (swap emails, claims): your upcoming reminder times and short wording, with no names or claim details (e.g. "Swap email due tomorrow, W/C 28/12"). Stored online (Cloudflare) only until each one is sent, then deleted.</li>
+      </ul>
+      <p style="margin:0 0 4px;"><b style="color:var(--text);">Good to know:</b></p>
+      <ul style="margin:0;padding-left:18px;">
+        <li>Notifications travel <b>encrypted</b>. Google and Apple deliver them but can't read them.</li>
+        <li>People can't see each other's data. Messages can only be read by the app's maker, who as the account owner could also open the stored data above.</li>
+        <li>The app has no ads and no tracking. A once-a-day check-in counts how many phones use the app: a random device code, driver or guard, the first and last day used, and which web address. No name, roster or pay.</li>
+        <li>Backups you save go where you choose. They aren't sent anywhere by the app.</li>
+      </ul>
+    </div>
       <p style="margin:10px 0 0;">💬 <b>A note from me:</b> I've spent a lot of hours and my own money making this so everyone can benefit from it. I fix bugs and errors every day. It's not perfect and it's still a work in progress, so please let me know if anything looks wrong.</p>
       <div class="owner-only" style="margin-top:10px;"><button class="btn btn-accent btn-sm" onclick="openKofi()">☕ Buy me a coffee</button> <span style="font-size:11px;color:var(--muted);">Optional: a small thank-you through Ko-fi. The app stays free.</span></div>
     </div>
@@ -3401,6 +3432,15 @@ const LABOUR_DAYS={ has:function(ds){ const d=parseDate(ds); return d.getMonth()
 // STATE
 // ═══════════════════════════════════════════════════════════
 // ── PARTNER'S ROSTER ──
+function openPrivacy(ev){
+  if(ev){ ev.preventDefault(); ev.stopPropagation(); }
+  showScreen('settings');
+  setTimeout(function(){
+    const el=document.getElementById('privacy-security'), sc=document.getElementById('screen-settings');
+    unfoldSettingFor(el);
+    if(el&&sc) sc.scrollTop=Math.max(0,el.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-20);
+  },150);
+}
 function openDisclaimer(){
   showScreen('settings');
   setTimeout(function(){
@@ -3583,10 +3623,12 @@ function enableSync(){
   if(syncRole==='owner') pushSync();
   startSync();
   updateSyncUI();
+  updateSyncPushReg();
   toast('Sync connected as '+(syncRole==='owner'?'Owner':'Partner'));
 }
 
 function disableSync(){
+  try{ if(syncEnabled&&syncPin&&fbDb) fbDb.ref(syncPath('/push/'+getDeviceId())).remove().catch(function(){}); }catch(e){}
   // The owner's shared copy lives online under the PIN; offer to delete it
   if(syncRole==='owner'&&syncPin&&fbDb&&confirm('Also delete your shared roster from online?\n\nOK = delete it (your partner will stop seeing it)\nCancel = keep it online')){
     fbDb.ref(syncPath()).remove().then(function(){ toast('Online copy deleted'); }).catch(function(){ toast('Could not delete the online copy — check your connection'); });
@@ -4212,19 +4254,23 @@ const VAPID_PUBLIC_KEY='BDQOMuxfZzAe8GKh6VOJiVe8YMrnPhiZCBRcWLzuQ9jjdtBMuWlURlPf
 const PUSH_API='/api/notify';
 // Notifications need the updated sw.js, which only goes live with a "release with banner".
 // Until then the real app hides Settings → Notifications; the test copy always shows it.
-const PUSH_LIVE=false;
+const PUSH_LIVE=true;
 function pushFeatureShown(){ return !!window.IS_TEST_BUILD||PUSH_LIVE; }
 const PUSH_KINDS=[
   {k:'replies',label:'💬 Replies to my messages',sub:'When Kim answers a report or suggestion you sent',ready:true},
-  {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Cat added an event on Wed 24 Dec at 11:30 am"',ready:false},
-  {k:'swaps',label:'🔄 Swap emails to send',sub:'A reminder when a swap email is due',ready:false},
-  {k:'claims',label:'🧾 Claims to send',sub:'A reminder before the claims cut-off',ready:false}
+  {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Cat added an event · Thu 24 Dec at 11:30 am"',ready:true},
+  {k:'shifts',label:'🚆 Family Sync: shift changes',sub:'When the Owner changes a shift coming up soon',ready:true},
+  {k:'swaps',label:'🔄 Swap emails to send',sub:'When a swap email can be sent, and the day before it\'s due',ready:true},
+  {k:'claims',label:'🧾 Claims to send',sub:'On the day to hand in an exception sheet, and the day before the cut-off',ready:true}
 ];
 function pushOn(){ return pushFeatureShown()&&localStorage.getItem('push_on')==='1'&&!!pushSubJson(); }
 function pushSubJson(){ try{ return JSON.parse(localStorage.getItem('push_sub')||'null'); }catch(e){ return null; } }
 function pushPrefs(){ let p={}; try{ p=JSON.parse(localStorage.getItem('push_prefs')||'{}')||{}; }catch(e){} PUSH_KINDS.forEach(function(x){ if(p[x.k]===undefined) p[x.k]=true; }); return p; }
 function pushForReplies(){ return pushOn()&&pushPrefs().replies?pushSubJson():null; }
 function pushHomeUrl(){ return location.origin+location.pathname.replace(/index\.html$/,''); }
+function isBraveBrowser(){ return !!navigator.brave; }
+function isMobileDevice(){ return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||isIPhone(); }
+let pushLastError='';
 function isIPhone(){ return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); }
 // Can this phone get notifications here? {ok} or {ok:false, why}
 function pushSupport(){
@@ -4243,32 +4289,32 @@ function pushApi(body){
 function enablePush(){
   const sup=pushSupport(); if(!sup.ok){ renderPushSettings(); return; }
   Notification.requestPermission().then(function(perm){
-    if(perm!=='granted'){ toast(perm==='denied'?'Notifications blocked. You can allow them in your phone settings.':'Notifications not turned on'); renderPushSettings(); return null; }
+    if(perm!=='granted'){ toast(perm==='denied'?'Notifications blocked. See the note in Settings → Notifications.':'Notifications not turned on'); renderPushSettings(); return null; }
     return navigator.serviceWorker.ready.then(function(reg){
       return reg.pushManager.getSubscription().then(function(old){ return old||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToUint8(VAPID_PUBLIC_KEY)}); });
     }).then(function(sub){
       const j=JSON.parse(JSON.stringify(sub));
       localStorage.setItem('push_sub',JSON.stringify({endpoint:j.endpoint,keys:j.keys}));
       localStorage.setItem('push_on','1');
-      syncPushToThreads(); renderPushSettings();
+      syncPushToThreads(); updateSyncPushReg(); syncReminders(true); renderPushSettings();
       toast('🔔 Notifications on');
       return pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){ if(r&&r.error) console.warn('test notification:',r); });
     });
-  }).catch(function(e){ console.warn(e); toast('Couldn\'t turn on notifications on this phone'); renderPushSettings(); });
+  }).catch(function(e){ console.warn(e); pushLastError=isBraveBrowser()?'brave':'failed'; toast('Couldn\'t turn on notifications'); renderPushSettings(); });
 }
 function disablePush(){
   localStorage.setItem('push_on','0');
-  syncPushToThreads();
+  syncPushToThreads(); updateSyncPushReg(); syncReminders(true);
   try{ navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(sub){ if(sub) sub.unsubscribe(); }).catch(function(){}); }catch(e){}
   localStorage.removeItem('push_sub');
   renderPushSettings(); toast('Notifications off');
 }
-function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); }
+function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); if(k==='events'||k==='shifts') updateSyncPushReg(); if(k==='swaps'||k==='claims') syncReminders(); if(k==='shifts'&&on&&syncEnabled&&!syncShiftAlert.on) setShiftAlert({on:true}); else if(k==='shifts') renderPushSettings(); }
 function sendTestPush(){
   if(!pushOn()) return;
   pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){
     if(r&&r.ok) toast('Test sent. It should pop up in a few seconds');
-    else if(r&&r.gone){ localStorage.setItem('push_on','0'); renderPushSettings(); toast('This phone stopped notifications. Turn them on again.'); }
+    else if(r&&r.gone){ localStorage.setItem('push_on','0'); renderPushSettings(); toast('This device stopped notifications. Turn them on again.'); }
     else sendFailed({code:(r&&r.error)||'offline'});
   }).catch(function(){ sendFailed({code:'offline'}); });
 }
@@ -4277,6 +4323,123 @@ function syncPushToThreads(){
   const keys=myThreadKeys(); if(!keys.length||!initFirebase()) return;
   const sub=pushForReplies(), url=sub?pushHomeUrl():null;
   keys.forEach(function(k){ fbDb.ref('errors/'+k).update({push:sub,pushUrl:url}).catch(function(){}); });
+}
+// ── Family Sync events ──
+// Each phone on a sync PIN that has notifications on is listed at roster/<PIN>/push/<device>.
+// When someone adds an event, /api/notify reads that list and tells the other phones.
+function syncDisplayName(){ return (localStorage.getItem('sync_my_name')||(syncRole==='owner'?S.myName:'')||'').trim(); }
+function saveSyncName(v){ localStorage.setItem('sync_my_name',String(v||'').trim().slice(0,30)); updateSyncPushReg(); toast('Name saved'); }
+function updateSyncPushReg(){
+  if(!syncEnabled||!syncPin||!initFirebase()) return;
+  const ref=fbDb.ref(syncPath('/push/'+getDeviceId()));
+  if(pushOn()) ref.set({sub:pushSubJson(),events:!!pushPrefs().events,shifts:!!pushPrefs().shifts,role:syncRole,name:syncDisplayName(),ts:Date.now()}).catch(function(){});
+  else ref.remove().catch(function(){});
+}
+function notifySyncEvent(a){
+  if(!a||!a.date||!syncEnabled||!syncPin||!pushFeatureShown()||onOldHome()) return;
+  pushApi({kind:'event',path:syncPath('').replace(/^roster\//,''),fromDevice:getDeviceId(),who:syncDisplayName(),
+    date:a.date,time:a.time||'',title:a.title||'',url:pushHomeUrl()+'?day='+a.date}).catch(function(){});
+}
+// ── Timed reminders: swap emails and claims ──
+// The phone works out its own upcoming reminders from the same dates the Dashboard uses and saves
+// them with /api/notify (kind "schedule"). A scheduled GitHub job asks the sender every 15 minutes to
+// send the ones that are due, so they arrive even if the app isn't opened that day.
+function atLocal(ds,h,m){ const d=parseDate(ds); return new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,m||0,0,0).getTime(); }
+function buildReminders(){
+  if(!pushOn()) return [];
+  const prefs=pushPrefs(), now=Date.now(), out=[], home=pushHomeUrl();
+  const CL={meal:'Meal Claim',outdepot:'Out Depot',brought:'Brought Forward',deferred:'Deferred',emergency:'Emergency Working'};
+  if(prefs.swaps){
+    (S.swaps||[]).forEach(function(sw){
+      if(S.swapEmailSent&&S.swapEmailSent[sw.id]) return;
+      let w; try{ w=swapEmailWindow(sw); }catch(e){ return; }
+      // No names in reminders: they're stored online until sent (see Privacy & security)
+      const who='W/C '+fmtDDMM(parseDate(sw.wc)), by=swapEmailWhen(w.due);
+      const openAt=atLocal(fmtDate(new Date(w.open)),8,0);
+      if(openAt>now&&openAt<w.due) out.push({at:openAt,title:'🔄 You can send a swap email now',body:'Swap for '+who+'. Send by '+by+'.',tag:'swap-'+sw.id,url:home+'?go=swaps'});
+      const dayBefore=w.due-DAY_MS_APP;
+      if(dayBefore>now) out.push({at:dayBefore,title:'🔄 Swap email due tomorrow',body:'Swap for '+who+'. Send by '+by+'.',tag:'swap-'+sw.id,url:home+'?go=swaps'});
+    });
+  }
+  if(prefs.claims){
+    const byDay={}, byCut={};
+    (S.claims||[]).forEach(function(c){
+      if(c.submitted||!c.planSub) return;
+      const what=(CL[c.type]||'Claim')+' ('+fmtDDMM(parseDate(c.date))+')';
+      (byDay[c.planSub]=byDay[c.planSub]||[]).push(what);
+      const cut=fmtDate(claimPayFor(c.planSub).cutoff); (byCut[cut]=byCut[cut]||[]).push(what);
+    });
+    Object.keys(byDay).forEach(function(ds){ const at=atLocal(ds,8,0), l=byDay[ds];
+      if(at>now) out.push({at:at,title:'🧾 Hand in '+(l.length>1?l.length+' exception sheets':'your exception sheet')+' today',body:'Tap to see which in Claims.',tag:'claims-'+ds,url:home+'?go=claims'}); });
+    Object.keys(byCut).forEach(function(ds){ const at=atLocal(fmtDate(addDays(parseDate(ds),-1)),18,0), l=byCut[ds];
+      if(at>now) out.push({at:at,title:'🧾 Claims cut-off tomorrow (Sun '+fmtDDMM(parseDate(ds))+')',body:(l.length>1?l.length+' claims':'1 claim')+' still to hand in. Tap to see them in Claims.',tag:'cutoff-'+ds,url:home+'?go=claims'}); });
+  }
+  const tt=+localStorage.getItem('rem_test_at')||0;
+  if(tt>now) out.push({at:tt,title:'⏰ Timed reminders work',body:'Swap email and claim reminders will arrive like this.',tag:'remtest',url:home});
+  return out.sort(function(a,b){ return a.at-b.at; }).slice(0,30);
+}
+function testTimedReminder(){
+  localStorage.setItem('rem_test_at',String(Date.now()+60000));
+  syncReminders(true);
+  toast('Test reminder set. It should arrive within about 15 minutes');
+}
+const DAY_MS_APP=86400000;
+let reminderTimer=null;
+function scheduleReminderSync(){ clearTimeout(reminderTimer); reminderTimer=setTimeout(syncReminders,8000); }
+function syncReminders(force){
+  if(!pushFeatureShown()||onOldHome()) return;
+  const items=buildReminders(), sub=pushSubJson();
+  const hash=JSON.stringify(items)+(sub?sub.endpoint:'');
+  if(!force&&hash===localStorage.getItem('rem_hash')) return;
+  if(!items.length&&!localStorage.getItem('rem_hash')) return;
+  pushApi({kind:'schedule',device:getDeviceId(),sub:sub,items:items}).then(function(r){
+    if(r&&r.ok) localStorage.setItem('rem_hash',items.length?hash:'');
+  }).catch(function(){});
+}
+// ── Family Sync: shift changes ──
+// Shared setting at roster/<PIN>/shiftAlert = {on, days}; either person can change it.
+// The Owner's phone remembers how the next 8 days looked when it last sent, and when a day inside
+// the window changes it asks /api/notify to tell Person 2 (who may turn it off for themselves).
+let syncShiftAlert={on:false,days:2};
+function renderShiftAlertUI(){
+  const row=document.getElementById('sync-shift-row'); if(!row) return;
+  row.style.display=syncEnabled?'':'none';
+  const on=document.getElementById('sync-shift-on'), d=document.getElementById('sync-shift-days'), dr=document.getElementById('sync-shift-days-row');
+  if(on) on.checked=!!syncShiftAlert.on; if(d) d.value=String(syncShiftAlert.days||2); if(dr) dr.style.opacity=syncShiftAlert.on?'1':'.45';
+}
+// The days choice, also shown in Settings → Notifications under "Shift changes" (same shared setting)
+function shiftDaysPickerHtml(){
+  const d=+syncShiftAlert.days||2;
+  let o=''; for(let i=1;i<=7;i++) o+='<option value="'+i+'"'+(i===d?' selected':'')+'>'+i+' day'+(i>1?'s':'')+'</option>';
+  return '<div style="display:flex;align-items:center;gap:8px;padding:0 0 10px 30px;font-size:13px;">Shifts in the next '+
+    '<select class="form-input" style="width:auto;padding:6px 10px;" onchange="setShiftAlert({on:true,days:+this.value})">'+o+'</select></div>'+
+    (syncShiftAlert.on?'':'<div style="font-size:11px;color:#f59e0b;padding:0 0 10px 30px;">Shift alerts are off for your Family Sync. Choose the days above to turn them on.</div>');
+}
+function setShiftAlert(ch){
+  syncShiftAlert=Object.assign({on:false,days:2},syncShiftAlert,ch);
+  renderShiftAlertUI(); renderPushSettings();
+  if(!syncEnabled||!syncPin||!initFirebase()) return;
+  fbDb.ref(syncPath('/shiftAlert')).set({on:!!syncShiftAlert.on,days:+syncShiftAlert.days||2}).then(function(){ toast(syncShiftAlert.on?'Person 2 will be told about shift changes in the next '+syncShiftAlert.days+' day'+(syncShiftAlert.days>1?'s':''):'Shift change alerts off'); }).catch(function(){ toast('Couldn\'t save. Check your connection'); });
+}
+function shiftSummary(ds){
+  try{ const i=fridgeDayInfo(ds); if(!i) return 'Off';
+    if(i.kind==='shift'){ const c=String(i.code||'').trim(); return (i.start||'')+(i.end?'–'+i.end:'')+(c&&!/^\d{1,2}:\d{2}/.test(c)&&c!==i.start?' ('+c+')':''); }
+    return i.code||'Off'; }catch(e){ return ''; }
+}
+let shiftCheckTimer=null;
+function scheduleShiftAlertCheck(){ clearTimeout(shiftCheckTimer); shiftCheckTimer=setTimeout(checkShiftChanges,20000); }
+function checkShiftChanges(){
+  if(!syncEnabled||!syncPin||syncRole!=='owner'||window.ACTIVE_PROFILE==='partner'||!S.anchorLink) return;
+  const key='shift_snap_'+syncPin, now={}, t=today();
+  for(let i=0;i<8;i++){ const ds=fmtDate(addDays(t,i)); now[ds]=shiftSummary(ds); }
+  let old=null; try{ old=JSON.parse(localStorage.getItem(key)||'null'); }catch(e){}
+  localStorage.setItem(key,JSON.stringify(now));
+  if(!old||!syncShiftAlert.on||!pushFeatureShown()||onOldHome()) return;
+  const days=+syncShiftAlert.days||2, changes=[];
+  for(let i=0;i<=days;i++){ const ds=fmtDate(addDays(t,i)); if(ds in old&&old[ds]!==now[ds]) changes.push({date:ds,now:now[ds],was:old[ds]}); }
+  if(!changes.length) return;
+  pushApi({kind:'shift',path:syncPath('').replace(/^roster\//,''),fromDevice:getDeviceId(),who:syncDisplayName(),changes:changes,
+    url:pushHomeUrl()+'?day='+changes[0].date}).catch(function(){});
 }
 // Kim's side: after a reply, let that person's phone know (if they turned it on)
 function pushReplyTo(id,text){
@@ -4290,37 +4453,48 @@ function pushReplyTo(id,text){
     else if(res&&res.ok) toast('Reply sent ✓ and their phone notified');
   }).catch(function(){});
 }
+const BRAVE_HELP='<b>Brave blocks these notifications until you switch them on:</b> type <b>brave://settings/privacy</b> in the address bar, turn on <b>Use Google services for push messaging</b>, restart Brave, then tap Turn on notifications again.';
 function renderPushSettings(){
   const el=document.getElementById('push-settings'); if(!el) return;
   const secEl=el.closest('.settings-section'); if(secEl) secEl.style.display=pushFeatureShown()?'':'none';
   if(!pushFeatureShown()) return;
   const sup=pushSupport(), on=pushOn()&&sup.ok, prefs=pushPrefs();
   const note=function(t){ return '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">'+t+'</div>'; };
-  let h=note('Optional. Get a notification on this phone for the things you choose. Nothing is sent unless you turn it on, and you can turn it off any time.');
+  let h=note('Optional. Get a notification on this device for the things you choose. Nothing is sent unless you turn it on, and you can turn it off any time. <a href="#" onclick="openPrivacy(event)" style="color:var(--accent);">What\'s stored?</a>');
   if(!sup.ok){
     const why={old:'Notifications work on the app\'s new address. Move to <b>myshiftroster.app</b> first (see the card on your Dashboard), then turn them on there.',
       homescreen:'On iPhone, notifications only work when the app is <b>saved to your Home Screen</b> and opened from its icon (iOS 16.4 or newer). <a href="#" onclick="showA2hs(true);return false;" style="color:var(--accent);">How to save it</a>',
-      blocked:'Notifications are blocked for this app. To allow them, go to your phone\'s <b>Settings → Notifications</b>, find Shift Roster, and turn on Allow Notifications. Then come back here.',
-      unsupported:'This phone or browser can\'t get notifications from the app.'}[sup.why];
+      blocked:isMobileDevice()?'Notifications are blocked for this app. To allow them, go to your phone\'s <b>Settings → Notifications</b>, find Shift Roster (or your browser), and turn on Allow Notifications. Then come back here.'
+        :'Notifications are blocked for this site. Click the <b>icon just left of the web address</b> (a padlock or sliders), set <b>Notifications</b> to <b>Allow</b>, then reload the page.',
+      unsupported:'This browser can\'t get notifications from the app.'+(isBraveBrowser()?' '+BRAVE_HELP:'')}[sup.why];
     el.innerHTML=h+'<div style="font-size:12px;line-height:1.5;padding:9px 11px;border-radius:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45);">'+why+'</div>'; return;
   }
-  if(!on){ el.innerHTML=h+'<button class="btn btn-accent" style="width:100%;padding:12px;" onclick="enablePush()">🔔 Turn on notifications</button>'; return; }
-  h+='<div style="font-size:13px;font-weight:700;color:#16a34a;margin-bottom:8px;">✓ Notifications are on for this phone</div>';
+  if(!on){
+    const err=pushLastError==='brave'?BRAVE_HELP:pushLastError==='failed'?'That didn\'t work on this browser. Notifications don\'t work in private or incognito windows. Try a normal window, or Chrome, Edge or Safari.':'';
+    el.innerHTML=h+(err?'<div style="font-size:12px;line-height:1.5;padding:9px 11px;border-radius:10px;margin-bottom:8px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45);">'+err+'</div>':'')+
+      '<button class="btn btn-accent" style="width:100%;padding:12px;" onclick="enablePush()">🔔 Turn on notifications</button>'; return; }
+  h+='<div style="font-size:13px;font-weight:700;color:#16a34a;margin-bottom:8px;">✓ Notifications are on for this device</div>';
   h+=PUSH_KINDS.map(function(x){
     return '<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--border);'+(x.ready?'cursor:pointer;':'opacity:.5;')+'">'+
-      '<div style="flex:1;"><div style="font-size:14px;font-weight:600;">'+x.label+'</div><div style="font-size:11px;color:var(--muted);">'+(x.ready?x.sub:'Coming soon')+'</div></div>'+
-      '<input type="checkbox" class="ios-switch" '+(x.ready&&prefs[x.k]?'checked ':'')+(x.ready?'':'disabled ')+'onchange="setPushPref(\''+x.k+'\',this.checked)"></label>';
+      '<div style="flex:1;"><div style="font-size:14px;font-weight:600;">'+x.label+'</div><div style="font-size:11px;color:var(--muted);">'+(x.ready?x.sub+((x.k==='events'||x.k==='shifts')&&!syncEnabled?'. Needs Family Sync to be connected.':''):'Coming soon')+'</div></div>'+
+      '<input type="checkbox" class="ios-switch" '+(x.ready&&prefs[x.k]?'checked ':'')+(x.ready?'':'disabled ')+'onchange="setPushPref(\''+x.k+'\',this.checked)"></label>'+
+      (x.k==='shifts'&&syncEnabled&&prefs.shifts?shiftDaysPickerHtml():'');
   }).join('');
-  h+='<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-sm" style="flex:1;" onclick="sendTestPush()">Send a test</button><button class="btn btn-sm" style="flex:1;" onclick="disablePush()">Turn off</button></div>';
+  h+='<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-sm" style="flex:1;" onclick="sendTestPush()">Send a test</button><button class="btn btn-sm" style="flex:1;" onclick="disablePush()">Turn off</button></div>'+
+    '<button class="btn btn-sm" style="width:100%;margin-top:8px;" onclick="testTimedReminder()">⏰ Test a timed reminder (arrives within 15 min)</button>';
   el.innerHTML=h;
 }
 // Tapping a notification opens the app at the right place (?msgs=<conversation>)
 function openFromNotificationUrl(url){
-  try{ const id=new URL(url,location.href).searchParams.get('msgs'); if(id) openMyMessages(id); }catch(e){}
+  try{ const q=new URL(url,location.href).searchParams, id=q.get('msgs'), day=q.get('day');
+    const go=q.get('go');
+    if(id) openMyMessages(id); else if(/^\d{4}-\d{2}-\d{2}$/.test(day||'')) openDayFromDash(day);
+    else if(go==='swaps'||go==='claims') showScreen(go); }catch(e){}
 }
 if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',function(e){ if(e.data&&e.data.type==='open-url') openFromNotificationUrl(e.data.url); });
 window.addEventListener('load',function(){
-  if(/[?&]msgs=/.test(location.search)) setTimeout(function(){ openFromNotificationUrl(location.href); try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} },1200);
+  if(localStorage.getItem('push_on')==='1') setTimeout(syncReminders,5000);
+  if(/[?&](msgs|day|go)=/.test(location.search)) setTimeout(function(){ openFromNotificationUrl(location.href); try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} },1200);
 });
 function sendFeedback(kind,msg,done){
   if(!initFirebase()){ sendFailed({code:'offline'}); return; }
@@ -4481,7 +4655,12 @@ function updateSyncUI(){
     statusEl.style.color='#6ee7b7';
     if(infoEl) infoEl.textContent='Connected · PIN: '+syncPin+' · Role: '+(syncRole==='owner'?'Owner':'Person 2');
     if(disconnBtn) disconnBtn.style.display='block';
+    const nr=document.getElementById('sync-name-row'), ni=document.getElementById('sync-my-name');
+    if(nr) nr.style.display=''; if(ni&&document.activeElement!==ni) ni.value=syncDisplayName();
+    renderShiftAlertUI();
   } else {
+    const nr=document.getElementById('sync-name-row'); if(nr) nr.style.display='none';
+    const sr=document.getElementById('sync-shift-row'); if(sr) sr.style.display='none';
     statusEl.textContent='Sync Off';
     statusEl.style.background='var(--surface2)';
     statusEl.style.color='var(--muted)';
@@ -4568,6 +4747,7 @@ function startSync(){
         localStorage.setItem('jobcards_sync_sig',data.jobCards.sig);
       }catch(e){ console.warn('Synced job cards could not be read',e); }
     }
+    if(data.shiftAlert){ const was=JSON.stringify(syncShiftAlert); syncShiftAlert={on:!!data.shiftAlert.on,days:+data.shiftAlert.days||2}; renderShiftAlertUI(); if(was!==JSON.stringify(syncShiftAlert)) renderPushSettings(); }
     if(syncRole!=='owner'){ if(data.ownerName) localStorage.setItem('sync_owner_name',data.ownerName); applyPartnerSync(data); }
     else if(data.partnerDays) applyPartnerDays(data);
     localStorage.setItem(STATE_KEY,JSON.stringify(S));
@@ -4687,6 +4867,7 @@ function pushSync(){
   // On the partner's screen, Family Sync sends only the partner's roster (for Person 2 to see)
   if(window.ACTIVE_PROFILE==='partner'){ pushPartnerSync(); return; }
   if(!syncEnabled||!fbDb||!syncPin) return;
+  scheduleShiftAlertCheck();
   // Safety: only push if we have real data (anchorLink set = app is configured)
   if(!S.anchorLink) return;
   isSyncPushing=true;
@@ -4746,6 +4927,7 @@ function loadSyncPrefs(){
       startSync();
       // Owner pushes current state on reconnect so partner gets latest data
       if(syncRole==='owner') setTimeout(pushSync, 2000);
+      if(pushOn()) setTimeout(updateSyncPushReg,3000);
     } else {
       // Firebase not ready — retry in 2 seconds
       setTimeout(loadSyncPrefs, 2000);
@@ -4826,6 +5008,7 @@ function saveState(){
   }
   fridgeSyncSoon();
   acctSyncSoon();
+  if(typeof scheduleReminderSync==='function'&&localStorage.getItem('push_on')==='1') scheduleReminderSync();
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -7823,6 +8006,7 @@ function saveAppt(){
     if(idx>-1) S.appointments[idx]={...S.appointments[idx],title,date,time,notes};
   } else {
     S.appointments.push({id:uid(),title,date,time,notes});
+    notifySyncEvent({title,date,time});
   }
   saveState(); closeApptModal(); renderCal();
   if(dayPanelDate) renderDayPanel(dayPanelDate);
@@ -11714,14 +11898,15 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown once after an update. Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-12-09';
+const APP_VERSION='2026-12-10';
+const WHATS_NEW_TITLE='🎉 Notifications are now here!';
 const WHATS_NEW=[
-  'Why the move? The app\'s old web address had my personal account name in it. myshiftroster.app is its own address, made just for the app.',
-  '📦 Shift Roster has a new home: myshiftroster.app. On the Dashboard tap 💾 Save a backup first, then 📦 Move my data now. Everything comes with you: roster, swaps, leave, claims, pay settings and Family Sync. It takes about a minute.',
-  'After moving, add the new app to your home screen (it shows you how on your phone) and delete the old Shift Roster icon.',
-  'Family Sync: both phones need to move. Afterwards check Settings → Family Sync says Connected; if not, enter your PIN again.',
-  'The old address still works for now, but changes made there won\'t reach the new app, so please move soon.',
-  'Also new: tap the month on the Calendar to jump to any month and year, Shift Finder can look up any year, carer\'s leave can be booked in Planned Leave, and Family Sync (share your roster with your partner\'s phone) is now near the top of Settings.',
+  '🔔 New: optional notifications. Turn them on in Settings → 🔔 Notifications and choose what you get. Nothing is sent unless you turn it on, and you can turn it off any time.',
+  '💬 Replies: when I answer a report or suggestion you sent, your phone lets you know. Your messages are now a chat you can reply to, in 💬 My messages.',
+  '🔄 Family Sync: get told when your partner adds an event. Person 2 can also be told when the Owner changes a shift in the next few days (you choose 1–7 days).',
+  '⏰ Reminders for swap emails (when you can send one, and the day before it\'s due) and claims (on your hand-in day, and the day before the cut-off).',
+  '📱 On iPhone, notifications need the app saved to your Home Screen (iOS 16.4 or newer). Android works in Chrome. In Brave, see the note in Settings → Notifications.',
+  '🔒 New Privacy & security in Settings → About explains what\'s stored and where. Your roster and pay stay on your phone.',
   'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
 ];
 // ═══════════════════════════════════════════════════════════
@@ -11773,7 +11958,7 @@ if(LOOSE_TIME){
 }
 
 // A note from the app's maker: shown at the top of Settings and the setup screen
-const OWNER_NOTE='Hi everyone! This app is just a little hobby project of mine. It\'s been shared around a lot, so welcome if you\'re new. I don\'t know every rule, so if something isn\'t working right or looks incorrect, please let me know. Kim Wood (my number is on the Drivers list) 😊';
+const OWNER_NOTE='Hi everyone! This app is just a little hobby project of mine. It\'s been shared around a lot, so welcome if you\'re new. I don\'t know every rule, so if something isn\'t working right or looks incorrect, please let me know: send me a message with the Help 👆 button at the top of the Dashboard 😊';
 document.querySelectorAll('.owner-note-text').forEach(function(el){ el.textContent=OWNER_NOTE; });
 // Settings: the "Hi everyone" note can be closed; it comes back only if the message changes
 function ownerNoteKey(){ let h=0; for(let i=0;i<OWNER_NOTE.length;i++) h=(h*31+OWNER_NOTE.charCodeAt(i))|0; return String(h); }
@@ -11783,14 +11968,14 @@ applyOwnerNoteHidden();
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='Attention! Shift Roster is moving to myshiftroster.app. Please move your data from the Dashboard: it takes about a minute.';
+const WHATS_NEW_ATTENTION='Notifications only work on myshiftroster.app. If you\'re still on the old address, please move your data from the Dashboard (it takes about a minute).';
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
   try{ localStorage.setItem('app_version_seen',APP_VERSION); }catch(e){}
   if(!seen&&!S.anchorLink) return; // a brand-new install doesn't need the update notes
   const el=document.getElementById('whats-new'); if(!el) return;
-  el.innerHTML='<div class="card whats-new"><div style="display:flex;align-items:center;margin-bottom:6px;"><b>✨ What\'s new in this update</b><button onclick="document.getElementById(\'whats-new\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;">×</button></div>'+
+  el.innerHTML='<div class="card whats-new"><div style="display:flex;align-items:center;margin-bottom:6px;"><b style="font-size:16px;">'+escHtml(WHATS_NEW_TITLE||'✨ What\'s new in this update')+'</b><button onclick="document.getElementById(\'whats-new\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;">×</button></div>'+
     (WHATS_NEW_ATTENTION?'<div class="whats-new-attn">⚠️ '+escHtml(WHATS_NEW_ATTENTION)+'</div>':'')+
     (WHATS_NEW_NOTE?'<div style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.4);font-size:13px;line-height:1.5;">👋 '+escHtml(WHATS_NEW_NOTE)+'</div>':'')+
     '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.slice(0,2).map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>'+
