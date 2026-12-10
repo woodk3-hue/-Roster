@@ -6711,7 +6711,7 @@ function showScreen(name){
   if(name==='claims') renderClaims();
   if(name==='pay') renderPay();
   if(name==='contacts') renderContacts();
-  if(name==='stats'){ renderStats(); renderPayHistory(); }
+  if(name==='stats'){ try{ renderStats(); }catch(e){ console.error('Stats:',e); } renderPayHistory(); }
   if(name==='rules') renderRules();
   if(name==='tools') setToolsView();
   if(name==='settings'){ loadSettingsUI(); updateSyncUI(); updateRosterImportStatus(); renderPushSettings(); }
@@ -10445,7 +10445,8 @@ function savePaySetting(key, val){
 }
 
 // "2026–27" style tax year for a date (years start 1 July)
-function taxYearLabel(d){ const x=d?parseDate(fmtDate(d)):today(); const y=x.getMonth()>=6?x.getFullYear():x.getFullYear()-1; return y+'–'+String(y+1).slice(2); }
+// Saved pay history has its dates as text, so accept text dates as well as Date objects
+function taxYearLabel(d){ if(d&&!(d instanceof Date)) d=new Date(d); const x=d&&!isNaN(d)?parseDate(fmtDate(d)):today(); const y=x.getMonth()>=6?x.getFullYear():x.getFullYear()-1; return y+'–'+String(y+1).slice(2); }
 function calcAnnualTax(fnTaxable,payDate){
   // ATO Schedule 1 Scale 2 (tax-free threshold claimed). Weekly formula y = a·x − b, where
   // x = weekly equivalent earnings (cents ignored) + 99c; weekly amount rounded to the dollar, × 2 for a fortnight
@@ -11483,7 +11484,7 @@ function renderPayHistory(){
   let older=null;
   if(history.length>2){ older=document.createElement('details'); older.className='show-more'; older.style.marginTop='4px';
     older.innerHTML='<summary>Show '+(history.length-2)+' older pay'+(history.length-2>1?'s':'')+'</summary>'; }
-  history.forEach(function(ph,i){
+  history.forEach(function(ph,i){ try{
     const card=document.createElement('div');
     card.style.cssText='background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;overflow:hidden;';
 
@@ -11586,7 +11587,7 @@ function renderPayHistory(){
     card.appendChild(header);
     card.appendChild(detail);
     (i>=2&&older?older:el).appendChild(card);
-  });
+  }catch(e){ console.error('Pay history entry',ph&&ph.fnStart,e); } });
   if(older) el.appendChild(older);
 }
 
