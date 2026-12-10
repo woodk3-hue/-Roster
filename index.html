@@ -889,6 +889,16 @@ body.day-mode .rest-next.short,.day-mode .rest-next.short{color:#b91c1c;}
 }
 body.day-mode .toast{background:rgba(240,242,248,0.96);border-color:var(--border);}
 .toast.show{opacity:1;}
+/* Owner only: the Admin button replaces Help on the Dashboard header */
+.admin-pill{display:none;position:relative;background:rgba(10,132,255,.14);border:1px solid #0A84FF;color:#4da3ff;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;padding:5px 10px;line-height:1;margin-left:auto;margin-right:10px;white-space:nowrap;font-family:inherit;}
+body.is-admin .admin-pill{display:inline-block;}
+body.is-admin .help-pill{display:none;}
+#admin-pill-count:not(:empty){position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ef4444;color:#fff;font-size:11px;line-height:18px;text-align:center;}
+#screen-admin .fold-title::after{display:none;}
+#screen-admin .admin-dup{display:none;}
+#screen-admin #admin-content{font-size:13px;}
+#screen-admin #admin-content.thread-open{display:flex;flex-direction:column;min-height:calc(100vh - var(--nav-height) - 148px - env(safe-area-inset-bottom,0px));}
+#screen-admin #admin-content.thread-open .chat-bar{margin-top:auto;}
 /* Chat reply bar, kept at the bottom like a texting app */
 .chat-bar{position:sticky;bottom:0;z-index:3;display:flex;gap:8px;align-items:flex-end;margin:10px -4px 0;padding:8px 4px;background:var(--bg2);border-top:1px solid var(--border);}
 .modal .chat-bar{bottom:calc(-20px - env(safe-area-inset-bottom,0px));margin:10px -16px calc(-20px - env(safe-area-inset-bottom,0px));padding:8px 16px calc(28px + env(safe-area-inset-bottom,0px));}
@@ -897,6 +907,12 @@ body.day-mode .toast{background:rgba(240,242,248,0.96);border-color:var(--border
 .chat-input:focus{border-color:#0A84FF;}
 .chat-send{width:40px;height:40px;border-radius:50%;flex-shrink:0;background:#34C759;border:none;color:#fff;font-size:20px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;}
 .chat-send:active{transform:scale(.94);}
+/* iPhone-style on/off switch */
+input[type=checkbox].ios-switch{-webkit-appearance:none;appearance:none;display:inline-block;flex-shrink:0;width:51px;min-width:51px;height:31px;border-radius:16px;background:#3a3a3c;border:none;position:relative;cursor:pointer;transition:background .2s;margin:0;}
+input[type=checkbox].ios-switch::before{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;margin:0;border:none;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.3);transform:none;transition:transform .2s;}
+input[type=checkbox].ios-switch:checked{background:#34C759;}
+input[type=checkbox].ios-switch:checked::before{transform:translateX(20px);}
+input[type=checkbox].ios-switch:disabled{opacity:.5;cursor:default;}
 .toast.warn{white-space:normal;width:max-content;max-width:calc(100% - 32px);text-align:center;border-color:#ef4444;color:#fff;background:rgba(127,29,29,0.96);}
 
 /* ── EMPTY STATE ── */
@@ -1351,6 +1367,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <div class="dash-link-line" id="dash-link-line"></div>
     </div>
     <button class="help-pill" onclick="openFeedback()" title="Help & feedback" aria-label="Help and feedback" style="background:rgba(245,158,11,.12);border:1px solid var(--accent);color:var(--accent);border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;padding:5px 10px;line-height:1;margin-left:auto;margin-right:10px;white-space:nowrap;font-family:inherit;">Help 👆</button>
+    <button class="admin-pill" onclick="openAdminScreen()" title="Admin" aria-label="Admin">🛡 Admin<span id="admin-pill-count"></span></button>
     <button class="owner-only dash-rules-ico" onclick="openRules()" title="Rules" style="background:none;border:none;font-size:19px;cursor:pointer;padding:0;line-height:1;margin-right:10px;">📘</button>
     <div class="link-badge dash-link-badge" id="dash-link-badge" title="Link you're working this week" onclick="openHelp('link',event)">—</div>
     <span class="profile-switch"></span><button onclick="showScreen('settings')" style="background:none;border:none;font-size:27px;cursor:pointer;padding:0 2px;line-height:1;color:#9ca3af;" aria-label="Settings">⚙</button>
@@ -1914,6 +1931,22 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 <!-- ═══════════════════════════════════════
      SETTINGS
 ════════════════════════════════════════ -->
+<div id="screen-admin" class="screen">
+  <div class="screen-header">
+    <div><div class="screen-title">🛡 Admin</div><div class="screen-subtitle">Only you can see this</div></div>
+    <button onclick="showScreen('dash')" style="background:none;border:none;font-size:24px;cursor:pointer;color:var(--muted);margin-left:auto;" aria-label="Close">✕</button>
+  </div>
+  <div id="admin-home">
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="adminShowErrors()">💬 Messages</button>
+      <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="adminShowUsers()">👥 Usage</button>
+    </div>
+    <div id="admin-top"></div>
+    <details id="admin-more" class="show-more" style="margin-top:16px;"><summary>⚙ More admin tools (sign-in, PIN, fridge)</summary><div id="admin-more-body" style="margin-top:10px;"></div></details>
+    <button class="btn btn-sm" style="width:100%;margin-top:16px;color:#ef4444;" onclick="adminSignOut()">🚪 Sign out of admin</button>
+  </div>
+</div>
+
 <div id="screen-settings" class="screen">
   <div class="screen-header"><div class="screen-title">Settings <button type="button" class="hb" onclick="openHelp('settings',event)" aria-label="How to use this">?</button></div>
     <div id="sync-status" style="font-size:11px;padding:3px 8px;border-radius:8px;background:var(--surface2);color:var(--muted);">Sync Off</div>
@@ -2052,6 +2085,11 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <button class="btn btn-sm" style="width:100%;" onclick="showA2hs(true)">📲 How to save as an app on your phone</button>
   </div>
 
+  <div class="settings-section partner-keep">
+    <div class="settings-section-title">🔔 Notifications <button type="button" class="hb" onclick="openHelp('notifications',event)" aria-label="How to use this">?</button></div>
+    <div id="push-settings"></div>
+  </div>
+
   <div class="settings-section">
     <div class="settings-section-title">Leave Balances <button type="button" class="hb" onclick="openHelp('leavebal',event)" aria-label="How to use this">?</button></div>
     <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">Update after each payslip</div>
@@ -2144,8 +2182,8 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
           <button class="btn btn-accent btn-sm" onclick="adminChangePin()">Update</button>
         </div>
       </div>
-      <button class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="adminShowUsers()">👥 Usage</button>
-      <button class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="adminShowErrors()">💬 Messages</button>
+      <button class="btn btn-sm admin-dup" style="width:100%;margin-bottom:8px;" onclick="adminShowUsers()">👥 Usage</button>
+      <button class="btn btn-sm admin-dup" style="width:100%;margin-bottom:8px;" onclick="adminShowErrors()">💬 Messages</button>
       <div id="admin-content" style="margin-top:12px;font-size:12px;"></div>
     </div>
     <div class="settings-section" style="border-color:rgba(245,158,11,0.4);">
@@ -3586,7 +3624,20 @@ function autoShowAdmin(){
   adminReady().then(function(u){
     if(!u||u.uid!==OWNER_UID) return;
     const sec=document.getElementById('admin-section'); if(sec&&sec.style.display==='none'){ sec.style.display='block'; renderAdminAuth(); }
+    markAdmin();
   });
+}
+// Owner's phone: show the 🛡 Admin button on the Dashboard (instead of Help)
+function markAdmin(){ document.body.classList.add('is-admin'); }
+function openAdminScreen(noLoad){
+  const sec=document.getElementById('admin-section'), more=document.getElementById('admin-more-body'), top=document.getElementById('admin-top'), c0=document.getElementById('admin-content');
+  if(sec&&more&&sec.parentNode!==more) more.appendChild(sec);
+  if(c0&&top&&c0.parentNode!==top){ top.appendChild(c0); c0.style.marginTop='0'; }
+  if(sec) sec.style.display='block';
+  showScreen('admin');
+  adminReady().then(renderAdminAuth);
+  const c=document.getElementById('admin-content');
+  if(!noLoad&&c&&!c.innerHTML.trim()) adminShowErrors();
 }
 function adminUser(){ try{ return (typeof firebase!=='undefined'&&firebase.auth&&firebase.auth().currentUser)||null; }catch(e){ return null; } }
 // Before reading admin data: restore the Google sign-in if this phone has used it
@@ -3601,7 +3652,16 @@ function adminSignIn(){
   }).then(function(){ localStorage.setItem('admin_google','1'); renderAdminAuth(); toast('Signed in ✓'); })
     .catch(function(e){ alert('Sign-in didn\'t work'+(e&&e.code?' ('+e.code+')':'')+'.\n\nCheck Google sign-in is turned on in Firebase (Authentication → Sign-in method), and that this web address is in Authentication → Settings → Authorised domains.'); });
 }
-function adminSignOut(){ try{ firebase.auth().signOut(); }catch(e){} localStorage.removeItem('admin_google'); renderAdminAuth(); }
+function adminSignOut(){
+  if(!confirm('Sign out of admin on this phone? The 🛡 Admin button will go away until you sign in again.')) return;
+  try{ firebase.auth().signOut(); }catch(e){} localStorage.removeItem('admin_google');
+  document.body.classList.remove('is-admin');
+  const pc=document.getElementById('admin-pill-count'); if(pc) pc.textContent='';
+  const nr=document.getElementById('admin-new-reports'); if(nr) nr.remove();
+  const sec=document.getElementById('admin-section'); if(sec) sec.style.display='none';
+  const c=document.getElementById('admin-content'); if(c){ c.innerHTML=''; c.classList.remove('thread-open'); }
+  renderAdminAuth(); showScreen('dash'); toast('Signed out of admin');
+}
 function renderAdminAuth(){
   const el=document.getElementById('admin-auth'); if(!el) return;
   const u=adminUser();
@@ -3615,17 +3675,18 @@ function checkNewReports(){
     if(!u) return;
     firebase.database().ref('errors').once('value',function(snap){
       const seen=localStorage.getItem('admin_err_seen')||'';
-      const fresh=Object.values(snap.val()||{}).filter(function(r){ return r.unreadKim===true||(!r.fixed&&!r.seenByKim&&threadStatus(r)!=='done'&&(r.ts||'')>seen); });
+      const fresh=Object.values(snap.val()||{}).filter(adminSeesThread).filter(function(r){ return r.unreadKim===true||(!r.fixed&&!r.seenByKim&&threadStatus(r)!=='done'&&(r.ts||'')>seen); });
       const ni=fresh.filter(function(r){ return r.type==='Suggestion'; }).length, n=fresh.length, nr=n-ni;
       const el=document.getElementById('report-fixed'); if(!el) return;
       const old=document.getElementById('admin-new-reports'); if(old) old.remove();
+      const pc=document.getElementById('admin-pill-count'); if(pc) pc.textContent=n>0?String(n):'';
       if(n>0){ const d=document.createElement('div'); d.id='admin-new-reports'; d.className='alert-card'; d.style.marginBottom='10px';
         d.innerHTML='<div class="dot dot-red"></div><div style="flex:1;font-size:13px;">'+(nr?'🐛 <b>'+nr+' error report'+(nr>1?'s':'')+'</b> ':'')+(nr&&ni?'and ':'')+(ni?'💡 <b>'+ni+' suggestion'+(ni>1?'s':'')+'</b> ':'')+'waiting for you. <a href="#" onclick="openAdminErrors();return false;" style="color:var(--accent);">Open Messages</a></div>';
         el.parentNode.insertBefore(d,el); }
     },function(){});
   });
 }
-function openAdminErrors(kind){ showScreen('settings'); const sec=document.getElementById('admin-section'); if(sec) sec.style.display='block'; renderAdminAuth(); adminShowErrors(kind); setTimeout(function(){ const c=document.getElementById('admin-content'); if(c) c.scrollIntoView({block:'start'}); },200); }
+function openAdminErrors(kind){ openAdminScreen(true); adminShowErrors(kind); }
 // Only a SHA-256 fingerprint of the admin password is kept here (the code is public)
 const ADMIN_PIN_HASH='4c2abbaa92a6d866da42624854f964c99b9f014d0e654f54ccd1b1d787ab86a6';
 async function sha256Hex(text){
@@ -3646,6 +3707,7 @@ function handleAdminTap(){
       if(h===ADMIN_PIN_HASH){
         const sec=document.getElementById('admin-section');
         if(sec) sec.style.display=sec.style.display==='none'?'block':'none';
+        if(sec&&sec.style.display==='block') markAdmin();
         adminReady().then(renderAdminAuth);
       } else alert('Incorrect admin PIN');
     }).catch(function(){ alert('Admin is not available on this browser'); });
@@ -3821,6 +3883,7 @@ function adminShowUsers(){ adminReady().then(adminShowUsers_real); }
 function adminShowUsers_real(){
   const el=document.getElementById('admin-content');
   if(!el) return;
+  el.classList.remove('thread-open');
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
   if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
   try{
@@ -3916,21 +3979,26 @@ function adminMarkOwnPhone(on){
 }
 
 function adminShowErrors(kind){ adminReady().then(function(){ adminShowErrors_real(kind); }); }
+// Messages sent from the test copy are marked test:true. The real app's Admin hides them; the test
+// copy's Admin shows everything, with TEST / REAL tags so a reply to a real person is never a surprise.
+function adminSeesThread(r){ return window.IS_TEST_BUILD||!r.test; }
 // Admin inbox: every report and suggestion in one list, newest first, like a texting app
 function adminShowErrors_real(kind){
   kind=(kind==='idea'||kind==='report')?kind:'';
   const el=document.getElementById('admin-content');
   if(!el) return;
+  el.classList.remove('thread-open');
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
   if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
   firebase.database().ref('errors').once('value').catch(function(){ adminDenied(el); return null; }).then(function(snap){ if(!snap) return;
     try{ localStorage.setItem('admin_err_seen',new Date().toISOString()); const nr=document.getElementById('admin-new-reports'); if(nr) nr.remove(); }catch(e){}
-    const every=Object.entries(snap.val()||{}).map(function(e){ return Object.assign({id:e[0]},e[1]); })
+    const every=Object.entries(snap.val()||{}).map(function(e){ return Object.assign({id:e[0]},e[1]); }).filter(adminSeesThread)
       .sort(function(a,b){ return threadLast(b).localeCompare(threadLast(a)); });
     adminThreadCache={}; every.forEach(function(r){ adminThreadCache[r.id]=r; });
     const all=every.filter(function(r){ return kind==='idea'?r.type==='Suggestion':kind==='report'?r.type!=='Suggestion':true; });
     const open=all.filter(function(r){ return threadStatus(r)!=='done'; }), done=all.filter(function(r){ return threadStatus(r)==='done'; });
     const unreadN=every.filter(threadUnreadKim).length;
+    const pc=document.getElementById('admin-pill-count'); if(pc) pc.textContent=unreadN?String(unreadN):'';
     const AV=['#0A84FF','#34C759','#FF9F0A','#BF5AF2','#FF375F','#64D2FF','#5E5CE6'];
     const row=function(r){ const ms=threadMsgs(r), last=ms[ms.length-1], unread=threadUnreadKim(r), name=r.user||'Someone';
       const col=AV[[...name].reduce(function(h,c){ return h+c.charCodeAt(0); },0)%AV.length];
@@ -3938,7 +4006,7 @@ function adminShowErrors_real(kind){
         '<div style="width:10px;flex-shrink:0;">'+(unread?'<div style="width:9px;height:9px;border-radius:50%;background:#0A84FF;"></div>':'')+'</div>'+
         '<div style="width:40px;height:40px;border-radius:50%;flex-shrink:0;background:'+col+';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;">'+escHtml(name.trim().charAt(0).toUpperCase()||'?')+'</div>'+
         '<div style="flex:1;min-width:0;">'+
-          '<div style="display:flex;gap:6px;align-items:baseline;"><span style="font-size:14px;font-weight:'+(unread?'800':'700')+';flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(name)+'</span><span style="font-size:11px;color:'+(unread?'#0A84FF':'var(--muted)')+';white-space:nowrap;">'+fmtThreadTs(last.ts)+' ›</span></div>'+
+          '<div style="display:flex;gap:6px;align-items:baseline;"><span style="font-size:14px;font-weight:'+(unread?'800':'700')+';flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(name)+(window.IS_TEST_BUILD?(r.test?' <span style="font-size:9px;font-weight:800;color:#fff;background:#dc2626;border-radius:5px;padding:1px 5px;vertical-align:middle;">TEST</span>':' <span style="font-size:9px;font-weight:800;color:#111;background:#facc15;border-radius:5px;padding:1px 5px;vertical-align:middle;">REAL</span>'):'')+'</span><span style="font-size:11px;color:'+(unread?'#0A84FF':'var(--muted)')+';white-space:nowrap;">'+fmtThreadTs(last.ts)+' ›</span></div>'+
           '<div style="font-size:12px;color:'+(unread?'var(--text)':'var(--muted)')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+(r.type==='Suggestion'?'💡 ':'🐛 ')+(last.from==='kim'?'You: ':'')+escHtml(last.text||'')+'</div>'+
           (last.from==='kim'?'<div style="font-size:10px;color:var(--muted);">'+(threadSeenByUser(r)?'✓ Seen':'Delivered')+'</div>':'')+
         '</div></div>'; };
@@ -3955,6 +4023,7 @@ function adminOpenThread(id,kind){
   firebase.database().ref('errors/'+id).once('value').then(function(snap){
     const r=snap.val(); if(!r){ toast('That conversation was deleted'); adminShowErrors(kind); return; }
     r.id=id; adminThreadCache[id]=r;
+    el.classList.add('thread-open');
     if(threadUnreadKim(r)) firebase.database().ref('errors/'+id).update({unreadKim:null,seenByKim:true}).catch(function(){});
     const done=threadStatus(r)==='done';
     el.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><a href="#" onclick="adminShowErrors(\''+(kind||'')+'\');return false;" style="color:var(--accent);font-size:13px;">‹ Messages</a>'+
@@ -3965,6 +4034,7 @@ function adminOpenThread(id,kind){
         '<button class="btn btn-sm" style="color:#ef4444;" onclick="adminDeleteThread(\''+id+'\',\''+(kind||'')+'\')">Delete</button></div>'+
       threadBubblesHtml(r,'kim')+
       (r.deviceId?'':'<div style="font-size:10px;color:#f59e0b;margin-top:8px;">Sent before replies were added, so they won\'t see a reply.</div>')+
+      (window.IS_TEST_BUILD&&!r.test?'<div style="font-size:12px;margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(250,204,21,.12);border:1px solid #facc15;">⚠️ <b>Real message</b> from the real app. '+escHtml(r.user||'They')+' will really get your reply.</div>':'')+
       chatBarHtml('admin-reply','Message '+(r.user||'them')+'…','adminReplyThread(\''+id+'\',\''+(kind||'')+'\',false)');
     // Open at the newest message, with the reply bar in view
     setTimeout(function(){ const bar=el.querySelector('.chat-bar'), sc=el.closest('.screen'); if(!bar||!sc) return;
@@ -3998,7 +4068,7 @@ function adminReplyThread(id,kind,markDone){
   if(markDone) up.status='done';
   const ref=firebase.database().ref('errors/'+id);
   fbConnected().then(function(){ return fbTimeout(text?ref.child('msgs').push({from:'kim',text:text.slice(0,1000),ts:now}).then(function(){ up.unreadUser=true; return ref.update(up); }):ref.update(up)); })
-    .then(function(){ toast(markDone?'Moved to Done ✓':'Reply sent ✓'); adminOpenThread(id,kind); }).catch(sendFailed);
+    .then(function(){ toast(markDone?'Moved to Done ✓':'Reply sent ✓'); if(text) pushReplyTo(id,text); adminOpenThread(id,kind); }).catch(sendFailed);
 }
 function adminSetThreadStatus(id,kind,st){ firebase.database().ref('errors/'+id).update({status:st}).then(function(){ adminOpenThread(id,kind); }); }
 function adminDeleteThread(id,kind){ if(!confirm('Delete this conversation for good? (Export first if you want a record.)')) return; firebase.database().ref('errors/'+id).remove().then(function(){ toast('Deleted'); adminShowErrors(kind); }); }
@@ -4007,7 +4077,7 @@ function adminExportThreads(){
   if(!initFirebase()) return;
   firebase.database().ref('errors').once('value').then(function(snap){
     const q=function(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }, rows=[['Type','Name','Status','Started','Message time','From','Message','Screen'].map(q).join(',')];
-    Object.entries(snap.val()||{}).forEach(function(e){ const r=Object.assign({id:e[0]},e[1]);
+    Object.entries(snap.val()||{}).forEach(function(e){ const r=Object.assign({id:e[0]},e[1]); if(!adminSeesThread(r)) return;
       threadMsgs(r).forEach(function(m){ rows.push([r.type==='Suggestion'?'Suggestion':'Report',r.user||'',threadStatus(r),r.ts||'',m.ts||'',m.from==='kim'?'Kim':(r.user||'Them'),m.text||'',r.screen||''].map(q).join(',')); }); });
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([rows.join('\r\n')],{type:'text/csv'})); a.download='shift_roster_messages_'+fmtDate(today())+'.csv'; a.click();
     toast('Saved: open it in Excel or Sheets');
@@ -4126,13 +4196,133 @@ function submitFeedback(){
   if(!msg){ toast(fbKind==='idea'?'Type your idea first':'Describe the problem first'); return; }
   sendFeedback(fbKind,msg,function(){ if(ta) ta.value=''; closeFeedback(); });
 }
+// ═══ PHONE NOTIFICATIONS (optional) ═══
+// Nothing is sent unless the person turns notifications on in Settings → Notifications and allows
+// them. Each kind has its own switch. The phone's notification address is an anonymous code, saved
+// with that person's own conversations so a reply can reach them. Sending goes through
+// /api/notify on myshiftroster.app (Cloudflare), which holds the private key.
+const VAPID_PUBLIC_KEY='BDQOMuxfZzAe8GKh6VOJiVe8YMrnPhiZCBRcWLzuQ9jjdtBMuWlURlPfl7okZntGv5TX6m1oAKfjw-3L67ILrWo';
+const PUSH_API='/api/notify';
+// Notifications need the updated sw.js, which only goes live with a "release with banner".
+// Until then the real app hides Settings → Notifications; the test copy always shows it.
+const PUSH_LIVE=false;
+function pushFeatureShown(){ return !!window.IS_TEST_BUILD||PUSH_LIVE; }
+const PUSH_KINDS=[
+  {k:'replies',label:'💬 Replies to my messages',sub:'When Kim answers a report or suggestion you sent',ready:true},
+  {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Cat added an event on Wed 24 Dec at 11:30 am"',ready:false},
+  {k:'swaps',label:'🔄 Swap emails to send',sub:'A reminder when a swap email is due',ready:false},
+  {k:'claims',label:'🧾 Claims to send',sub:'A reminder before the claims cut-off',ready:false}
+];
+function pushOn(){ return pushFeatureShown()&&localStorage.getItem('push_on')==='1'&&!!pushSubJson(); }
+function pushSubJson(){ try{ return JSON.parse(localStorage.getItem('push_sub')||'null'); }catch(e){ return null; } }
+function pushPrefs(){ let p={}; try{ p=JSON.parse(localStorage.getItem('push_prefs')||'{}')||{}; }catch(e){} PUSH_KINDS.forEach(function(x){ if(p[x.k]===undefined) p[x.k]=true; }); return p; }
+function pushForReplies(){ return pushOn()&&pushPrefs().replies?pushSubJson():null; }
+function pushHomeUrl(){ return location.origin+location.pathname.replace(/index\.html$/,''); }
+function isIPhone(){ return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); }
+// Can this phone get notifications here? {ok} or {ok:false, why}
+function pushSupport(){
+  if(onOldHome()) return {ok:false,why:'old'};
+  if(!/^https:$/.test(location.protocol)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return {ok:false,why:'unsupported'};
+  if(isIPhone()&&!isStandaloneApp()) return {ok:false,why:'homescreen'};
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) return {ok:false,why:'unsupported'};
+  if(Notification.permission==='denied') return {ok:false,why:'blocked'};
+  return {ok:true};
+}
+function b64uToUint8(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; const b=atob(s), out=new Uint8Array(b.length); for(let i=0;i<b.length;i++) out[i]=b.charCodeAt(i); return out; }
+function pushApi(body){
+  return fetch(PUSH_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+    .then(function(r){ return r.json().catch(function(){ return {error:'http-'+r.status}; }); });
+}
+function enablePush(){
+  const sup=pushSupport(); if(!sup.ok){ renderPushSettings(); return; }
+  Notification.requestPermission().then(function(perm){
+    if(perm!=='granted'){ toast(perm==='denied'?'Notifications blocked. You can allow them in your phone settings.':'Notifications not turned on'); renderPushSettings(); return null; }
+    return navigator.serviceWorker.ready.then(function(reg){
+      return reg.pushManager.getSubscription().then(function(old){ return old||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToUint8(VAPID_PUBLIC_KEY)}); });
+    }).then(function(sub){
+      const j=JSON.parse(JSON.stringify(sub));
+      localStorage.setItem('push_sub',JSON.stringify({endpoint:j.endpoint,keys:j.keys}));
+      localStorage.setItem('push_on','1');
+      syncPushToThreads(); renderPushSettings();
+      toast('🔔 Notifications on');
+      return pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){ if(r&&r.error) console.warn('test notification:',r); });
+    });
+  }).catch(function(e){ console.warn(e); toast('Couldn\'t turn on notifications on this phone'); renderPushSettings(); });
+}
+function disablePush(){
+  localStorage.setItem('push_on','0');
+  syncPushToThreads();
+  try{ navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(sub){ if(sub) sub.unsubscribe(); }).catch(function(){}); }catch(e){}
+  localStorage.removeItem('push_sub');
+  renderPushSettings(); toast('Notifications off');
+}
+function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); }
+function sendTestPush(){
+  if(!pushOn()) return;
+  pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){
+    if(r&&r.ok) toast('Test sent. It should pop up in a few seconds');
+    else if(r&&r.gone){ localStorage.setItem('push_on','0'); renderPushSettings(); toast('This phone stopped notifications. Turn them on again.'); }
+    else sendFailed({code:(r&&r.error)||'offline'});
+  }).catch(function(){ sendFailed({code:'offline'}); });
+}
+// Put this phone's notification address on (or off) the person's own conversations
+function syncPushToThreads(){
+  const keys=myThreadKeys(); if(!keys.length||!initFirebase()) return;
+  const sub=pushForReplies(), url=sub?pushHomeUrl():null;
+  keys.forEach(function(k){ fbDb.ref('errors/'+k).update({push:sub,pushUrl:url}).catch(function(){}); });
+}
+// Kim's side: after a reply, let that person's phone know (if they turned it on)
+function pushReplyTo(id,text){
+  const r=adminThreadCache[id]; if(!r||!r.push) return;
+  const u=adminUser&&adminUser(); if(!u||!u.getIdToken) return;
+  u.getIdToken().then(function(tok){
+    return pushApi({kind:'reply',idToken:tok,sub:r.push,title:'💬 Kim replied to your '+(r.type==='Suggestion'?'suggestion':'report'),
+      body:text.slice(0,180),url:(r.pushUrl||NEW_HOME+'/')+'?msgs='+encodeURIComponent(id),tag:'msg-'+id});
+  }).then(function(res){
+    if(res&&res.gone) firebase.database().ref('errors/'+id).update({push:null}).catch(function(){});
+    else if(res&&res.ok) toast('Reply sent ✓ and their phone notified');
+  }).catch(function(){});
+}
+function renderPushSettings(){
+  const el=document.getElementById('push-settings'); if(!el) return;
+  const secEl=el.closest('.settings-section'); if(secEl) secEl.style.display=pushFeatureShown()?'':'none';
+  if(!pushFeatureShown()) return;
+  const sup=pushSupport(), on=pushOn()&&sup.ok, prefs=pushPrefs();
+  const note=function(t){ return '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">'+t+'</div>'; };
+  let h=note('Optional. Get a notification on this phone for the things you choose. Nothing is sent unless you turn it on, and you can turn it off any time.');
+  if(!sup.ok){
+    const why={old:'Notifications work on the app\'s new address. Move to <b>myshiftroster.app</b> first (see the card on your Dashboard), then turn them on there.',
+      homescreen:'On iPhone, notifications only work when the app is <b>saved to your Home Screen</b> and opened from its icon (iOS 16.4 or newer). <a href="#" onclick="showA2hs(true);return false;" style="color:var(--accent);">How to save it</a>',
+      blocked:'Notifications are blocked for this app. To allow them, go to your phone\'s <b>Settings → Notifications</b>, find Shift Roster, and turn on Allow Notifications. Then come back here.',
+      unsupported:'This phone or browser can\'t get notifications from the app.'}[sup.why];
+    el.innerHTML=h+'<div style="font-size:12px;line-height:1.5;padding:9px 11px;border-radius:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45);">'+why+'</div>'; return;
+  }
+  if(!on){ el.innerHTML=h+'<button class="btn btn-accent" style="width:100%;padding:12px;" onclick="enablePush()">🔔 Turn on notifications</button>'; return; }
+  h+='<div style="font-size:13px;font-weight:700;color:#16a34a;margin-bottom:8px;">✓ Notifications are on for this phone</div>';
+  h+=PUSH_KINDS.map(function(x){
+    return '<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--border);'+(x.ready?'cursor:pointer;':'opacity:.5;')+'">'+
+      '<div style="flex:1;"><div style="font-size:14px;font-weight:600;">'+x.label+'</div><div style="font-size:11px;color:var(--muted);">'+(x.ready?x.sub:'Coming soon')+'</div></div>'+
+      '<input type="checkbox" class="ios-switch" '+(x.ready&&prefs[x.k]?'checked ':'')+(x.ready?'':'disabled ')+'onchange="setPushPref(\''+x.k+'\',this.checked)"></label>';
+  }).join('');
+  h+='<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-sm" style="flex:1;" onclick="sendTestPush()">Send a test</button><button class="btn btn-sm" style="flex:1;" onclick="disablePush()">Turn off</button></div>';
+  el.innerHTML=h;
+}
+// Tapping a notification opens the app at the right place (?msgs=<conversation>)
+function openFromNotificationUrl(url){
+  try{ const id=new URL(url,location.href).searchParams.get('msgs'); if(id) openMyMessages(id); }catch(e){}
+}
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',function(e){ if(e.data&&e.data.type==='open-url') openFromNotificationUrl(e.data.url); });
+window.addEventListener('load',function(){
+  if(/[?&]msgs=/.test(location.search)) setTimeout(function(){ openFromNotificationUrl(location.href); try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} },1200);
+});
 function sendFeedback(kind,msg,done){
   if(!initFirebase()){ sendFailed({code:'offline'}); return; }
   const idea=kind==='idea';
   fbConnected().then(function(){
     const pushed=firebase.database().ref('errors').push({
       type:idea?'Suggestion':'User Report',msg:msg,user:S.myName||'Unknown',deviceId:getDeviceId(),
-      device:navigator.userAgent.slice(0,60),ts:new Date().toISOString(),lastTs:new Date().toISOString(),status:'open',screen:currentScreen||'unknown'
+      device:navigator.userAgent.slice(0,60),ts:new Date().toISOString(),lastTs:new Date().toISOString(),status:'open',screen:currentScreen||'unknown',
+      push:pushForReplies(),pushUrl:pushForReplies()?pushHomeUrl():null,test:window.IS_TEST_BUILD?true:null
     });
     const key=pushed&&pushed.key;
     return fbTimeout(pushed).then(function(){
@@ -6274,7 +6464,7 @@ function showScreen(name){
   if(name==='stats'){ renderStats(); renderPayHistory(); }
   if(name==='rules') renderRules();
   if(name==='tools') setToolsView();
-  if(name==='settings'){ loadSettingsUI(); updateSyncUI(); updateRosterImportStatus(); }
+  if(name==='settings'){ loadSettingsUI(); updateSyncUI(); updateRosterImportStatus(); renderPushSettings(); }
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -11955,6 +12145,8 @@ const HELP={
     h:['Tap <b>+ Add</b> to add someone, or <b>⬆ Import</b> a CSV or PDF list.','Switch between <b>Guards</b>, <b>Drivers</b> and <b>QR Nos</b>, or use the search box.','Tap a contact to call, text or edit.']},
   stats:{t:'📊 Statistics',w:'Your pay history (estimate vs what you were actually paid) plus totals for the year and your lifetime in the app: shifts, hours, swaps, leave and more.',
     h:['Tap a pay period to see the details.','Switch between <b>This Year</b> and <b>Lifetime</b>.']},
+  notifications:{t:'Notifications',w:'Optional notifications on this phone, for only the things you switch on.',
+    h:['On iPhone, save the app to your Home Screen first and open it from the icon (iOS 16.4 or newer). Android works in Chrome.','Tap <b>🔔 Turn on notifications</b>, then <b>Allow</b>. A test notification pops up.','Use the switches to choose what you get. Tap <b>Turn off</b> to stop them all.']},
   payhistory:{t:'Pay History',w:'Each fortnight\'s pay estimate next to the actual pay you entered, with the difference.',
     h:['On the Pay tab, enter your actual net pay when you get paid.','It shows here. Green means you got more than the estimate, red means less.']},
 
