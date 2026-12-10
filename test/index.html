@@ -4232,6 +4232,9 @@ function pushSubJson(){ try{ return JSON.parse(localStorage.getItem('push_sub')|
 function pushPrefs(){ let p={}; try{ p=JSON.parse(localStorage.getItem('push_prefs')||'{}')||{}; }catch(e){} PUSH_KINDS.forEach(function(x){ if(p[x.k]===undefined) p[x.k]=true; }); return p; }
 function pushForReplies(){ return pushOn()&&pushPrefs().replies?pushSubJson():null; }
 function pushHomeUrl(){ return location.origin+location.pathname.replace(/index\.html$/,''); }
+function isBraveBrowser(){ return !!navigator.brave; }
+function isMobileDevice(){ return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||isIPhone(); }
+let pushLastError='';
 function isIPhone(){ return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); }
 // Can this phone get notifications here? {ok} or {ok:false, why}
 function pushSupport(){
@@ -4250,7 +4253,7 @@ function pushApi(body){
 function enablePush(){
   const sup=pushSupport(); if(!sup.ok){ renderPushSettings(); return; }
   Notification.requestPermission().then(function(perm){
-    if(perm!=='granted'){ toast(perm==='denied'?'Notifications blocked. You can allow them in your phone settings.':'Notifications not turned on'); renderPushSettings(); return null; }
+    if(perm!=='granted'){ toast(perm==='denied'?'Notifications blocked. See the note in Settings → Notifications.':'Notifications not turned on'); renderPushSettings(); return null; }
     return navigator.serviceWorker.ready.then(function(reg){
       return reg.pushManager.getSubscription().then(function(old){ return old||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToUint8(VAPID_PUBLIC_KEY)}); });
     }).then(function(sub){
@@ -4261,7 +4264,7 @@ function enablePush(){
       toast('🔔 Notifications on');
       return pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){ if(r&&r.error) console.warn('test notification:',r); });
     });
-  }).catch(function(e){ console.warn(e); toast('Couldn\'t turn on notifications on this phone'); renderPushSettings(); });
+  }).catch(function(e){ console.warn(e); pushLastError=isBraveBrowser()?'brave':'failed'; toast('Couldn\'t turn on notifications'); renderPushSettings(); });
 }
 function disablePush(){
   localStorage.setItem('push_on','0');
@@ -4275,7 +4278,7 @@ function sendTestPush(){
   if(!pushOn()) return;
   pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){
     if(r&&r.ok) toast('Test sent. It should pop up in a few seconds');
-    else if(r&&r.gone){ localStorage.setItem('push_on','0'); renderPushSettings(); toast('This phone stopped notifications. Turn them on again.'); }
+    else if(r&&r.gone){ localStorage.setItem('push_on','0'); renderPushSettings(); toast('This device stopped notifications. Turn them on again.'); }
     else sendFailed({code:(r&&r.error)||'offline'});
   }).catch(function(){ sendFailed({code:'offline'}); });
 }
@@ -4313,22 +4316,27 @@ function pushReplyTo(id,text){
     else if(res&&res.ok) toast('Reply sent ✓ and their phone notified');
   }).catch(function(){});
 }
+const BRAVE_HELP='<b>Brave blocks these notifications until you switch them on:</b> type <b>brave://settings/privacy</b> in the address bar, turn on <b>Use Google services for push messaging</b>, restart Brave, then tap Turn on notifications again.';
 function renderPushSettings(){
   const el=document.getElementById('push-settings'); if(!el) return;
   const secEl=el.closest('.settings-section'); if(secEl) secEl.style.display=pushFeatureShown()?'':'none';
   if(!pushFeatureShown()) return;
   const sup=pushSupport(), on=pushOn()&&sup.ok, prefs=pushPrefs();
   const note=function(t){ return '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">'+t+'</div>'; };
-  let h=note('Optional. Get a notification on this phone for the things you choose. Nothing is sent unless you turn it on, and you can turn it off any time.');
+  let h=note('Optional. Get a notification on this device for the things you choose. Nothing is sent unless you turn it on, and you can turn it off any time.');
   if(!sup.ok){
     const why={old:'Notifications work on the app\'s new address. Move to <b>myshiftroster.app</b> first (see the card on your Dashboard), then turn them on there.',
       homescreen:'On iPhone, notifications only work when the app is <b>saved to your Home Screen</b> and opened from its icon (iOS 16.4 or newer). <a href="#" onclick="showA2hs(true);return false;" style="color:var(--accent);">How to save it</a>',
-      blocked:'Notifications are blocked for this app. To allow them, go to your phone\'s <b>Settings → Notifications</b>, find Shift Roster, and turn on Allow Notifications. Then come back here.',
-      unsupported:'This phone or browser can\'t get notifications from the app.'}[sup.why];
+      blocked:isMobileDevice()?'Notifications are blocked for this app. To allow them, go to your phone\'s <b>Settings → Notifications</b>, find Shift Roster (or your browser), and turn on Allow Notifications. Then come back here.'
+        :'Notifications are blocked for this site. Click the <b>icon just left of the web address</b> (a padlock or sliders), set <b>Notifications</b> to <b>Allow</b>, then reload the page.',
+      unsupported:'This browser can\'t get notifications from the app.'+(isBraveBrowser()?' '+BRAVE_HELP:'')}[sup.why];
     el.innerHTML=h+'<div style="font-size:12px;line-height:1.5;padding:9px 11px;border-radius:10px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45);">'+why+'</div>'; return;
   }
-  if(!on){ el.innerHTML=h+'<button class="btn btn-accent" style="width:100%;padding:12px;" onclick="enablePush()">🔔 Turn on notifications</button>'; return; }
-  h+='<div style="font-size:13px;font-weight:700;color:#16a34a;margin-bottom:8px;">✓ Notifications are on for this phone</div>';
+  if(!on){
+    const err=pushLastError==='brave'?BRAVE_HELP:pushLastError==='failed'?'That didn\'t work on this browser. Notifications don\'t work in private or incognito windows. Try a normal window, or Chrome, Edge or Safari.':'';
+    el.innerHTML=h+(err?'<div style="font-size:12px;line-height:1.5;padding:9px 11px;border-radius:10px;margin-bottom:8px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45);">'+err+'</div>':'')+
+      '<button class="btn btn-accent" style="width:100%;padding:12px;" onclick="enablePush()">🔔 Turn on notifications</button>'; return; }
+  h+='<div style="font-size:13px;font-weight:700;color:#16a34a;margin-bottom:8px;">✓ Notifications are on for this device</div>';
   h+=PUSH_KINDS.map(function(x){
     return '<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--border);'+(x.ready?'cursor:pointer;':'opacity:.5;')+'">'+
       '<div style="flex:1;"><div style="font-size:14px;font-weight:600;">'+x.label+'</div><div style="font-size:11px;color:var(--muted);">'+(x.ready?x.sub+(x.k==='events'&&!syncEnabled?'. Needs Family Sync to be connected.':''):'Coming soon')+'</div></div>'+
