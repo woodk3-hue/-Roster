@@ -4238,7 +4238,7 @@ function pushFeatureShown(){ return !!window.IS_TEST_BUILD||PUSH_LIVE; }
 const PUSH_KINDS=[
   {k:'replies',label:'💬 Replies to my messages',sub:'When Kim answers a report or suggestion you sent',ready:true},
   {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Cat added an event · Thu 24 Dec at 11:30 am"',ready:true},
-  {k:'shifts',label:'🚆 Family Sync: shift changes',sub:'When the Owner changes a shift coming up soon. Turn it on and choose how many days ahead in Settings → Family Sync',ready:true},
+  {k:'shifts',label:'🚆 Family Sync: shift changes',sub:'When the Owner changes a shift coming up soon',ready:true},
   {k:'swaps',label:'🔄 Swap emails to send',sub:'A reminder when a swap email is due',ready:false},
   {k:'claims',label:'🧾 Claims to send',sub:'A reminder before the claims cut-off',ready:false}
 ];
@@ -4288,7 +4288,7 @@ function disablePush(){
   localStorage.removeItem('push_sub');
   renderPushSettings(); toast('Notifications off');
 }
-function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); if(k==='events'||k==='shifts') updateSyncPushReg(); }
+function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); if(k==='events'||k==='shifts') updateSyncPushReg(); if(k==='shifts'&&on&&syncEnabled&&!syncShiftAlert.on) setShiftAlert({on:true}); else if(k==='shifts') renderPushSettings(); }
 function sendTestPush(){
   if(!pushOn()) return;
   pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){
@@ -4330,9 +4330,17 @@ function renderShiftAlertUI(){
   const on=document.getElementById('sync-shift-on'), d=document.getElementById('sync-shift-days'), dr=document.getElementById('sync-shift-days-row');
   if(on) on.checked=!!syncShiftAlert.on; if(d) d.value=String(syncShiftAlert.days||2); if(dr) dr.style.opacity=syncShiftAlert.on?'1':'.45';
 }
+// The days choice, also shown in Settings → Notifications under "Shift changes" (same shared setting)
+function shiftDaysPickerHtml(){
+  const d=+syncShiftAlert.days||2;
+  let o=''; for(let i=1;i<=7;i++) o+='<option value="'+i+'"'+(i===d?' selected':'')+'>'+i+' day'+(i>1?'s':'')+'</option>';
+  return '<div style="display:flex;align-items:center;gap:8px;padding:0 0 10px 30px;font-size:13px;">Shifts in the next '+
+    '<select class="form-input" style="width:auto;padding:6px 10px;" onchange="setShiftAlert({on:true,days:+this.value})">'+o+'</select></div>'+
+    (syncShiftAlert.on?'':'<div style="font-size:11px;color:#f59e0b;padding:0 0 10px 30px;">Shift alerts are off for your Family Sync. Choose the days above to turn them on.</div>');
+}
 function setShiftAlert(ch){
   syncShiftAlert=Object.assign({on:false,days:2},syncShiftAlert,ch);
-  renderShiftAlertUI();
+  renderShiftAlertUI(); renderPushSettings();
   if(!syncEnabled||!syncPin||!initFirebase()) return;
   fbDb.ref(syncPath('/shiftAlert')).set({on:!!syncShiftAlert.on,days:+syncShiftAlert.days||2}).then(function(){ toast(syncShiftAlert.on?'Person 2 will be told about shift changes in the next '+syncShiftAlert.days+' day'+(syncShiftAlert.days>1?'s':''):'Shift change alerts off'); }).catch(function(){ toast('Couldn\'t save. Check your connection'); });
 }
@@ -4392,7 +4400,8 @@ function renderPushSettings(){
   h+=PUSH_KINDS.map(function(x){
     return '<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--border);'+(x.ready?'cursor:pointer;':'opacity:.5;')+'">'+
       '<div style="flex:1;"><div style="font-size:14px;font-weight:600;">'+x.label+'</div><div style="font-size:11px;color:var(--muted);">'+(x.ready?x.sub+((x.k==='events'||x.k==='shifts')&&!syncEnabled?'. Needs Family Sync to be connected.':''):'Coming soon')+'</div></div>'+
-      '<input type="checkbox" class="ios-switch" '+(x.ready&&prefs[x.k]?'checked ':'')+(x.ready?'':'disabled ')+'onchange="setPushPref(\''+x.k+'\',this.checked)"></label>';
+      '<input type="checkbox" class="ios-switch" '+(x.ready&&prefs[x.k]?'checked ':'')+(x.ready?'':'disabled ')+'onchange="setPushPref(\''+x.k+'\',this.checked)"></label>'+
+      (x.k==='shifts'&&syncEnabled&&prefs.shifts?shiftDaysPickerHtml():'');
   }).join('');
   h+='<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-sm" style="flex:1;" onclick="sendTestPush()">Send a test</button><button class="btn btn-sm" style="flex:1;" onclick="disablePush()">Turn off</button></div>';
   el.innerHTML=h;
@@ -4657,7 +4666,7 @@ function startSync(){
         localStorage.setItem('jobcards_sync_sig',data.jobCards.sig);
       }catch(e){ console.warn('Synced job cards could not be read',e); }
     }
-    if(data.shiftAlert){ syncShiftAlert={on:!!data.shiftAlert.on,days:+data.shiftAlert.days||2}; renderShiftAlertUI(); }
+    if(data.shiftAlert){ const was=JSON.stringify(syncShiftAlert); syncShiftAlert={on:!!data.shiftAlert.on,days:+data.shiftAlert.days||2}; renderShiftAlertUI(); if(was!==JSON.stringify(syncShiftAlert)) renderPushSettings(); }
     if(syncRole!=='owner'){ if(data.ownerName) localStorage.setItem('sync_owner_name',data.ownerName); applyPartnerSync(data); }
     else if(data.partnerDays) applyPartnerDays(data);
     localStorage.setItem(STATE_KEY,JSON.stringify(S));
