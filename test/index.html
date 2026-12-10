@@ -2137,8 +2137,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         </div>
       </div>
       <button class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="adminShowUsers()">👥 Usage</button>
-      <button class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="adminShowErrors()">🐛 View Error Reports</button>
-      <button class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="adminShowErrors('idea')">💡 View Suggestions</button>
+      <button class="btn btn-sm" style="width:100%;margin-bottom:8px;" onclick="adminShowErrors()">💬 Messages</button>
       <div id="admin-content" style="margin-top:12px;font-size:12px;"></div>
     </div>
     <div class="settings-section" style="border-color:rgba(245,158,11,0.4);">
@@ -3613,7 +3612,7 @@ function checkNewReports(){
       const el=document.getElementById('report-fixed'); if(!el) return;
       const old=document.getElementById('admin-new-reports'); if(old) old.remove();
       if(n>0){ const d=document.createElement('div'); d.id='admin-new-reports'; d.className='alert-card'; d.style.marginBottom='10px';
-        d.innerHTML='<div class="dot dot-red"></div><div style="flex:1;font-size:13px;">'+(nr?'🐛 <b>'+nr+' error report'+(nr>1?'s':'')+'</b> ':'')+(nr&&ni?'and ':'')+(ni?'💡 <b>'+ni+' suggestion'+(ni>1?'s':'')+'</b> ':'')+'waiting for you. <a href="#" onclick="openAdminErrors('+(nr?'':'\'idea\'')+');return false;" style="color:var(--accent);">View</a></div>';
+        d.innerHTML='<div class="dot dot-red"></div><div style="flex:1;font-size:13px;">'+(nr?'🐛 <b>'+nr+' error report'+(nr>1?'s':'')+'</b> ':'')+(nr&&ni?'and ':'')+(ni?'💡 <b>'+ni+' suggestion'+(ni>1?'s':'')+'</b> ':'')+'waiting for you. <a href="#" onclick="openAdminErrors();return false;" style="color:var(--accent);">Open Messages</a></div>';
         el.parentNode.insertBefore(d,el); }
     },function(){});
   });
@@ -3909,26 +3908,36 @@ function adminMarkOwnPhone(on){
 }
 
 function adminShowErrors(kind){ adminReady().then(function(){ adminShowErrors_real(kind); }); }
+// Admin inbox: every report and suggestion in one list, newest first, like a texting app
 function adminShowErrors_real(kind){
-  const IDEAS=kind==='idea';
+  kind=(kind==='idea'||kind==='report')?kind:'';
   const el=document.getElementById('admin-content');
   if(!el) return;
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
   if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
   firebase.database().ref('errors').once('value').catch(function(){ adminDenied(el); return null; }).then(function(snap){ if(!snap) return;
     try{ localStorage.setItem('admin_err_seen',new Date().toISOString()); const nr=document.getElementById('admin-new-reports'); if(nr) nr.remove(); }catch(e){}
-    const all=Object.entries(snap.val()||{}).map(function(e){ return Object.assign({id:e[0]},e[1]); })
-      .filter(function(r){ return IDEAS?r.type==='Suggestion':r.type!=='Suggestion'; })
+    const every=Object.entries(snap.val()||{}).map(function(e){ return Object.assign({id:e[0]},e[1]); })
       .sort(function(a,b){ return threadLast(b).localeCompare(threadLast(a)); });
-    adminThreadCache={}; all.forEach(function(r){ adminThreadCache[r.id]=r; });
+    adminThreadCache={}; every.forEach(function(r){ adminThreadCache[r.id]=r; });
+    const all=every.filter(function(r){ return kind==='idea'?r.type==='Suggestion':kind==='report'?r.type!=='Suggestion':true; });
     const open=all.filter(function(r){ return threadStatus(r)!=='done'; }), done=all.filter(function(r){ return threadStatus(r)==='done'; });
-    const row=function(r){ const ms=threadMsgs(r), last=ms[ms.length-1], unread=threadUnreadKim(r);
-      return '<div onclick="adminOpenThread(\''+r.id+'\',\''+(IDEAS?'idea':'')+'\')" style="padding:9px 4px;border-bottom:1px solid var(--border);cursor:pointer;">'+
-        '<div style="display:flex;gap:6px;align-items:center;"><b style="font-size:13px;flex:1;">'+escHtml(r.user||'Someone')+'</b>'+(unread?'<span style="font-size:10px;font-weight:800;color:#fff;background:#ef4444;border-radius:8px;padding:1px 6px;">NEW</span>':'')+'<span style="font-size:10px;color:var(--muted);">'+fmtThreadTs(last.ts)+'</span></div>'+
-        '<div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+(last.from==='kim'?'You: ':'')+escHtml(last.text||'')+'</div>'+
-        '<div style="font-size:10px;color:var(--muted);">'+ms.length+' message'+(ms.length>1?'s':'')+'</div></div>'; };
-    el.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:14px;">'+(IDEAS?'💡 Suggestions':'🐛 Error reports')+'</b><a href="#" onclick="adminExportThreads();return false;" style="font-size:11px;color:var(--accent);">⬇ Export all</a></div>'+
-      (open.length?open.map(row).join(''):'<div style="color:var(--muted);font-size:12px;padding:6px 0;">Nothing open.</div>')+
+    const unreadN=every.filter(threadUnreadKim).length;
+    const AV=['#0A84FF','#34C759','#FF9F0A','#BF5AF2','#FF375F','#64D2FF','#5E5CE6'];
+    const row=function(r){ const ms=threadMsgs(r), last=ms[ms.length-1], unread=threadUnreadKim(r), name=r.user||'Someone';
+      const col=AV[[...name].reduce(function(h,c){ return h+c.charCodeAt(0); },0)%AV.length];
+      return '<div onclick="adminOpenThread(\''+r.id+'\',\''+kind+'\')" style="display:flex;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--border);cursor:pointer;">'+
+        '<div style="width:10px;flex-shrink:0;">'+(unread?'<div style="width:9px;height:9px;border-radius:50%;background:#0A84FF;"></div>':'')+'</div>'+
+        '<div style="width:40px;height:40px;border-radius:50%;flex-shrink:0;background:'+col+';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;">'+escHtml(name.trim().charAt(0).toUpperCase()||'?')+'</div>'+
+        '<div style="flex:1;min-width:0;">'+
+          '<div style="display:flex;gap:6px;align-items:baseline;"><span style="font-size:14px;font-weight:'+(unread?'800':'700')+';flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(name)+'</span><span style="font-size:11px;color:'+(unread?'#0A84FF':'var(--muted)')+';white-space:nowrap;">'+fmtThreadTs(last.ts)+' ›</span></div>'+
+          '<div style="font-size:12px;color:'+(unread?'var(--text)':'var(--muted)')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+(r.type==='Suggestion'?'💡 ':'🐛 ')+(last.from==='kim'?'You: ':'')+escHtml(last.text||'')+'</div>'+
+          (last.from==='kim'?'<div style="font-size:10px;color:var(--muted);">'+(threadSeenByUser(r)?'✓ Seen':'Delivered')+'</div>':'')+
+        '</div></div>'; };
+    const chip=function(k,label){ const on=kind===k; return '<button type="button" class="btn btn-sm" style="flex:1;padding:6px 4px;'+(on?'background:#0A84FF;border-color:#0A84FF;color:#fff;':'')+'" onclick="adminShowErrors(\''+k+'\')">'+label+'</button>'; };
+    el.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="font-size:16px;">💬 Messages'+(unreadN?' <span style="font-size:11px;font-weight:800;color:#fff;background:#0A84FF;border-radius:9px;padding:1px 7px;vertical-align:middle;">'+unreadN+' new</span>':'')+'</b><a href="#" onclick="adminExportThreads();return false;" style="font-size:11px;color:var(--accent);">⬇ Export all</a></div>'+
+      '<div style="display:flex;gap:6px;margin-bottom:6px;">'+chip('','All')+chip('report','🐛 Reports')+chip('idea','💡 Ideas')+'</div>'+
+      (open.length?open.map(row).join(''):'<div style="color:var(--muted);font-size:12px;padding:10px 0;">No open messages.</div>')+
       (done.length?'<details class="show-more" style="margin-top:8px;"><summary>Done ('+done.length+')</summary>'+done.map(row).join('')+'</details>':'');
   });
 }
@@ -3940,7 +3949,7 @@ function adminOpenThread(id,kind){
     r.id=id; adminThreadCache[id]=r;
     if(threadUnreadKim(r)) firebase.database().ref('errors/'+id).update({unreadKim:null,seenByKim:true}).catch(function(){});
     const done=threadStatus(r)==='done';
-    el.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><a href="#" onclick="adminShowErrors(\''+(kind||'')+'\');return false;" style="color:var(--accent);font-size:13px;">‹ Back</a>'+
+    el.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><a href="#" onclick="adminShowErrors(\''+(kind||'')+'\');return false;" style="color:var(--accent);font-size:13px;">‹ Messages</a>'+
       '<b style="flex:1;font-size:14px;">'+escHtml(r.user||'Someone')+'</b><span style="font-size:10px;color:var(--muted);">'+escHtml(r.type==='Suggestion'?'💡 Suggestion':'🐛 Report')+' · '+escHtml(r.screen||'')+'</span></div>'+
       threadBubblesHtml(r,'kim')+
       '<textarea class="form-textarea" id="admin-reply" placeholder="Reply to '+escHtml(r.user||'them')+'…" style="min-height:70px;margin-top:8px;"></textarea>'+
@@ -4012,13 +4021,16 @@ function threadLast(r){ const m=threadMsgs(r); return r.lastTs||m[m.length-1].ts
 function threadStatus(r){ return r.status||(r.fixed?'done':'open'); }
 function threadUnreadKim(r){ return r.unreadKim===true||(!r.seenByKim&&threadStatus(r)!=='done'&&!r.msgs&&!r.fixed); }
 function fmtThreadTs(ts){ if(!ts) return ''; const d=new Date(ts); if(isNaN(d)) return ''; return (fmtDate(d)===fmtDate(today())?'':fmtDDMM(d)+' ')+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}); }
+// For Kim only: has the person opened the conversation since her last message?
+function threadSeenByUser(r){ const ms=threadMsgs(r), last=ms[ms.length-1]; if(!last||last.from!=='kim') return null; return (r.seenUserTs&&r.seenUserTs>=(last.ts||''))?r.seenUserTs:false; }
 function threadBubblesHtml(r,me){
+  const seen=me==='kim'?threadSeenByUser(r):null;
   return '<div style="display:flex;flex-direction:column;gap:6px;">'+threadMsgs(r).map(function(m){
     const mine=(me==='kim')===(m.from==='kim');
     return '<div style="align-self:'+(mine?'flex-end':'flex-start')+';max-width:85%;border-radius:20px;padding:9px 14px;'+(mine?'background:#0A84FF;color:#fff;':'background:var(--surface2);border:1px solid var(--border);')+'">'+
       '<div style="font-size:13px;line-height:1.4;white-space:pre-wrap;">'+escHtml(m.text||'')+'</div>'+
       '<div style="font-size:10px;opacity:.7;margin-top:2px;text-align:right;">'+(m.from==='kim'?'Kim':(me==='kim'?escHtml(r.user||'Them'):'You'))+' · '+fmtThreadTs(m.ts)+'</div></div>';
-  }).join('')+'</div>';
+  }).join('')+(seen===null?'':'<div style="align-self:flex-end;font-size:11px;color:var(--muted);margin-top:-2px;padding-right:6px;">'+(seen?'Seen '+fmtThreadTs(seen):'Delivered')+'</div>')+'</div>';
 }
 // The person's own conversations (keys of what this phone sent), fetched on opening
 let myThreads=[];
@@ -4058,7 +4070,9 @@ function renderMyThreadList(){
 }
 function openMyThread(id){
   const r=myThreads.find(function(x){ return x.id===id; }); if(!r){ renderMyThreadList(); return; }
-  if(r.unreadUser) fbDb.ref('errors/'+id).update({unreadUser:null}).catch(function(){});
+  // Tells Kim's side when the person has read her latest reply (only Kim's view shows "Seen")
+  const lastKim=threadMsgs(r).filter(function(m){ return m.from==='kim'; }).pop();
+  if(r.unreadUser||(lastKim&&(r.seenUserTs||'')<(lastKim.ts||''))){ const now=new Date().toISOString(); fbDb.ref('errors/'+id).update({unreadUser:null,seenUserTs:now}).catch(function(){}); r.seenUserTs=now; }
   r.unreadUser=null; try{ localStorage.setItem('seen_reply_'+id,'1'); }catch(e){}
   document.getElementById('msgs-title').textContent=r.type==='Suggestion'?'💡 Your suggestion':'🐛 Your report';
   document.getElementById('msgs-body').innerHTML='<a href="#" onclick="renderMyThreadList();return false;" style="color:var(--accent);font-size:13px;">‹ All messages</a><div style="margin-top:8px;">'+threadBubblesHtml(r,'user')+'</div>'+
@@ -4078,7 +4092,7 @@ function notifyOwnerOfReport(screen,idea,reply){
   try{
     const q='?title='+encodeURIComponent((window.IS_TEST_BUILD?'(Test) ':'')+(reply?'New reply in Shift Roster messages':idea?'New Shift Roster suggestion':'New Shift Roster error report'))+'&tags='+(idea?'bulb':'bug')+'&click='+encodeURIComponent(location.origin+location.pathname);
     fetch('https://ntfy.sh/'+NTFY_TOPIC+q,{method:'POST',mode:'no-cors',keepalive:true,
-      body:reply?'Someone replied to a '+(idea?'suggestion':'report')+'. Open Admin → View '+(idea?'Suggestions.':'Error Reports.'):idea?'Someone sent a feature idea. Open Admin → View Suggestions.':'Someone sent a report from the '+(screen||'app')+' screen. Open Admin → View Error Reports.'}).catch(function(){});
+      body:reply?'Someone replied to a '+(idea?'suggestion':'report')+'. Open Admin → Messages.':idea?'Someone sent a feature idea. Open Admin → Messages.':'Someone sent a report from the '+(screen||'app')+' screen. Open Admin → Messages.'}).catch(function(){});
   }catch(e){}
 }
 // ═══ HELP & FEEDBACK: report a problem or suggest a feature (both go to Admin, with a reply note) ═══
