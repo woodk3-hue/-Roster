@@ -22,6 +22,12 @@ https://woodk3-hue.github.io/-Roster/ . Real people use the root copy every day.
   it) and then the What's new card once.
 - Validate before pushing: `node --check sw.js`, load the page in headless Chromium
   (`/opt/pw-browsers/chromium`) and check there are no page errors.
+- **Run the automatic tests** before every release and after any change:
+  `NODE_PATH=/opt/node22/lib/node_modules node tests/run-all.js` (all tests plus the pay maths checks for
+  both copies; `node tests/run-all.js messages` runs one file). GitHub runs the same on every pull request
+  and push to `main` (`.github/workflows/tests.yml`): don't merge or release while it shows a red ✗.
+  When you add or change a feature, add or update its test in `tests/*.test.js` (helpers in `tests/lib.js`:
+  pretend Firebase, notifications and sender, and `/live/` to run the test copy's code as the real app).
 - **Run the release checks** before every release (and after any change to pay, cycle, CBO, leave,
   claims or rules): `NODE_PATH=/opt/node22/lib/node_modules node checks/run-checks.js` (checks
   `test/index.html`; add `index.html` to check the live copy). It compares the maths with
