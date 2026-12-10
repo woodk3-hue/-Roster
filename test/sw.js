@@ -46,3 +46,22 @@ self.addEventListener('fetch',function(e){
   }
   // Everything else (Firebase database traffic etc.) goes straight to the network
 });
+
+// Phone notifications (only for people who turned them on in Settings → Notifications)
+self.addEventListener('push',function(e){
+  let d={}; try{ d=e.data?e.data.json():{}; }catch(err){ d={body:e.data?e.data.text():''}; }
+  e.waitUntil(self.registration.showNotification(d.title||'Shift Roster',{
+    body:d.body||'',icon:'./icon-192.png',badge:'./icon-192.png',tag:d.tag||undefined,renotify:!!d.tag,
+    data:{url:d.url||self.registration.scope}
+  }));
+});
+self.addEventListener('notificationclick',function(e){
+  e.notification.close();
+  const url=(e.notification.data&&e.notification.data.url)||self.registration.scope;
+  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(list){
+    for(const c of list){
+      if(c.url.indexOf(self.registration.scope)===0&&'focus' in c){ c.postMessage({type:'open-url',url:url}); return c.focus(); }
+    }
+    return self.clients.openWindow(url);
+  }));
+});
