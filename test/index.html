@@ -4391,6 +4391,18 @@ function testTimedReminder(){
   toast('Test reminder set. It should arrive within about 15 minutes');
 }
 const DAY_MS_APP=86400000;
+// Backup clock for the reminders: whenever someone opens the app (or comes back to it), quietly ask
+// the sender to send anything that's due. At most once every 10 minutes per phone; the sender itself
+// only checks once every 9 minutes however many phones ask. No data is sent with it.
+function nudgeDueReminders(){
+  if(onOldHome()||!/^https:$/.test(location.protocol)) return;
+  const last=+localStorage.getItem('due_nudge_at')||0, now=Date.now();
+  if(now-last<10*60000) return;
+  localStorage.setItem('due_nudge_at',String(now));
+  try{ fetch(PUSH_API,{method:'POST',headers:{'content-type':'application/json'},body:'{"kind":"due","nudge":true}',keepalive:true}).catch(function(){}); }catch(e){}
+}
+window.addEventListener('load',function(){ setTimeout(nudgeDueReminders,4000); });
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') setTimeout(nudgeDueReminders,1500); });
 let reminderTimer=null;
 function scheduleReminderSync(){ clearTimeout(reminderTimer); reminderTimer=setTimeout(syncReminders,8000); }
 function syncReminders(force){
