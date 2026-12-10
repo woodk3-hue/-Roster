@@ -4153,7 +4153,8 @@ function fmtThreadTs(ts){ if(!ts) return ''; const d=new Date(ts); if(isNaN(d)) 
 // The reply bar at the bottom of a chat: a growing text box and a round green send button
 function chatBarHtml(taId,placeholder,onSend){
   return '<div class="chat-bar"><textarea class="chat-input" id="'+taId+'" rows="1" placeholder="'+escHtml(placeholder)+'" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight,120)+\'px\'"></textarea>'+
-    '<button type="button" class="chat-send" aria-label="Send" onclick="'+onSend+'">↑</button></div>';
+    '<button type="button" class="chat-send" aria-label="Send" onclick="'+onSend+'">'+
+      '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="transform:rotate(-90deg);margin-bottom:1px;"><path fill="#fff" d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg></button></div>';
 }
 // For Kim only: has the person opened the conversation since her last message?
 function threadSeenByUser(r){ const ms=threadMsgs(r), last=ms[ms.length-1]; if(!last||last.from!=='kim') return null; return (r.seenUserTs&&r.seenUserTs>=(last.ts||''))?r.seenUserTs:false; }
