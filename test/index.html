@@ -3675,7 +3675,7 @@ function checkNewReports(){
     if(!u) return;
     firebase.database().ref('errors').once('value',function(snap){
       const seen=localStorage.getItem('admin_err_seen')||'';
-      const fresh=Object.values(snap.val()||{}).filter(function(r){ return r.unreadKim===true||(!r.fixed&&!r.seenByKim&&threadStatus(r)!=='done'&&(r.ts||'')>seen); });
+      const fresh=Object.values(snap.val()||{}).filter(adminSeesThread).filter(function(r){ return r.unreadKim===true||(!r.fixed&&!r.seenByKim&&threadStatus(r)!=='done'&&(r.ts||'')>seen); });
       const ni=fresh.filter(function(r){ return r.type==='Suggestion'; }).length, n=fresh.length, nr=n-ni;
       const el=document.getElementById('report-fixed'); if(!el) return;
       const old=document.getElementById('admin-new-reports'); if(old) old.remove();
@@ -3979,6 +3979,9 @@ function adminMarkOwnPhone(on){
 }
 
 function adminShowErrors(kind){ adminReady().then(function(){ adminShowErrors_real(kind); }); }
+// Messages sent from the test copy are marked test:true. The real app's Admin hides them; the test
+// copy's Admin shows everything, with TEST / REAL tags so a reply to a real person is never a surprise.
+function adminSeesThread(r){ return window.IS_TEST_BUILD||!r.test; }
 // Admin inbox: every report and suggestion in one list, newest first, like a texting app
 function adminShowErrors_real(kind){
   kind=(kind==='idea'||kind==='report')?kind:'';
@@ -3989,7 +3992,7 @@ function adminShowErrors_real(kind){
   if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
   firebase.database().ref('errors').once('value').catch(function(){ adminDenied(el); return null; }).then(function(snap){ if(!snap) return;
     try{ localStorage.setItem('admin_err_seen',new Date().toISOString()); const nr=document.getElementById('admin-new-reports'); if(nr) nr.remove(); }catch(e){}
-    const every=Object.entries(snap.val()||{}).map(function(e){ return Object.assign({id:e[0]},e[1]); })
+    const every=Object.entries(snap.val()||{}).map(function(e){ return Object.assign({id:e[0]},e[1]); }).filter(adminSeesThread)
       .sort(function(a,b){ return threadLast(b).localeCompare(threadLast(a)); });
     adminThreadCache={}; every.forEach(function(r){ adminThreadCache[r.id]=r; });
     const all=every.filter(function(r){ return kind==='idea'?r.type==='Suggestion':kind==='report'?r.type!=='Suggestion':true; });
@@ -4003,7 +4006,7 @@ function adminShowErrors_real(kind){
         '<div style="width:10px;flex-shrink:0;">'+(unread?'<div style="width:9px;height:9px;border-radius:50%;background:#0A84FF;"></div>':'')+'</div>'+
         '<div style="width:40px;height:40px;border-radius:50%;flex-shrink:0;background:'+col+';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;">'+escHtml(name.trim().charAt(0).toUpperCase()||'?')+'</div>'+
         '<div style="flex:1;min-width:0;">'+
-          '<div style="display:flex;gap:6px;align-items:baseline;"><span style="font-size:14px;font-weight:'+(unread?'800':'700')+';flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(name)+'</span><span style="font-size:11px;color:'+(unread?'#0A84FF':'var(--muted)')+';white-space:nowrap;">'+fmtThreadTs(last.ts)+' ›</span></div>'+
+          '<div style="display:flex;gap:6px;align-items:baseline;"><span style="font-size:14px;font-weight:'+(unread?'800':'700')+';flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(name)+(window.IS_TEST_BUILD?(r.test?' <span style="font-size:9px;font-weight:800;color:#fff;background:#dc2626;border-radius:5px;padding:1px 5px;vertical-align:middle;">TEST</span>':' <span style="font-size:9px;font-weight:800;color:#111;background:#facc15;border-radius:5px;padding:1px 5px;vertical-align:middle;">REAL</span>'):'')+'</span><span style="font-size:11px;color:'+(unread?'#0A84FF':'var(--muted)')+';white-space:nowrap;">'+fmtThreadTs(last.ts)+' ›</span></div>'+
           '<div style="font-size:12px;color:'+(unread?'var(--text)':'var(--muted)')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+(r.type==='Suggestion'?'💡 ':'🐛 ')+(last.from==='kim'?'You: ':'')+escHtml(last.text||'')+'</div>'+
           (last.from==='kim'?'<div style="font-size:10px;color:var(--muted);">'+(threadSeenByUser(r)?'✓ Seen':'Delivered')+'</div>':'')+
         '</div></div>'; };
@@ -4031,6 +4034,7 @@ function adminOpenThread(id,kind){
         '<button class="btn btn-sm" style="color:#ef4444;" onclick="adminDeleteThread(\''+id+'\',\''+(kind||'')+'\')">Delete</button></div>'+
       threadBubblesHtml(r,'kim')+
       (r.deviceId?'':'<div style="font-size:10px;color:#f59e0b;margin-top:8px;">Sent before replies were added, so they won\'t see a reply.</div>')+
+      (window.IS_TEST_BUILD&&!r.test?'<div style="font-size:12px;margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(250,204,21,.12);border:1px solid #facc15;">⚠️ <b>Real message</b> from the real app. '+escHtml(r.user||'They')+' will really get your reply.</div>':'')+
       chatBarHtml('admin-reply','Message '+(r.user||'them')+'…','adminReplyThread(\''+id+'\',\''+(kind||'')+'\',false)');
     // Open at the newest message, with the reply bar in view
     setTimeout(function(){ const bar=el.querySelector('.chat-bar'), sc=el.closest('.screen'); if(!bar||!sc) return;
@@ -4073,7 +4077,7 @@ function adminExportThreads(){
   if(!initFirebase()) return;
   firebase.database().ref('errors').once('value').then(function(snap){
     const q=function(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }, rows=[['Type','Name','Status','Started','Message time','From','Message','Screen'].map(q).join(',')];
-    Object.entries(snap.val()||{}).forEach(function(e){ const r=Object.assign({id:e[0]},e[1]);
+    Object.entries(snap.val()||{}).forEach(function(e){ const r=Object.assign({id:e[0]},e[1]); if(!adminSeesThread(r)) return;
       threadMsgs(r).forEach(function(m){ rows.push([r.type==='Suggestion'?'Suggestion':'Report',r.user||'',threadStatus(r),r.ts||'',m.ts||'',m.from==='kim'?'Kim':(r.user||'Them'),m.text||'',r.screen||''].map(q).join(',')); }); });
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([rows.join('\r\n')],{type:'text/csv'})); a.download='shift_roster_messages_'+fmtDate(today())+'.csv'; a.click();
     toast('Saved: open it in Excel or Sheets');
@@ -4312,7 +4316,7 @@ function sendFeedback(kind,msg,done){
     const pushed=firebase.database().ref('errors').push({
       type:idea?'Suggestion':'User Report',msg:msg,user:S.myName||'Unknown',deviceId:getDeviceId(),
       device:navigator.userAgent.slice(0,60),ts:new Date().toISOString(),lastTs:new Date().toISOString(),status:'open',screen:currentScreen||'unknown',
-      push:pushForReplies(),pushUrl:pushForReplies()?pushHomeUrl():null
+      push:pushForReplies(),pushUrl:pushForReplies()?pushHomeUrl():null,test:window.IS_TEST_BUILD?true:null
     });
     const key=pushed&&pushed.key;
     return fbTimeout(pushed).then(function(){
