@@ -114,9 +114,14 @@ async function saveSchedule(req,env){
   await env.REMINDERS.put(key,JSON.stringify({sub:sub,items:items}),{metadata:{next:items[0].at},expirationTtl:Math.ceil((items[items.length-1].at-now)/1000)+7*86400});
   return json({ok:true,saved:items.length});
 }
-async function sendDue(env){
+// Also nudged by the app whenever someone opens it (nudge:true). Nudges run at most once every
+// 9 minutes for everyone together, so the store's free daily limits aren't used up.
+async function sendDue(env,nudge){
   if(!env.REMINDERS) return json({ok:false,why:'no-store'});
   const now=Date.now(); let cursor, sent=0, checked=0;
+  const last=+(await env.REMINDERS.get('meta:last_due'))||0;
+  if(nudge&&now-last<9*60000) return json({ok:true,skipped:true});
+  await env.REMINDERS.put('meta:last_due',String(now));
   do{
     const page=await env.REMINDERS.list({prefix:'r:',cursor:cursor});
     for(const k of page.keys){
@@ -198,7 +203,7 @@ export async function onRequestPost(context){
   if(req&&req.kind==='event') return sendEvent(req,env);
   if(req&&req.kind==='shift') return sendShift(req,env);
   if(req&&req.kind==='schedule') return saveSchedule(req,env);
-  if(req&&req.kind==='due') return sendDue(env);
+  if(req&&req.kind==='due') return sendDue(env,!!req.nudge);
   const sub=cleanSub(req.sub); if(!sub) return json({error:'bad-subscription'},400);
   let msg;
   if(req.kind==='test'){
