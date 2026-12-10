@@ -2172,7 +2172,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <li><b>💬 Messages</b> (Report a problem / Suggest a feature): your message, any replies, the name you set in the app, which screen you were on, a short description of your phone and browser, and the times. Stored online (Google Firebase) so the app's maker can read and reply. Kept until the maker deletes it.</li>
         <li><b>🔄 Family Sync</b>: the Owner's roster and what it shares (shifts, swaps, leave, events, claims) is stored online under your sync PIN, so Person 2 can see it. Only someone with the PIN can reach it. If notifications are on, it also holds each phone's notification code, the name you chose (e.g. "Alex") and your notification switches. Disconnect and choose delete to remove it.</li>
         <li><b>🔔 Notifications</b>: your phone gets an anonymous notification code. It has no name, number or email in it, and it only works with the app's private key. Turning notifications off removes it.</li>
-        <li><b>⏰ Reminders</b> (swap emails, claims): your upcoming reminder times and short wording, with no names or claim details (e.g. "Swap email due tomorrow, W/C 28/12"). Stored online (Cloudflare) only until each one is sent, then deleted.</li>
+        <li><b>⏰ Reminders</b> (swap emails, claims, events): your upcoming reminder times and short wording, with no names, claim details or event titles (e.g. "Swap email due tomorrow, W/C 28/12" or "Event tomorrow, Thu 24/12 at 11:30 am"). Stored online (Cloudflare) only until each one is sent, then deleted.</li>
       </ul>
       <p style="margin:0 0 4px;"><b style="color:var(--text);">Good to know:</b></p>
       <ul style="margin:0;padding-left:18px;">
@@ -2735,6 +2735,21 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="form-group">
       <label class="form-label">Notes (optional)</label>
       <textarea class="form-textarea" id="appt-notes" placeholder="Any extra details…" style="min-height:56px;"></textarea>
+    </div>
+    <div class="form-group" id="appt-rem-box">
+      <label class="form-label">🔔 Reminders (optional)</label>
+      <div id="appt-rem-chips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;flex-wrap:wrap;">
+        Other: <input type="number" class="form-input" id="appt-rem-extra" min="1" max="60" placeholder="—" style="width:64px;padding:6px 8px;"> days before
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;">
+        Remind at <select class="form-input" id="appt-rem-at" style="width:auto;padding:6px 10px;"></select> <span style="font-size:11px;color:var(--muted);">(for the "days before" and "on the day" reminders)</span>
+      </div>
+      <div id="appt-rem-who-row" style="margin-top:10px;display:none;">
+        <div style="font-size:13px;margin-bottom:6px;">Who gets reminded?</div>
+        <div style="display:flex;gap:6px;" id="appt-rem-who"></div>
+      </div>
+      <div id="appt-rem-note" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeApptModal()">Cancel</button>
@@ -4265,6 +4280,7 @@ const PUSH_KINDS=[
   {k:'replies',label:'💬 Replies to my messages',sub:'When Kim answers a report or suggestion you sent',ready:true},
   {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Alex added an event · Thu 24 Dec at 11:30 am"',ready:true},
   {k:'shifts',label:'🚆 Family Sync: shift changes',sub:'When the Owner changes a shift coming up soon',ready:true},
+  {k:'eventrem',label:'⏰ Event reminders',sub:'Reminders you set on an event, e.g. the day before',ready:true},
   {k:'swaps',label:'🔄 Swap emails to send',sub:'When a swap email can be sent, and the day before it\'s due',ready:true},
   {k:'claims',label:'🧾 Claims to send',sub:'On the day to hand in an exception sheet, and the day before the cut-off',ready:true}
 ];
@@ -4315,7 +4331,7 @@ function disablePush(){
   localStorage.removeItem('push_sub');
   renderPushSettings(); toast('Notifications off');
 }
-function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); if(k==='events'||k==='shifts') updateSyncPushReg(); if(k==='swaps'||k==='claims') syncReminders(); if(k==='shifts'&&on&&syncEnabled&&!syncShiftAlert.on) setShiftAlert({on:true}); else if(k==='shifts') renderPushSettings(); }
+function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); if(k==='events'||k==='shifts') updateSyncPushReg(); if(k==='swaps'||k==='claims'||k==='eventrem') syncReminders(); if(k==='shifts'&&on&&syncEnabled&&!syncShiftAlert.on) setShiftAlert({on:true}); else if(k==='shifts') renderPushSettings(); }
 function sendTestPush(){
   if(!pushOn()) return;
   pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){
@@ -4379,6 +4395,25 @@ function buildReminders(){
       if(at>now) out.push({at:at,title:'🧾 Hand in '+(l.length>1?l.length+' exception sheets':'your exception sheet')+' today',body:'Tap to see which in Claims.',tag:'claims-'+ds,url:home+'?go=claims'}); });
     Object.keys(byCut).forEach(function(ds){ const at=atLocal(fmtDate(addDays(parseDate(ds),-1)),18,0), l=byCut[ds];
       if(at>now) out.push({at:at,title:'🧾 Claims cut-off tomorrow (Sun '+fmtDDMM(parseDate(ds))+')',body:(l.length>1?l.length+' claims':'1 claim')+' still to hand in. Tap to see them in Claims.',tag:'cutoff-'+ds,url:home+'?go=claims'}); });
+  }
+  if(prefs.eventrem){
+    const me=apptMyRole();
+    (S.appointments||[]).forEach(function(a){
+      const r=a.rem; if(!r||!a.date) return;
+      const by=r.by||'owner', who=syncEnabled?(r.who||'me'):'me';
+      if(!(who==='both'||(who==='me'&&me===by)||(who==='other'&&me!==by))) return;
+      const tm=/^(\d{1,2}):(\d{2})$/.exec(a.time||''), evAt=tm?atLocal(a.date,+tm[1],+tm[2]):null;
+      const when=DAY3[dayIdx(parseDate(a.date))]+' '+fmtDDMM(parseDate(a.date))+(tm?' at '+((+tm[1]%12)||12)+':'+tm[2]+' '+(+tm[1]<12?'am':'pm'):'');
+      const hm=/^(\d{1,2}):(\d{2})$/.exec(r.at||'08:00')||[0,8,0];
+      const days=(r.days||[]).slice(); if(r.extra&&days.indexOf(r.extra)<0) days.push(r.extra);
+      // No event titles here: reminders are stored online until sent (see Privacy & security)
+      days.forEach(function(d){
+        const at=atLocal(fmtDate(addDays(parseDate(a.date),-d)),+hm[1],+hm[2]);
+        if(at<=now||(evAt&&at>=evAt)) return;
+        out.push({at:at,title:'📅 Event '+(d===0?'today':d===1?'tomorrow':d===7?'in a week':'in '+d+' days'),body:when+'. Tap to see it.',tag:'evrem-'+a.id+'-'+d,url:home+'?day='+a.date});
+      });
+      if(r.hour&&evAt&&evAt-3600000>now) out.push({at:evAt-3600000,title:'📅 Event in 1 hour',body:when+'. Tap to see it.',tag:'evrem-'+a.id+'-h',url:home+'?day='+a.date});
+    });
   }
   const tt=+localStorage.getItem('rem_test_at')||0;
   if(tt>now) out.push({at:tt,title:'⏰ Timed reminders work',body:'Swap email and claim reminders will arrive like this.',tag:'remtest',url:home});
@@ -4768,6 +4803,7 @@ function startSync(){
         localStorage.setItem('jobcards_sync_sig',data.jobCards.sig);
       }catch(e){ console.warn('Synced job cards could not be read',e); }
     }
+    if(localStorage.getItem('push_on')==='1'&&typeof scheduleReminderSync==='function') scheduleReminderSync();
     if(data.shiftAlert){ const was=JSON.stringify(syncShiftAlert); syncShiftAlert={on:!!data.shiftAlert.on,days:+data.shiftAlert.days||2}; renderShiftAlertUI(); if(was!==JSON.stringify(syncShiftAlert)) renderPushSettings(); }
     if(syncRole!=='owner'){ if(data.ownerName) localStorage.setItem('sync_owner_name',data.ownerName); applyPartnerSync(data); }
     else if(data.partnerDays) applyPartnerDays(data);
@@ -7998,6 +8034,46 @@ function renderDayPanel(ds){
 // ── APPOINTMENTS ────────────────────────────────────────
 let apptEditId=null;
 
+// ── Event reminders ──
+// Saved on the event (a.rem) so Family Sync carries them to the other phone; each phone then works
+// out its own reminders (see buildReminders): days before at a chosen time, and/or 1 hour before.
+// who: 'me' = whoever set it, 'other' = the other person on Family Sync, 'both'.
+let apptRemDraft=null;
+const APPT_REM_CHOICES=[{d:7,l:'1 week before'},{d:2,l:'2 days before'},{d:1,l:'The day before'},{d:0,l:'On the day'},{h:1,l:'1 hour before'}];
+function apptMyRole(){ return syncEnabled&&syncRole==='partner'?'partner':'owner'; }
+function apptOtherLabel(byRole){ return byRole==='partner'?(localStorage.getItem('sync_owner_name')||'Owner'):'Person 2'; }
+function renderApptRem(){
+  const r=apptRemDraft; if(!r) return;
+  const chips=document.getElementById('appt-rem-chips');
+  if(chips) chips.innerHTML=APPT_REM_CHOICES.map(function(c,i){
+    const on=c.h?!!r.hour:(r.days||[]).indexOf(c.d)>-1;
+    return '<button type="button" class="btn btn-sm" style="padding:6px 10px;'+(on?'background:var(--accent);border-color:var(--accent);color:#111;':'')+'" onclick="toggleApptRem('+i+')">'+(on?'✓ ':'')+c.l+'</button>';
+  }).join('');
+  const ex=document.getElementById('appt-rem-extra'); if(ex&&document.activeElement!==ex) ex.value=r.extra||'';
+  const at=document.getElementById('appt-rem-at');
+  if(at){ let o=''; for(let h=5;h<=21;h++) for(const m of [0,30]){ const v=pad(h)+':'+pad(m); o+='<option value="'+v+'"'+(v===(r.at||'08:00')?' selected':'')+'>'+((h%12)||12)+':'+pad(m)+' '+(h<12?'am':'pm')+'</option>'; } at.innerHTML=o; }
+  const wr=document.getElementById('appt-rem-who-row'), w=document.getElementById('appt-rem-who');
+  if(wr) wr.style.display=syncEnabled?'':'none';
+  if(w&&syncEnabled){ const by=r.by||apptMyRole();
+    w.innerHTML=[['me','Me'],['other',apptOtherLabel(by)],['both','Both']].map(function(x){ const on=(r.who||'me')===x[0];
+      return '<button type="button" class="btn btn-sm" style="flex:1;padding:7px 6px;'+(on?'background:var(--accent);border-color:var(--accent);color:#111;':'')+'" onclick="setApptRemWho(\''+x[0]+'\')">'+escHtml(x[1])+'</button>'; }).join(''); }
+  const note=document.getElementById('appt-rem-note');
+  if(note) note.innerHTML=pushOn()?'Reminders come as notifications.'+(syncEnabled?' The other phone needs 🔔 Notifications on too.':''):'⚠ Turn on <b>Settings → 🔔 Notifications</b> on each phone that should be reminded.';
+}
+function toggleApptRem(i){
+  const c=APPT_REM_CHOICES[i], r=apptRemDraft;
+  if(c.h) r.hour=!r.hour;
+  else { r.days=r.days||[]; const k=r.days.indexOf(c.d); if(k>-1) r.days.splice(k,1); else r.days.push(c.d); }
+  renderApptRem();
+}
+function setApptRemWho(w){ apptRemDraft.who=w; renderApptRem(); }
+function readApptRem(){
+  const r=apptRemDraft; if(!r) return null;
+  const ex=parseInt((document.getElementById('appt-rem-extra')||{}).value,10);
+  const out={days:(r.days||[]).slice().sort(function(a,b){ return b-a; }),hour:!!r.hour,extra:ex>0&&ex<=60?ex:null,
+    at:(document.getElementById('appt-rem-at')||{}).value||r.at||'08:00',who:syncEnabled?(r.who||'me'):'me',by:r.by||apptMyRole()};
+  return (out.days.length||out.hour||out.extra)?out:null;
+}
 function openApptModal(ds, editId){
   apptEditId=editId||null;
   const existing=editId?(S.appointments||[]).find(function(a){ return a.id===editId; }):null;
@@ -8006,6 +8082,8 @@ function openApptModal(ds, editId){
   document.getElementById('appt-date').value=existing?existing.date:(ds||fmtDate(today()));
   document.getElementById('appt-time').value=existing?existing.time||'':'';
   document.getElementById('appt-notes').value=existing?existing.notes||'':'';
+  apptRemDraft=existing&&existing.rem?JSON.parse(JSON.stringify(existing.rem)):{days:[],hour:false,extra:null,at:'08:00',who:'me',by:apptMyRole()};
+  renderApptRem();
   (function(){const _ge=document.getElementById('appt-delete-btn');if(_ge)_ge.style.display=editId?'':'none';})();
   (function(){const _m=document.getElementById('appt-modal');if(_m){_m.style.display='flex';_m.classList.add('open');}})();
 }
@@ -8022,11 +8100,13 @@ function saveAppt(){
   if(!title){ toast('Enter a title'); return; }
   if(!date){ toast('Enter a date'); return; }
   if(!S.appointments) S.appointments=[];
+  const rem=readApptRem();
   if(apptEditId){
     const idx=S.appointments.findIndex(function(a){ return a.id===apptEditId; });
-    if(idx>-1) S.appointments[idx]={...S.appointments[idx],title,date,time,notes};
+    if(idx>-1){ S.appointments[idx]={...S.appointments[idx],title,date,time,notes}; if(rem) S.appointments[idx].rem=rem; else delete S.appointments[idx].rem; }
   } else {
-    S.appointments.push({id:uid(),title,date,time,notes});
+    const a={id:uid(),title,date,time,notes}; if(rem) a.rem=rem;
+    S.appointments.push(a);
     notifySyncEvent({title,date,time});
   }
   saveState(); closeApptModal(); renderCal();
