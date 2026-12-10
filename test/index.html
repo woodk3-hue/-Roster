@@ -2080,6 +2080,20 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <input type="text" class="form-input" id="sync-my-name" maxlength="30" placeholder="e.g. Cat" onchange="saveSyncName(this.value)">
       <div style="font-size:11px;color:var(--muted);margin-top:4px;">Shown in notifications when you add an event, e.g. "Cat added an event".</div>
     </div>
+    <div id="sync-shift-row" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+      <label style="display:flex;gap:10px;align-items:center;cursor:pointer;">
+        <div style="flex:1;"><div style="font-size:14px;font-weight:600;">🚆 Tell Person 2 when a shift changes</div>
+          <div style="font-size:11px;color:var(--muted);">Either of you can change this. It's the same on both phones.</div></div>
+        <input type="checkbox" class="ios-switch" id="sync-shift-on" onchange="setShiftAlert({on:this.checked})">
+      </label>
+      <div id="sync-shift-days-row" style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;">
+        Only for shifts in the next
+        <select class="form-input" id="sync-shift-days" style="width:auto;padding:6px 10px;" onchange="setShiftAlert({days:+this.value})">
+          <option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option><option value="6">6 days</option><option value="7">7 days</option>
+        </select>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px;">Person 2 also needs <b>Settings → 🔔 Notifications</b> turned on, with <b>Shift changes</b> switched on.</div>
+    </div>
     <button class="btn btn-danger btn-sm" id="sync-disconnect-btn" style="display:none;margin-top:8px;width:100%;" onclick="disableSync()">Disconnect Sync</button>
   </div>
 
@@ -4224,6 +4238,7 @@ function pushFeatureShown(){ return !!window.IS_TEST_BUILD||PUSH_LIVE; }
 const PUSH_KINDS=[
   {k:'replies',label:'💬 Replies to my messages',sub:'When Kim answers a report or suggestion you sent',ready:true},
   {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Cat added an event · Thu 24 Dec at 11:30 am"',ready:true},
+  {k:'shifts',label:'🚆 Family Sync: shift changes',sub:'When the Owner changes a shift coming up soon (Person 2)',ready:true},
   {k:'swaps',label:'🔄 Swap emails to send',sub:'A reminder when a swap email is due',ready:false},
   {k:'claims',label:'🧾 Claims to send',sub:'A reminder before the claims cut-off',ready:false}
 ];
@@ -4273,7 +4288,7 @@ function disablePush(){
   localStorage.removeItem('push_sub');
   renderPushSettings(); toast('Notifications off');
 }
-function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); if(k==='events') updateSyncPushReg(); }
+function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); if(k==='events'||k==='shifts') updateSyncPushReg(); }
 function sendTestPush(){
   if(!pushOn()) return;
   pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){
@@ -4296,13 +4311,50 @@ function saveSyncName(v){ localStorage.setItem('sync_my_name',String(v||'').trim
 function updateSyncPushReg(){
   if(!syncEnabled||!syncPin||!initFirebase()) return;
   const ref=fbDb.ref(syncPath('/push/'+getDeviceId()));
-  if(pushOn()) ref.set({sub:pushSubJson(),events:!!pushPrefs().events,name:syncDisplayName(),ts:Date.now()}).catch(function(){});
+  if(pushOn()) ref.set({sub:pushSubJson(),events:!!pushPrefs().events,shifts:!!pushPrefs().shifts,role:syncRole,name:syncDisplayName(),ts:Date.now()}).catch(function(){});
   else ref.remove().catch(function(){});
 }
 function notifySyncEvent(a){
   if(!a||!a.date||!syncEnabled||!syncPin||!pushFeatureShown()||onOldHome()) return;
   pushApi({kind:'event',path:syncPath('').replace(/^roster\//,''),fromDevice:getDeviceId(),who:syncDisplayName(),
     date:a.date,time:a.time||'',title:a.title||'',url:pushHomeUrl()+'?day='+a.date}).catch(function(){});
+}
+// ── Family Sync: shift changes ──
+// Shared setting at roster/<PIN>/shiftAlert = {on, days}; either person can change it.
+// The Owner's phone remembers how the next 8 days looked when it last sent, and when a day inside
+// the window changes it asks /api/notify to tell Person 2 (who may turn it off for themselves).
+let syncShiftAlert={on:false,days:2};
+function renderShiftAlertUI(){
+  const row=document.getElementById('sync-shift-row'); if(!row) return;
+  row.style.display=syncEnabled?'':'none';
+  const on=document.getElementById('sync-shift-on'), d=document.getElementById('sync-shift-days'), dr=document.getElementById('sync-shift-days-row');
+  if(on) on.checked=!!syncShiftAlert.on; if(d) d.value=String(syncShiftAlert.days||2); if(dr) dr.style.opacity=syncShiftAlert.on?'1':'.45';
+}
+function setShiftAlert(ch){
+  syncShiftAlert=Object.assign({on:false,days:2},syncShiftAlert,ch);
+  renderShiftAlertUI();
+  if(!syncEnabled||!syncPin||!initFirebase()) return;
+  fbDb.ref(syncPath('/shiftAlert')).set({on:!!syncShiftAlert.on,days:+syncShiftAlert.days||2}).then(function(){ toast(syncShiftAlert.on?'Person 2 will be told about shift changes in the next '+syncShiftAlert.days+' day'+(syncShiftAlert.days>1?'s':''):'Shift change alerts off'); }).catch(function(){ toast('Couldn\'t save. Check your connection'); });
+}
+function shiftSummary(ds){
+  try{ const i=fridgeDayInfo(ds); if(!i) return 'Off';
+    if(i.kind==='shift'){ const c=String(i.code||'').trim(); return (i.start||'')+(i.end?'–'+i.end:'')+(c&&!/^\d{1,2}:\d{2}/.test(c)&&c!==i.start?' ('+c+')':''); }
+    return i.code||'Off'; }catch(e){ return ''; }
+}
+let shiftCheckTimer=null;
+function scheduleShiftAlertCheck(){ clearTimeout(shiftCheckTimer); shiftCheckTimer=setTimeout(checkShiftChanges,20000); }
+function checkShiftChanges(){
+  if(!syncEnabled||!syncPin||syncRole!=='owner'||window.ACTIVE_PROFILE==='partner'||!S.anchorLink) return;
+  const key='shift_snap_'+syncPin, now={}, t=today();
+  for(let i=0;i<8;i++){ const ds=fmtDate(addDays(t,i)); now[ds]=shiftSummary(ds); }
+  let old=null; try{ old=JSON.parse(localStorage.getItem(key)||'null'); }catch(e){}
+  localStorage.setItem(key,JSON.stringify(now));
+  if(!old||!syncShiftAlert.on||!pushFeatureShown()||onOldHome()) return;
+  const days=+syncShiftAlert.days||2, changes=[];
+  for(let i=0;i<=days;i++){ const ds=fmtDate(addDays(t,i)); if(ds in old&&old[ds]!==now[ds]) changes.push({date:ds,now:now[ds],was:old[ds]}); }
+  if(!changes.length) return;
+  pushApi({kind:'shift',path:syncPath('').replace(/^roster\//,''),fromDevice:getDeviceId(),who:syncDisplayName(),changes:changes,
+    url:pushHomeUrl()+'?day='+changes[0].date}).catch(function(){});
 }
 // Kim's side: after a reply, let that person's phone know (if they turned it on)
 function pushReplyTo(id,text){
@@ -4339,7 +4391,7 @@ function renderPushSettings(){
   h+='<div style="font-size:13px;font-weight:700;color:#16a34a;margin-bottom:8px;">✓ Notifications are on for this device</div>';
   h+=PUSH_KINDS.map(function(x){
     return '<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--border);'+(x.ready?'cursor:pointer;':'opacity:.5;')+'">'+
-      '<div style="flex:1;"><div style="font-size:14px;font-weight:600;">'+x.label+'</div><div style="font-size:11px;color:var(--muted);">'+(x.ready?x.sub+(x.k==='events'&&!syncEnabled?'. Needs Family Sync to be connected.':''):'Coming soon')+'</div></div>'+
+      '<div style="flex:1;"><div style="font-size:14px;font-weight:600;">'+x.label+'</div><div style="font-size:11px;color:var(--muted);">'+(x.ready?x.sub+((x.k==='events'||x.k==='shifts')&&!syncEnabled?'. Needs Family Sync to be connected.':''):'Coming soon')+'</div></div>'+
       '<input type="checkbox" class="ios-switch" '+(x.ready&&prefs[x.k]?'checked ':'')+(x.ready?'':'disabled ')+'onchange="setPushPref(\''+x.k+'\',this.checked)"></label>';
   }).join('');
   h+='<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-sm" style="flex:1;" onclick="sendTestPush()">Send a test</button><button class="btn btn-sm" style="flex:1;" onclick="disablePush()">Turn off</button></div>';
@@ -4515,8 +4567,10 @@ function updateSyncUI(){
     if(disconnBtn) disconnBtn.style.display='block';
     const nr=document.getElementById('sync-name-row'), ni=document.getElementById('sync-my-name');
     if(nr) nr.style.display=''; if(ni&&document.activeElement!==ni) ni.value=syncDisplayName();
+    renderShiftAlertUI();
   } else {
     const nr=document.getElementById('sync-name-row'); if(nr) nr.style.display='none';
+    const sr=document.getElementById('sync-shift-row'); if(sr) sr.style.display='none';
     statusEl.textContent='Sync Off';
     statusEl.style.background='var(--surface2)';
     statusEl.style.color='var(--muted)';
@@ -4603,6 +4657,7 @@ function startSync(){
         localStorage.setItem('jobcards_sync_sig',data.jobCards.sig);
       }catch(e){ console.warn('Synced job cards could not be read',e); }
     }
+    if(data.shiftAlert){ syncShiftAlert={on:!!data.shiftAlert.on,days:+data.shiftAlert.days||2}; renderShiftAlertUI(); }
     if(syncRole!=='owner'){ if(data.ownerName) localStorage.setItem('sync_owner_name',data.ownerName); applyPartnerSync(data); }
     else if(data.partnerDays) applyPartnerDays(data);
     localStorage.setItem(STATE_KEY,JSON.stringify(S));
@@ -4722,6 +4777,7 @@ function pushSync(){
   // On the partner's screen, Family Sync sends only the partner's roster (for Person 2 to see)
   if(window.ACTIVE_PROFILE==='partner'){ pushPartnerSync(); return; }
   if(!syncEnabled||!fbDb||!syncPin) return;
+  scheduleShiftAlertCheck();
   // Safety: only push if we have real data (anchorLink set = app is configured)
   if(!S.anchorLink) return;
   isSyncPushing=true;
