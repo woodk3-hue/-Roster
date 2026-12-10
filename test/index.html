@@ -1943,6 +1943,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     </div>
     <div id="admin-top"></div>
     <details id="admin-more" class="show-more" style="margin-top:16px;"><summary>⚙ More admin tools (sign-in, PIN, fridge)</summary><div id="admin-more-body" style="margin-top:10px;"></div></details>
+    <button class="btn btn-sm" style="width:100%;margin-top:16px;color:#ef4444;" onclick="adminSignOut()">🚪 Sign out of admin</button>
   </div>
 </div>
 
@@ -3651,7 +3652,16 @@ function adminSignIn(){
   }).then(function(){ localStorage.setItem('admin_google','1'); renderAdminAuth(); toast('Signed in ✓'); })
     .catch(function(e){ alert('Sign-in didn\'t work'+(e&&e.code?' ('+e.code+')':'')+'.\n\nCheck Google sign-in is turned on in Firebase (Authentication → Sign-in method), and that this web address is in Authentication → Settings → Authorised domains.'); });
 }
-function adminSignOut(){ try{ firebase.auth().signOut(); }catch(e){} localStorage.removeItem('admin_google'); renderAdminAuth(); }
+function adminSignOut(){
+  if(!confirm('Sign out of admin on this phone? The 🛡 Admin button will go away until you sign in again.')) return;
+  try{ firebase.auth().signOut(); }catch(e){} localStorage.removeItem('admin_google');
+  document.body.classList.remove('is-admin');
+  const pc=document.getElementById('admin-pill-count'); if(pc) pc.textContent='';
+  const nr=document.getElementById('admin-new-reports'); if(nr) nr.remove();
+  const sec=document.getElementById('admin-section'); if(sec) sec.style.display='none';
+  const c=document.getElementById('admin-content'); if(c){ c.innerHTML=''; c.classList.remove('thread-open'); }
+  renderAdminAuth(); showScreen('dash'); toast('Signed out of admin');
+}
 function renderAdminAuth(){
   const el=document.getElementById('admin-auth'); if(!el) return;
   const u=adminUser();
