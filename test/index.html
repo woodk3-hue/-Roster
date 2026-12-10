@@ -889,6 +889,7 @@ body.day-mode .rest-next.short,.day-mode .rest-next.short{color:#b91c1c;}
 }
 body.day-mode .toast{background:rgba(240,242,248,0.96);border-color:var(--border);}
 .toast.show{opacity:1;}
+.toast.warn{white-space:normal;width:max-content;max-width:calc(100% - 32px);text-align:center;border-color:#ef4444;color:#fff;background:rgba(127,29,29,0.96);}
 
 /* ── EMPTY STATE ── */
 .empty-state{
@@ -2331,7 +2332,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <a href="#" onclick="closeFeedback();openMyMessages();return false;" style="font-size:12px;color:var(--accent);font-weight:700;">💬 My messages: see replies to what you've sent</a>
     <div class="modal-footer">
       <button class="btn" onclick="closeFeedback()">Cancel</button>
-      <button class="btn btn-accent" style="flex:1;" id="fb-send" onclick="submitFeedback()">📨 Send</button>
+      <button class="btn btn-accent" style="flex:1;background:#34C759;border-color:#34C759;color:#fff;" id="fb-send" onclick="submitFeedback()">📨 Send</button>
     </div>
   </div>
 </div>
@@ -3943,7 +3944,7 @@ function adminOpenThread(id,kind){
       threadBubblesHtml(r,'kim')+
       '<textarea class="form-textarea" id="admin-reply" placeholder="Reply to '+escHtml(r.user||'them')+'…" style="min-height:70px;margin-top:8px;"></textarea>'+
       '<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">'+
-        '<button class="btn btn-accent btn-sm" style="flex:1;" onclick="adminReplyThread(\''+id+'\',\''+(kind||'')+'\',false)">📨 Send reply</button>'+
+        '<button class="btn btn-accent btn-sm" style="flex:1;background:#34C759;border-color:#34C759;color:#fff;" onclick="adminReplyThread(\''+id+'\',\''+(kind||'')+'\',false)">📨 Send reply</button>'+
         (done?'<button class="btn btn-sm" onclick="adminSetThreadStatus(\''+id+'\',\''+(kind||'')+'\',\'open\')">↩ Reopen</button>'
              :'<button class="btn btn-sm" onclick="adminReplyThread(\''+id+'\',\''+(kind||'')+'\',true)">✓ '+(r.type==='Suggestion'?'Done':'Fixed')+'</button>')+
         '<button class="btn btn-sm" style="color:#ef4444;" onclick="adminDeleteThread(\''+id+'\',\''+(kind||'')+'\')">Delete</button></div>'+
@@ -3951,14 +3952,33 @@ function adminOpenThread(id,kind){
       (r.deviceId?'':'<div style="font-size:10px;color:#f59e0b;margin-top:4px;">Sent before replies were added, so they won\'t see a reply.</div>');
   });
 }
+// Sending with a clear "Unable to send" if there is no signal. Firebase holds writes made offline
+// without failing, so check the connection first and give up after a while.
+function fbConnected(ms){
+  return new Promise(function(res,rej){
+    if(navigator.onLine===false) return rej({code:'offline'});
+    let done=false; const ref=firebase.database().ref('.info/connected');
+    const h=function(snap){ if(snap.val()===true&&!done){ done=true; clearTimeout(t); ref.off('value',h); res(); } };
+    const t=setTimeout(function(){ if(!done){ done=true; ref.off('value',h); rej({code:'offline'}); } },ms||6000);
+    ref.on('value',h);
+  });
+}
+function fbTimeout(p,ms){ return Promise.race([p,new Promise(function(_,rej){ setTimeout(function(){ rej({code:'timeout'}); },ms||15000); })]); }
+function sendFailed(e){
+  const c=e&&e.code;
+  const msg=(c==='offline'||c==='timeout')?'⚠️ Unable to send. No connection. Check your signal and try again.':'⚠️ Unable to send'+(c?' ('+c+')':'')+'. Please try again.';
+  const el=document.getElementById('toast'); if(!el){ alert(msg); return; }
+  el.textContent=msg; el.classList.add('show','warn'); clearTimeout(sendFailed._t);
+  sendFailed._t=setTimeout(function(){ el.classList.remove('show'); },5000);
+}
 function adminReplyThread(id,kind,markDone){
   const ta=document.getElementById('admin-reply'), text=(ta?ta.value:'').trim();
   if(!text&&!markDone){ toast('Type a reply first'); return; }
   const now=new Date().toISOString(), up={lastTs:now,seenByKim:true,unreadKim:null};
   if(markDone) up.status='done';
   const ref=firebase.database().ref('errors/'+id);
-  const p=text?ref.child('msgs').push({from:'kim',text:text.slice(0,1000),ts:now}).then(function(){ up.unreadUser=true; return ref.update(up); }):ref.update(up);
-  p.then(function(){ toast(markDone?'Moved to Done ✓':'Reply sent ✓'); adminOpenThread(id,kind); }).catch(function(e){ toast('Couldn\'t send: '+((e&&e.code)||'the database refused')); });
+  fbConnected().then(function(){ return fbTimeout(text?ref.child('msgs').push({from:'kim',text:text.slice(0,1000),ts:now}).then(function(){ up.unreadUser=true; return ref.update(up); }):ref.update(up)); })
+    .then(function(){ toast(markDone?'Moved to Done ✓':'Reply sent ✓'); adminOpenThread(id,kind); }).catch(sendFailed);
 }
 function adminSetThreadStatus(id,kind,st){ firebase.database().ref('errors/'+id).update({status:st}).then(function(){ adminOpenThread(id,kind); }); }
 function adminDeleteThread(id,kind){ if(!confirm('Delete this conversation for good? (Export first if you want a record.)')) return; firebase.database().ref('errors/'+id).remove().then(function(){ toast('Deleted'); adminShowErrors(kind); }); }
@@ -4042,14 +4062,13 @@ function openMyThread(id){
   document.getElementById('msgs-title').textContent=r.type==='Suggestion'?'💡 Your suggestion':'🐛 Your report';
   document.getElementById('msgs-body').innerHTML='<a href="#" onclick="renderMyThreadList();return false;" style="color:var(--accent);font-size:13px;">‹ All messages</a><div style="margin-top:8px;">'+threadBubblesHtml(r,'user')+'</div>'+
     '<textarea class="form-textarea" id="my-reply" placeholder="Reply to Kim…" style="min-height:70px;margin-top:10px;"></textarea>'+
-    '<button class="btn btn-accent btn-sm" style="width:100%;margin-top:6px;" onclick="sendMyReply(\''+id+'\')">📨 Send</button>';
+    '<button class="btn btn-accent btn-sm" style="width:100%;margin-top:6px;background:#34C759;border-color:#34C759;color:#fff;" onclick="sendMyReply(\''+id+'\')">📨 Send</button>';
 }
 function sendMyReply(id){
   const ta=document.getElementById('my-reply'), text=(ta?ta.value:'').trim(); if(!text){ toast('Type a message first'); return; }
   const now=new Date().toISOString(), ref=fbDb.ref('errors/'+id), r=myThreads.find(function(x){ return x.id===id; });
-  ref.child('msgs').push({from:'user',text:text.slice(0,1000),ts:now}).then(function(){ return ref.update({lastTs:now,unreadKim:true,status:'open'}); })
-    .then(function(){ toast('Sent ✓'); notifyOwnerOfReport('reply',r&&r.type==='Suggestion','reply'); return loadMyThreads(); }).then(function(){ openMyThread(id); })
-    .catch(function(e){ toast('Couldn\'t send: '+((e&&e.code)||'check your connection')); });
+  fbConnected().then(function(){ return fbTimeout(ref.child('msgs').push({from:'user',text:text.slice(0,1000),ts:now}).then(function(){ return ref.update({lastTs:now,unreadKim:true,status:'open'}); })); })
+    .then(function(){ toast('Sent ✓'); notifyOwnerOfReport('reply',r&&r.type==='Suggestion','reply'); return loadMyThreads().then(function(){ openMyThread(id); }); }, sendFailed);
 }
 // Owner's phone notification for a new report, through the free ntfy app (subscribe to this topic).
 // Only says that a report came in (and from which screen): never the person's name or what they wrote.
@@ -4078,40 +4097,27 @@ function submitFeedback(){
   sendFeedback(fbKind,msg,function(){ if(ta) ta.value=''; closeFeedback(); });
 }
 function sendFeedback(kind,msg,done){
-  if(!initFirebase()){ toast('Could not send — check your connection and try again'); return; }
+  if(!initFirebase()){ sendFailed({code:'offline'}); return; }
   const idea=kind==='idea';
-  try{
+  fbConnected().then(function(){
     const pushed=firebase.database().ref('errors').push({
       type:idea?'Suggestion':'User Report',msg:msg,user:S.myName||'Unknown',deviceId:getDeviceId(),
       device:navigator.userAgent.slice(0,60),ts:new Date().toISOString(),lastTs:new Date().toISOString(),status:'open',screen:currentScreen||'unknown'
     });
     const key=pushed&&pushed.key;
-    pushed.then(function(){
+    return fbTimeout(pushed).then(function(){
       toast(idea?'Thanks for the idea! 💡 Replies show in My messages':'Report sent ✓ Replies show in My messages');
       try{ const mine=JSON.parse(localStorage.getItem('my_reports')||'[]'); if(key) mine.push(key); localStorage.setItem('my_reports',JSON.stringify(mine.slice(-20))); }catch(e){}
       notifyOwnerOfReport(currentScreen,idea);
       if(done) done();
-    }).catch(function(e){ toast('Could not send: '+((e&&e.code)||'check connection')); });
-  }catch(e){ toast('Could not send: '+((e&&e.message)||'check connection')); }
+    });
+  }).catch(sendFailed);
 }
 function submitErrorReport(){
   const ta=document.getElementById('report-text'); if(!ta){ openFeedback('report'); return; }
   const msg=(ta?ta.value:'').trim();
   if(!msg){ toast('Enter a description'); return; }
-  if(!initFirebase()){ toast('Could not send — check your connection and try again'); return; }
-  try{
-    const pushed=firebase.database().ref('errors').push({
-      type:'User Report',msg:msg,user:S.myName||'Unknown',deviceId:getDeviceId(),
-      device:navigator.userAgent.slice(0,60),
-      ts:new Date().toISOString(),screen:currentScreen||'unknown'
-    });
-    const key=pushed&&pushed.key;
-    pushed.then(function(){
-      toast('Report sent ✓ You\'ll get a note here when it\'s fixed'); if(ta) ta.value='';
-      notifyOwnerOfReport(currentScreen);
-      try{ const mine=JSON.parse(localStorage.getItem('my_reports')||'[]'); if(key) mine.push(key); localStorage.setItem('my_reports',JSON.stringify(mine.slice(-20))); }catch(e){}
-    }).catch(function(e){ toast('Could not send: '+((e&&e.code)||'check connection')); });
-  }catch(e){ toast('Could not send: '+((e&&e.message)||'check connection')); }
+  sendFeedback('report',msg,function(){ if(ta) ta.value=''; });
 }
 
 // Errors are only logged on the device; nothing is sent automatically
@@ -11467,7 +11473,7 @@ function uid(){ return Math.random().toString(36).slice(2,10); }
 
 function toast(msg){
   const el=document.getElementById('toast');
-  el.textContent=msg; el.classList.add('show');
+  el.textContent=msg; el.classList.remove('warn'); el.classList.add('show');
   setTimeout(()=>el.classList.remove('show'),2200);
 }
 
