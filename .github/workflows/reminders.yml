@@ -1,10 +1,11 @@
 # Every 15 minutes, asks the app's notification sender (functions/api/notify.js on Cloudflare) to send
 # any swap-email or claim reminders whose time has come. It only sends what is due, so an extra
-# or late run does no harm. GitHub can start scheduled runs a few minutes late.
+# or late run does no harm. GitHub can start scheduled runs late (or drop them when busy), so the
+# times avoid the top of the hour, which GitHub's docs say is the busiest. A failed send fails the run.
 name: Send due reminders
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'   # every 15 minutes, off the busy :00/:15/:30/:45 slots
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 permissions: {}
 jobs:
@@ -14,6 +15,9 @@ jobs:
     steps:
       - name: Send due reminders
         run: |
-          curl -sS -m 90 -X POST https://myshiftroster.app/api/notify \
-            -H 'content-type: application/json' -d '{"kind":"due"}' || true
-          echo
+          set -euo pipefail
+          out=$(curl -sS --fail-with-body --retry 2 --retry-all-errors -m 90 -X POST https://myshiftroster.app/api/notify \
+            -H 'content-type: application/json' -d '{"kind":"due"}')
+          echo "$out"
+          # The sender answers {"ok":true,...} when it worked; anything else (no store, not set up) is a failure
+          echo "$out" | grep -q '"ok":true' || { echo "::error::Reminder sender did not report ok: $out"; exit 1; }
