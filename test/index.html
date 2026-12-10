@@ -1423,11 +1423,12 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   </div>
   <div class="card fb-card" style="margin-top:12px;padding:12px 14px;">
     <div style="font-size:14px;font-weight:800;margin-bottom:2px;">💬 Help &amp; feedback</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Something not right, or an idea that would make the app better? I read every one, and you can see my replies in <a href="#" onclick="openMyMessages();return false;" style="color:var(--accent);font-weight:700;">My messages</a>.</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Something not right, or an idea that would make the app better? I read every one, and you can see my replies in My messages.</div>
     <div style="display:flex;gap:8px;">
       <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="openFeedback('report')">🐛 Report a problem</button>
       <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="openFeedback('idea')">💡 Suggest a feature</button>
     </div>
+    <button class="btn btn-sm" style="width:100%;padding:10px;margin-top:8px;" onclick="openMyMessages()">💬 My messages</button>
   </div>
 </div>
 
@@ -2329,7 +2330,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     </div>
     <textarea class="form-textarea" id="fb-text" style="min-height:120px;"></textarea>
     <div id="fb-hint" style="font-size:11px;color:var(--muted);margin:6px 0 4px;"></div>
-    <a href="#" onclick="closeFeedback();openMyMessages();return false;" style="font-size:12px;color:var(--accent);font-weight:700;">💬 My messages: see replies to what you've sent</a>
+    <button type="button" class="btn btn-sm" style="width:100%;padding:10px;margin-top:2px;" onclick="closeFeedback();openMyMessages();">💬 My messages: see replies to what you've sent</button>
     <div class="modal-footer">
       <button class="btn" onclick="closeFeedback()">Cancel</button>
       <button class="btn btn-accent" style="flex:1;background:#34C759;border-color:#34C759;color:#fff;" id="fb-send" onclick="submitFeedback()">📨 Send</button>
