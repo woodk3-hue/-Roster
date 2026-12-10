@@ -2057,9 +2057,9 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <div style="font-size:11px;color:var(--muted);margin-top:4px;">Payslip RATE CPH ÷ 100, e.g. <b>7000.42</b> → <b>70.0042</b>.</div>
       </div>
       <div class="form-group">
-        <label class="form-label">Guaranteed Hours</label>
-        <div style="font-size:13px;padding:10px 0 2px;"><b>76</b> a fortnight</div>
-        <div style="font-size:11px;color:var(--muted);margin-top:4px;">Nine-day fortnight, 152-hour cycles. Fortnights before 30/11/2026 are worked out at 80 hours and the old rate.</div>
+        <label class="form-label">Guaranteed Hours (a fortnight)</label>
+        <input type="number" class="form-input" id="set-guar" step="any" min="1" max="200" placeholder="76">
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">76 for the nine-day fortnight (152-hour cycles). Change it if yours is different. Fortnights before 30/11/2026 are worked out at 80 hours and the old rate.</div>
       </div>
     </div>
     <div class="form-group">
@@ -5013,7 +5013,7 @@ function loadState(){
       { const c=+S.settings.cph||0;
         if(Math.abs(c-66.504)<0.002||Math.abs(c-66.5)<0.0005){ S.settings.cph=70.0042; S.settings.rateUpdatedNine=true; }
         else if(Math.abs(c-62.512)<0.002){ S.settings.cph=65.8021; S.settings.rateUpdatedNine=true; }
-        S.settings.guarHrs=76;
+        if(!S.settings.guarSet76){ S.settings.guarHrs=76; S.settings.guarSet76=true; }   // once; after that, their own choice stays
         if(!S.settings.superRate||+S.settings.superRate===12) S.settings.superRate=12.75; }
       if(p.leave) Object.assign(S.leave, p.leave);
       if(p.stats) S.stats = p.stats;
@@ -5649,7 +5649,8 @@ function cycleAnchorDs(){ return (S.settings&&S.settings.cycleStart)||CYCLE_STAR
 const NINE_DAY_FN_FROM='2026-11-30';  // Nine-day fortnight started Mon 30 Nov 2026 (EBA 80.2 / 93.3 says 31 Dec 2026; QR brought it in with the 30/11 roster). Changeable in Pay Settings
 // Fixed: the nine-day fortnight (152-hour cycles, 76 guaranteed hours) started 30/11/2026
 function nineDayFromDs(){ return NINE_DAY_FN_FROM; }
-const GUAR_HRS=76;
+const GUAR_HRS=76;   // the usual guaranteed hours; each person can change theirs in Pay Settings
+function guarHrs(){ const g=+(S&&S.settings&&S.settings.guarHrs); return g>0&&g<=200?g:GUAR_HRS; }
 const RULE_LEAVE_TYPES=['al','lsl','sl','family','repro','lwop','mbo','cbo','ph_booked_off'];
 const RULE_LEISURE_WORKED=['blp_worked','slp_worked','ot'];
 const RULE_AVAILABLE=['afa','afp','am1','am2','am3','pm1','pm2','pm3'];
@@ -5924,7 +5925,7 @@ function cycleTarget(start){ return fmtDate(start)>=nineDayFromDs()?152:160; }
 // the fortnightly flat rate didn't change: 76h at the new rate = 80h at the old (e.g. 7000.42 → 6650.40 CPH).
 // So once you're on 76h, a fortnight from before the change is worked out at 80h and the rate × 76/80.
 function payRatesFor(fnStart){
-  const cph=S.settings.cph||70.0042, guar=GUAR_HRS;
+  const cph=S.settings.cph||70.0042, guar=guarHrs();
   if(guar<80&&fmtDate(fnStart)<nineDayFromDs()) return {cph:Math.round(cph*guar/80*1e4)/1e4,guar:80,before:true};
   return {cph:cph,guar:guar,before:false};
 }
@@ -10775,7 +10776,7 @@ function renderPayProjection(){
   '</div>';
 
   const cph=p.cph||S.settings.cph||66.50;
-  const guarH=p.guar||GUAR_HRS, ordGross=guarH*cph;
+  const guarH=p.guar||guarHrs(), ordGross=guarH*cph;
   if(p.ratesBefore) html+='<div style="font-size:11px;color:var(--muted);margin:4px 0;">Before the nine-day fortnight: 80h at $'+cph.toFixed(4)+'/h (the same fortnightly pay as 76h at today\'s rate).</div>';
   html+=payRow('Ord Time ('+guarH+'h guaranteed)',guarH.toFixed(2),'100%',fmt$(ordGross),'');
   if(p.missing&&p.missing.length){
@@ -11527,7 +11528,8 @@ function renderPayHistory(){
       }
 
       let dhtml='<div style="margin-top:10px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Gross Earnings</div>';
-      dhtml+=drow('Ordinary Time (80h)',''+fmt$(p.baseGross),'','');
+      const ordH=p.guar||(p.ratesBefore?80:guarHrs());
+      dhtml+=drow('Ordinary Time ('+ordH+'h)',''+fmt$(p.baseGross),'','');
       if(p.blpHrs>0) dhtml+=drow('BLP/SLP Wrkd 175%',fmt$(p.blpGross),p.blpHrs.toFixed(2)+'h','var(--early)');
       if(p.blpSatHrs>0) dhtml+=drow('BLP Wrkd after midnight – SAT 150%',fmt$(p.blpSatGross),p.blpSatHrs.toFixed(2)+'h','var(--early)');
       if(p.blpSunHrs>0) dhtml+=drow('BLP Wrkd after midnight – SUN 200%',fmt$(p.blpSunGross),p.blpSunHrs.toFixed(2)+'h','var(--early)');
@@ -11540,7 +11542,7 @@ function renderPayHistory(){
       if(p.alSatHrs>0) dhtml+=drow('AL Sat Penalty 50%',fmt$(p.alSatGross),p.alSatHrs.toFixed(2)+'h','var(--early)');
       if(p.alSunHrs>0) dhtml+=drow('AL Sun Penalty 100%',fmt$(p.alSunGross),p.alSunHrs.toFixed(2)+'h','var(--early)');
       if(!p.alSatHrs&&!p.alSunHrs&&p.alWkndHrs>0) dhtml+=drow('AL Wknd Penalty',fmt$(p.alWkndGross),p.alWkndHrs.toFixed(2)+'h','var(--early)');
-      if(p.lslHrs>0) dhtml+=drow('Long Service Leave (in the 80h)',fmt$(p.lslGross),p.lslHrs.toFixed(2)+'h','var(--muted)');
+      if(p.lslHrs>0) dhtml+=drow('Long Service Leave (in the '+ordH+'h)',fmt$(p.lslGross),p.lslHrs.toFixed(2)+'h','var(--muted)');
       if(p.excessHrs>0) dhtml+=drow('Excess Time',fmt$(p.excessGross),p.excessHrs.toFixed(2)+'h · cycle over '+(p.cyc&&p.cyc.target||160)+'h','var(--early)');
       if(p.altLeisHrs>0) dhtml+=drow('Alterations on leisure days 175%',fmt$(p.altLeisGross),p.altLeisHrs.toFixed(2)+'h','var(--early)');
       if(p.altPaidHrs>0) dhtml+=drow('Brought forward under 1 hour',fmt$(p.altPaidGross),p.altPaidHrs.toFixed(2)+'h','var(--early)');
@@ -11671,6 +11673,7 @@ function loadSettingsUI(){
   document.getElementById('set-link').value=thisLink||S.anchorLink||'';
   document.getElementById('set-anchor-date').value=thisLink?fmtDate(mon):(S.anchorDate||fmtDate(mon));
   document.getElementById('set-cph').value=S.settings.cph;
+  { const g=document.getElementById('set-guar'); if(g) g.value=guarHrs(); }
   if(document.getElementById('set-ph')) document.getElementById('set-ph').value=S.settings.phRate||150;
   const rdb=document.getElementById('role-driver-btn');
   const rgb=document.getElementById('role-guard-btn');
@@ -11743,7 +11746,7 @@ function savePaySettings(){
   S.settings.cph=f('set-cph',66.50);
   S.settings.phRate=f('set-ph',150);
   // myRole saved via setMyRole() button
-  S.settings.guarHrs=GUAR_HRS;
+  S.settings.guarHrs=f('set-guar',GUAR_HRS); if(!(S.settings.guarHrs>0&&S.settings.guarHrs<=200)) S.settings.guarHrs=GUAR_HRS;
   const csEl=document.getElementById('set-cyclestart');
   if(csEl&&csEl.value) S.settings.cycleStart=fmtDate(getMonday(parseDate(csEl.value)));
   S.settings.satLoad=f('set-sat',150);
