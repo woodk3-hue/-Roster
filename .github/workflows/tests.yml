@@ -1,0 +1,31 @@
+# Runs the app's automatic tests and the pay maths release checks on every proposed change (pull
+# request) and on every change to main. A red ✗ means something broke: fix it before releasing.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install test tools
+        working-directory: tests
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Run tests and pay checks
+        env:
+          NODE_PATH: ${{ github.workspace }}/tests/node_modules
+        run: node tests/run-all.js

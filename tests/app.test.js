@@ -1,0 +1,75 @@
+// Everyday parts of the app: Pay History, Guaranteed Hours, recording a swap, the What's new card,
+// the Admin button and signing out, and the Settings layout.
+'use strict';
+const {suite,check,session,wait}=require('./lib');
+
+module.exports=async function(){
+  suite('Pay: Pay History and Guaranteed Hours');
+  let s=await session();
+  try{
+    const p=await s.phone('Kim',{firebase:false});
+    await p.evaluate(function(){ showScreen('pay'); }); await wait(300);
+    await p.evaluate(function(){ document.getElementById('actual-pay-input').value='3100'; saveActualPay(); }); await wait(300);
+    await p.reload(); await wait(1000);
+    await p.evaluate(function(){ showScreen('stats'); }); await wait(400);
+    const list=await p.evaluate(function(){ return document.getElementById('pay-history-list').innerText; });
+    check('Pay History still shows after the app is reopened',/Actual: \$3,100\.00/.test(list),list.slice(0,200));
+    await p.evaluate(function(){ document.querySelector('#pay-history-list > div > div').click(); }); await wait(200);
+    const det=await p.evaluate(function(){ return document.getElementById('pay-history-list').innerText; });
+    check('tapping a pay opens its breakdown with the right hours',/Ordinary Time \(76h\)/.test(det)&&/ATO 20\d\d/.test(det),det.slice(0,300));
+    await p.evaluate(function(){ showScreen('settings'); loadSettingsUI(); });
+    check('Guaranteed Hours is filled with 76',(await p.evaluate(function(){ return document.getElementById('set-guar').value; }))==='76');
+    await p.evaluate(function(){ document.getElementById('set-guar').value='72'; savePaySettings(); });
+    await p.reload(); await wait(1000);
+    await p.evaluate(function(){ showScreen('settings'); loadSettingsUI(); });
+    check('a changed Guaranteed Hours stays after reopening',(await p.evaluate(function(){ return document.getElementById('set-guar').value; }))==='72');
+    check('the pay estimate uses it',(await p.evaluate(function(){ return calcPayProjection(0).baseGross.toFixed(2); }))===(72*70.0042).toFixed(2));
+    check('no page errors',!s.errors.length,s.errors);
+  }finally{ await s.close(); }
+
+  suite('Swaps: recording a swap');
+  s=await session();
+  try{
+    const p=await s.phone('Kim',{firebase:false});
+    await p.evaluate(function(){ showScreen('swaps'); setSwapForm('rec'); document.getElementById('sw-wc').value=fmtDate(addDays(getMonday(today()),14));
+      document.getElementById('sw-received').value='5'; document.getElementById('sw-driver').value='Beau'; saveSwapInline(); });
+    await wait(400);
+    check('the swap is saved',(await p.evaluate(function(){ return S.swaps.length===1&&S.swaps[0].driver==='Beau'&&S.swaps[0].linkReceived===5; })));
+    await p.evaluate(function(){ showScreen('dash'); });
+    check('the Dashboard shows its swap email',/Swap Emails/i.test(await p.evaluate(function(){ return document.getElementById('dash-swap-emails').innerText; })));
+    await p.evaluate(function(){ showScreen('swaps'); toggleBlpSwapSection(); });
+    check('the BLP swap section opens',await p.evaluate(function(){ return document.getElementById('swap-card-blp').style.display!=='none'; }));
+    check('no page errors',!s.errors.length,s.errors);
+  }finally{ await s.close(); }
+
+  suite('Dashboard: What\'s new card and the one-line notice');
+  s=await session();
+  try{
+    const p=await s.phone('Kim',{firebase:false});
+    await p.evaluate(function(){ localStorage.setItem('app_version_seen','2000-01-01'); }); await p.reload(); await wait(1000);
+    check('What\'s new shows after an update',await p.evaluate(function(){ return !!document.querySelector('#whats-new .whats-new'); }));
+    await p.reload(); await wait(1000);
+    check('…and is still there after a refresh',await p.evaluate(function(){ return !!document.querySelector('#whats-new .whats-new'); }));
+    await p.evaluate(function(){ dismissWhatsNew(); }); await p.reload(); await wait(1000);
+    check('…and stays gone once dismissed',await p.evaluate(function(){ return !document.querySelector('#whats-new .whats-new'); }));
+    check('guide notice is one line with Read more',await p.evaluate(function(){ const g=document.querySelector('.guide-notice'); return !!g&&g.getBoundingClientRect().height<50&&/Read more/.test(g.innerText); }));
+    const order=await p.evaluate(function(){ showScreen('settings'); return [...document.querySelectorAll('#screen-settings .settings-section > .settings-section-title')].filter(function(t){ return t.offsetParent; }).map(function(t){ return t.childNodes[0].textContent.trim(); }); });
+    check('Settings starts with Notifications, Family Sync, My Roster Link, Pay Settings',order.slice(0,4).join('|')==='🔔 Notifications|Family Sync|My Roster Link|Pay Settings',order);
+    check('no page errors',!s.errors.length,s.errors);
+  }finally{ await s.close(); }
+
+  suite('Admin: button, screen and signing out');
+  s=await session();
+  try{
+    const kim=await s.phone('Kim',{}), beau=await s.phone('Beau');
+    await kim.evaluate(function(){ localStorage.setItem('admin_google','1'); autoShowAdmin(); }); await wait(400);
+    const vis=function(p,sel){ return p.evaluate(function(sel){ const e=document.querySelector(sel); return !!e&&getComputedStyle(e).display!=='none'; },sel); };
+    check('Kim sees 🛡 Admin instead of Help',await vis(kim,'.admin-pill')&&!(await vis(kim,'.help-pill')));
+    check('others see Help, not Admin',await vis(beau,'.help-pill')&&!(await vis(beau,'.admin-pill')));
+    await kim.evaluate(function(){ openAdminScreen(); }); await wait(400);
+    check('Admin opens on Messages',await kim.evaluate(function(){ return document.querySelector('.screen.active').id==='screen-admin'&&/Messages/.test(document.getElementById('admin-content').innerText); }));
+    await kim.evaluate(function(){ window.confirm=function(){ return true; }; adminSignOut(); }); await wait(300);
+    check('signing out hides the Admin button',!(await vis(kim,'.admin-pill'))&&await vis(kim,'.help-pill'));
+    check('no page errors',!s.errors.length,s.errors);
+  }finally{ await s.close(); }
+};
