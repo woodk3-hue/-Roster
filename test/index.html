@@ -936,6 +936,10 @@ input[type=checkbox].ios-switch:disabled{opacity:.5;cursor:default;}
 .guide-notice b{color:var(--text)}
 .guide-notice .gn-ico{color:var(--accent);font-size:15px;line-height:1.2}
 .guide-notice a{color:var(--accent);font-weight:700;white-space:nowrap}
+.guide-notice.gn-one{align-items:center;padding:7px 12px}
+.guide-notice .gn-line{flex:1;min-width:0;display:flex;gap:8px;align-items:center}
+.guide-notice .gn-txt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guide-notice .gn-line a{flex-shrink:0;margin-left:auto}
 .kofi-top{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45)}
 .kofi-top .kt-txt{flex:1;font-size:12px;line-height:1.4;color:var(--muted)}
 .kofi-top .kt-txt b{color:var(--text)}
@@ -1374,9 +1378,9 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   </div>
 
   <!-- Always shown: the app is a guide, not an official tool (people share it with each other) -->
-  <div class="guide-notice" role="note">
+  <div class="guide-notice gn-one" role="note">
     <span class="gn-ico">⚠</span>
-    <div><b>Guide only. Not an official Queensland Rail or union app.</b> Your posted roster, payslip and the Enterprise Agreement always come first. Pay, rules and times are estimates; check anything important with the Roster Office or your delegate. <a href="#" onclick="openDisclaimer();return false;">Full disclaimer</a></div>
+    <div class="gn-line"><b class="gn-txt">Guide only. Not an official QR or union app.</b><a href="#" onclick="openDisclaimer();return false;">Read more</a></div>
   </div>
   <!-- Backup reminder (shown by updateBackupReminder) -->
   <div id="whats-new"></div>
@@ -1445,15 +1449,6 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="section-label">Alerts <button type="button" class="hb" onclick="openHelp('alerts',event)" aria-label="How to use this">?</button></div>
     <div id="dash-alerts"><div class="empty-state" style="padding:16px;">No alerts — all good! 👍</div></div>
     <div id="dash-rules"></div>
-  </div>
-  <div class="card fb-card" style="margin-top:12px;padding:12px 14px;">
-    <div style="font-size:14px;font-weight:800;margin-bottom:2px;">💬 Help &amp; feedback</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Something not right, or an idea that would make the app better? I read every one, and you can see my replies in My messages.</div>
-    <div style="display:flex;gap:8px;">
-      <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="openFeedback('report')">🐛 Report a problem</button>
-      <button class="btn btn-sm" style="flex:1;padding:10px;" onclick="openFeedback('idea')">💡 Suggest a feature</button>
-    </div>
-    <button class="btn btn-sm" style="width:100%;padding:10px;margin-top:8px;" onclick="openMyMessages()">💬 My messages</button>
   </div>
 </div>
 
@@ -1955,6 +1950,56 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <div class="owner-note" id="settings-owner-note" role="note" style="position:relative;padding-right:34px;">👋 <span class="owner-note-text"></span><button type="button" onclick="hideOwnerNote()" aria-label="Hide this message" style="position:absolute;top:6px;right:6px;background:none;border:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:2px 6px;">×</button></div>
   <div class="kofi-top owner-only"><div class="kt-txt"><b>☕ Enjoying the app?</b><br>Say thanks with a coffee. Optional, the app stays free.</div><button type="button" onclick="openKofi()">☕ Buy me a coffee</button></div>
 
+  <div class="settings-section partner-keep">
+    <div class="settings-section-title">🔔 Notifications <button type="button" class="hb" onclick="openHelp('notifications',event)" aria-label="How to use this">?</button></div>
+    <div id="push-settings"></div>
+  </div>
+
+  <div class="settings-section partner-keep">
+    <div class="settings-section-title">Family Sync <button type="button" class="hb" onclick="openHelp('familysync',event)" aria-label="How to use this">?</button></div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Share your roster with your partner in real time. <a href="#" onclick="openPrivacy(event)" style="color:var(--accent);">What's stored?</a></div>
+    <div style="font-size:11px;color:#fbbf24;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:8px;padding:8px 10px;margin-bottom:10px;">⚠ Sync is the only feature that stores your data online: your roster, swaps, claims, leave and contacts are saved under your sync PIN so your partner can see them. Anyone who knows or guesses the PIN can see it too — use a long PIN that's hard to guess (8+ characters, letters and numbers).</div>
+    <div class="form-group">
+      <label class="form-label">My Role</label>
+      <div style="display:flex;gap:8px;margin-bottom:8px;">
+        <button class="btn" id="role-owner-btn" onclick="setRole('owner')" style="flex:1;">👑 Owner</button>
+        <button class="btn" id="role-partner-btn" onclick="setRole('partner')" style="flex:1;">👀 Person 2</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Sync PIN <span style="font-size:10px;color:var(--muted);">(share with partner)</span></label>
+      <div style="display:flex;gap:8px;">
+        <input type="text" class="form-input" id="sync-pin" placeholder="e.g. BLUE-TRAIN-42" style="flex:1;font-weight:700;letter-spacing:2px;text-transform:uppercase;">
+        <button class="btn btn-accent" onclick="enableSync()">Connect</button>
+      </div>
+    </div>
+    <div id="sync-info" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
+    <div id="sync-name-row" class="form-group" style="display:none;margin-top:10px;">
+      <label class="form-label">Your name</label>
+      <input type="text" class="form-input" id="sync-my-name" maxlength="30" placeholder="e.g. Cat" onchange="saveSyncName(this.value)">
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Shown in notifications when you add an event, e.g. "Cat added an event".</div>
+    </div>
+    <div id="sync-shift-row" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+      <label style="display:flex;gap:10px;align-items:center;cursor:pointer;">
+        <div style="flex:1;"><div style="font-size:14px;font-weight:600;">🚆 Tell Person 2 when a shift changes</div>
+          <div style="font-size:11px;color:var(--muted);">Either of you can change this. It's the same on both phones.</div></div>
+        <input type="checkbox" class="ios-switch" id="sync-shift-on" onchange="setShiftAlert({on:this.checked})">
+      </label>
+      <div id="sync-shift-days-row" style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;">
+        Only for shifts in the next
+        <select class="form-input" id="sync-shift-days" style="width:auto;padding:6px 10px;" onchange="setShiftAlert({days:+this.value})">
+          <option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option><option value="6">6 days</option><option value="7">7 days</option>
+        </select>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px;">Person 2 also needs <b>Settings → 🔔 Notifications</b> turned on, with <b>Shift changes</b> switched on.</div>
+    </div>
+    <button class="btn btn-danger btn-sm" id="sync-disconnect-btn" style="display:none;margin-top:8px;width:100%;" onclick="disableSync()">Disconnect Sync</button>
+    <div class="owner-only" id="partner-section" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">👥 Partner's Roster <button type="button" class="hb" onclick="openHelp('partner',event)" aria-label="How to use this">?</button></div>
+      <div id="partner-box"></div>
+    </div>
+  </div>
+
   <div class="settings-section">
     <div class="settings-section-title">My Roster Link <button type="button" class="hb" onclick="openHelp('mylink',event)" aria-label="How to use this">?</button></div>
     <div class="form-row">
@@ -2056,60 +2101,6 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <button class="btn btn-accent" onclick="savePaySettings()">Save Pay Settings</button>
   </div>
 
-  <div class="settings-section partner-keep">
-    <div class="settings-section-title">Family Sync <button type="button" class="hb" onclick="openHelp('familysync',event)" aria-label="How to use this">?</button></div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Share your roster with your partner in real time. <a href="#" onclick="openPrivacy(event)" style="color:var(--accent);">What's stored?</a></div>
-    <div style="font-size:11px;color:#fbbf24;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:8px;padding:8px 10px;margin-bottom:10px;">⚠ Sync is the only feature that stores your data online: your roster, swaps, claims, leave and contacts are saved under your sync PIN so your partner can see them. Anyone who knows or guesses the PIN can see it too — use a long PIN that's hard to guess (8+ characters, letters and numbers).</div>
-    <div class="form-group">
-      <label class="form-label">My Role</label>
-      <div style="display:flex;gap:8px;margin-bottom:8px;">
-        <button class="btn" id="role-owner-btn" onclick="setRole('owner')" style="flex:1;">👑 Owner</button>
-        <button class="btn" id="role-partner-btn" onclick="setRole('partner')" style="flex:1;">👀 Person 2</button>
-      </div>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Sync PIN <span style="font-size:10px;color:var(--muted);">(share with partner)</span></label>
-      <div style="display:flex;gap:8px;">
-        <input type="text" class="form-input" id="sync-pin" placeholder="e.g. BLUE-TRAIN-42" style="flex:1;font-weight:700;letter-spacing:2px;text-transform:uppercase;">
-        <button class="btn btn-accent" onclick="enableSync()">Connect</button>
-      </div>
-    </div>
-    <div id="sync-info" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
-    <div id="sync-name-row" class="form-group" style="display:none;margin-top:10px;">
-      <label class="form-label">Your name</label>
-      <input type="text" class="form-input" id="sync-my-name" maxlength="30" placeholder="e.g. Cat" onchange="saveSyncName(this.value)">
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Shown in notifications when you add an event, e.g. "Cat added an event".</div>
-    </div>
-    <div id="sync-shift-row" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
-      <label style="display:flex;gap:10px;align-items:center;cursor:pointer;">
-        <div style="flex:1;"><div style="font-size:14px;font-weight:600;">🚆 Tell Person 2 when a shift changes</div>
-          <div style="font-size:11px;color:var(--muted);">Either of you can change this. It's the same on both phones.</div></div>
-        <input type="checkbox" class="ios-switch" id="sync-shift-on" onchange="setShiftAlert({on:this.checked})">
-      </label>
-      <div id="sync-shift-days-row" style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;">
-        Only for shifts in the next
-        <select class="form-input" id="sync-shift-days" style="width:auto;padding:6px 10px;" onchange="setShiftAlert({days:+this.value})">
-          <option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option><option value="6">6 days</option><option value="7">7 days</option>
-        </select>
-      </div>
-      <div style="font-size:11px;color:var(--muted);margin-top:6px;">Person 2 also needs <b>Settings → 🔔 Notifications</b> turned on, with <b>Shift changes</b> switched on.</div>
-    </div>
-    <button class="btn btn-danger btn-sm" id="sync-disconnect-btn" style="display:none;margin-top:8px;width:100%;" onclick="disableSync()">Disconnect Sync</button>
-  </div>
-
-  <div class="settings-section partner-keep">
-    <div class="settings-section-title">Help &amp; Feedback <button type="button" class="hb" onclick="openHelp('report',event)" aria-label="How to use this">?</button></div>
-    <button class="btn btn-accent" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('report')">🐛 Report a problem</button>
-    <button class="btn" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('idea')">💡 Suggest a feature</button>
-    <button class="btn" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openMyMessages()">💬 My messages</button>
-    <button class="btn btn-sm" style="width:100%;" onclick="showA2hs(true)">📲 How to save as an app on your phone</button>
-  </div>
-
-  <div class="settings-section partner-keep">
-    <div class="settings-section-title">🔔 Notifications <button type="button" class="hb" onclick="openHelp('notifications',event)" aria-label="How to use this">?</button></div>
-    <div id="push-settings"></div>
-  </div>
-
   <div class="settings-section">
     <div class="settings-section-title">Leave Balances <button type="button" class="hb" onclick="openHelp('leavebal',event)" aria-label="How to use this">?</button></div>
     <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">Update after each payslip</div>
@@ -2152,9 +2143,12 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <button class="btn" style="width:100%;" onclick="openRules()">📘 Open Rules</button>
   </div>
 
-  <div class="settings-section owner-only" id="partner-section">
-    <div class="settings-section-title">Partner's Roster <button type="button" class="hb" onclick="openHelp('partner',event)" aria-label="How to use this">?</button></div>
-    <div id="partner-box"></div>
+  <div class="settings-section partner-keep">
+    <div class="settings-section-title">Help &amp; Feedback <button type="button" class="hb" onclick="openHelp('report',event)" aria-label="How to use this">?</button></div>
+    <button class="btn btn-accent" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('report')">🐛 Report a problem</button>
+    <button class="btn" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openFeedback('idea')">💡 Suggest a feature</button>
+    <button class="btn" style="width:100%;margin-bottom:8px;padding:12px;" onclick="openMyMessages()">💬 My messages</button>
+    <button class="btn btn-sm" style="width:100%;" onclick="showA2hs(true)">📲 How to save as an app on your phone</button>
   </div>
 
   <div class="partner-only" style="font-size:12px;color:var(--muted);margin:0 0 10px;">You're viewing your partner's roster through Family Sync. Their settings stay on their phone.</div>
