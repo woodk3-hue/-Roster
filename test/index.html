@@ -4239,8 +4239,8 @@ const PUSH_KINDS=[
   {k:'replies',label:'💬 Replies to my messages',sub:'When Kim answers a report or suggestion you sent',ready:true},
   {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Cat added an event · Thu 24 Dec at 11:30 am"',ready:true},
   {k:'shifts',label:'🚆 Family Sync: shift changes',sub:'When the Owner changes a shift coming up soon',ready:true},
-  {k:'swaps',label:'🔄 Swap emails to send',sub:'A reminder when a swap email is due',ready:false},
-  {k:'claims',label:'🧾 Claims to send',sub:'A reminder before the claims cut-off',ready:false}
+  {k:'swaps',label:'🔄 Swap emails to send',sub:'When a swap email can be sent, and the day before it\'s due',ready:true},
+  {k:'claims',label:'🧾 Claims to send',sub:'On the day to hand in an exception sheet, and the day before the cut-off',ready:true}
 ];
 function pushOn(){ return pushFeatureShown()&&localStorage.getItem('push_on')==='1'&&!!pushSubJson(); }
 function pushSubJson(){ try{ return JSON.parse(localStorage.getItem('push_sub')||'null'); }catch(e){ return null; } }
@@ -4275,7 +4275,7 @@ function enablePush(){
       const j=JSON.parse(JSON.stringify(sub));
       localStorage.setItem('push_sub',JSON.stringify({endpoint:j.endpoint,keys:j.keys}));
       localStorage.setItem('push_on','1');
-      syncPushToThreads(); updateSyncPushReg(); renderPushSettings();
+      syncPushToThreads(); updateSyncPushReg(); syncReminders(true); renderPushSettings();
       toast('🔔 Notifications on');
       return pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){ if(r&&r.error) console.warn('test notification:',r); });
     });
@@ -4283,12 +4283,12 @@ function enablePush(){
 }
 function disablePush(){
   localStorage.setItem('push_on','0');
-  syncPushToThreads(); updateSyncPushReg();
+  syncPushToThreads(); updateSyncPushReg(); syncReminders(true);
   try{ navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(sub){ if(sub) sub.unsubscribe(); }).catch(function(){}); }catch(e){}
   localStorage.removeItem('push_sub');
   renderPushSettings(); toast('Notifications off');
 }
-function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); if(k==='events'||k==='shifts') updateSyncPushReg(); if(k==='shifts'&&on&&syncEnabled&&!syncShiftAlert.on) setShiftAlert({on:true}); else if(k==='shifts') renderPushSettings(); }
+function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); if(k==='events'||k==='shifts') updateSyncPushReg(); if(k==='swaps'||k==='claims') syncReminders(); if(k==='shifts'&&on&&syncEnabled&&!syncShiftAlert.on) setShiftAlert({on:true}); else if(k==='shifts') renderPushSettings(); }
 function sendTestPush(){
   if(!pushOn()) return;
   pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){
@@ -4318,6 +4318,54 @@ function notifySyncEvent(a){
   if(!a||!a.date||!syncEnabled||!syncPin||!pushFeatureShown()||onOldHome()) return;
   pushApi({kind:'event',path:syncPath('').replace(/^roster\//,''),fromDevice:getDeviceId(),who:syncDisplayName(),
     date:a.date,time:a.time||'',title:a.title||'',url:pushHomeUrl()+'?day='+a.date}).catch(function(){});
+}
+// ── Timed reminders: swap emails and claims ──
+// The phone works out its own upcoming reminders from the same dates the Dashboard uses and saves
+// them with /api/notify (kind "schedule"). A scheduled GitHub job asks the sender every 15 minutes to
+// send the ones that are due, so they arrive even if the app isn't opened that day.
+function atLocal(ds,h,m){ const d=parseDate(ds); return new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,m||0,0,0).getTime(); }
+function buildReminders(){
+  if(!pushOn()) return [];
+  const prefs=pushPrefs(), now=Date.now(), out=[], home=pushHomeUrl();
+  const CL={meal:'Meal Claim',outdepot:'Out Depot',brought:'Brought Forward',deferred:'Deferred',emergency:'Emergency Working'};
+  if(prefs.swaps){
+    (S.swaps||[]).forEach(function(sw){
+      if(S.swapEmailSent&&S.swapEmailSent[sw.id]) return;
+      let w; try{ w=swapEmailWindow(sw); }catch(e){ return; }
+      const who=(sw.driver?'with '+sw.driver+', ':'')+'W/C '+fmtDDMM(parseDate(sw.wc)), by=swapEmailWhen(w.due);
+      const openAt=atLocal(fmtDate(new Date(w.open)),8,0);
+      if(openAt>now&&openAt<w.due) out.push({at:openAt,title:'🔄 You can send a swap email now',body:'Swap '+who+'. Send by '+by+'.',tag:'swap-'+sw.id,url:home+'?go=swaps'});
+      const dayBefore=w.due-DAY_MS_APP;
+      if(dayBefore>now) out.push({at:dayBefore,title:'🔄 Swap email due tomorrow',body:'Swap '+who+'. Send by '+by+'.',tag:'swap-'+sw.id,url:home+'?go=swaps'});
+    });
+  }
+  if(prefs.claims){
+    const byDay={}, byCut={};
+    (S.claims||[]).forEach(function(c){
+      if(c.submitted||!c.planSub) return;
+      const what=(CL[c.type]||'Claim')+' ('+fmtDDMM(parseDate(c.date))+')';
+      (byDay[c.planSub]=byDay[c.planSub]||[]).push(what);
+      const cut=fmtDate(claimPayFor(c.planSub).cutoff); (byCut[cut]=byCut[cut]||[]).push(what);
+    });
+    Object.keys(byDay).forEach(function(ds){ const at=atLocal(ds,8,0), l=byDay[ds];
+      if(at>now) out.push({at:at,title:'🧾 Hand in '+(l.length>1?l.length+' exception sheets':'your exception sheet')+' today',body:l.join(', '),tag:'claims-'+ds,url:home+'?go=claims'}); });
+    Object.keys(byCut).forEach(function(ds){ const at=atLocal(fmtDate(addDays(parseDate(ds),-1)),18,0), l=byCut[ds];
+      if(at>now) out.push({at:at,title:'🧾 Claims cut-off tomorrow (Sun '+fmtDDMM(parseDate(ds))+')',body:(l.length>1?l.length+' claims':'1 claim')+' still to hand in: '+l.join(', '),tag:'cutoff-'+ds,url:home+'?go=claims'}); });
+  }
+  return out.sort(function(a,b){ return a.at-b.at; }).slice(0,30);
+}
+const DAY_MS_APP=86400000;
+let reminderTimer=null;
+function scheduleReminderSync(){ clearTimeout(reminderTimer); reminderTimer=setTimeout(syncReminders,8000); }
+function syncReminders(force){
+  if(!pushFeatureShown()||onOldHome()) return;
+  const items=buildReminders(), sub=pushSubJson();
+  const hash=JSON.stringify(items)+(sub?sub.endpoint:'');
+  if(!force&&hash===localStorage.getItem('rem_hash')) return;
+  if(!items.length&&!localStorage.getItem('rem_hash')) return;
+  pushApi({kind:'schedule',device:getDeviceId(),sub:sub,items:items}).then(function(r){
+    if(r&&r.ok) localStorage.setItem('rem_hash',items.length?hash:'');
+  }).catch(function(){});
 }
 // ── Family Sync: shift changes ──
 // Shared setting at roster/<PIN>/shiftAlert = {on, days}; either person can change it.
@@ -4409,11 +4457,14 @@ function renderPushSettings(){
 // Tapping a notification opens the app at the right place (?msgs=<conversation>)
 function openFromNotificationUrl(url){
   try{ const q=new URL(url,location.href).searchParams, id=q.get('msgs'), day=q.get('day');
-    if(id) openMyMessages(id); else if(/^\d{4}-\d{2}-\d{2}$/.test(day||'')) openDayFromDash(day); }catch(e){}
+    const go=q.get('go');
+    if(id) openMyMessages(id); else if(/^\d{4}-\d{2}-\d{2}$/.test(day||'')) openDayFromDash(day);
+    else if(go==='swaps'||go==='claims') showScreen(go); }catch(e){}
 }
 if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',function(e){ if(e.data&&e.data.type==='open-url') openFromNotificationUrl(e.data.url); });
 window.addEventListener('load',function(){
-  if(/[?&](msgs|day)=/.test(location.search)) setTimeout(function(){ openFromNotificationUrl(location.href); try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} },1200);
+  if(localStorage.getItem('push_on')==='1') setTimeout(syncReminders,5000);
+  if(/[?&](msgs|day|go)=/.test(location.search)) setTimeout(function(){ openFromNotificationUrl(location.href); try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} },1200);
 });
 function sendFeedback(kind,msg,done){
   if(!initFirebase()){ sendFailed({code:'offline'}); return; }
@@ -4927,6 +4978,7 @@ function saveState(){
   }
   fridgeSyncSoon();
   acctSyncSoon();
+  if(typeof scheduleReminderSync==='function'&&localStorage.getItem('push_on')==='1') scheduleReminderSync();
 }
 
 // ═══════════════════════════════════════════════════════════

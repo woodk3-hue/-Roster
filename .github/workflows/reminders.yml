@@ -1,0 +1,19 @@
+# Every 15 minutes, asks the app's notification sender (functions/api/notify.js on Cloudflare) to send
+# any swap-email or claim reminders whose time has come. It only sends what is due, so an extra
+# or late run does no harm. GitHub can start scheduled runs a few minutes late.
+name: Send due reminders
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send due reminders
+        run: |
+          curl -sS -m 90 -X POST https://myshiftroster.app/api/notify \
+            -H 'content-type: application/json' -d '{"kind":"due"}' || true
+          echo

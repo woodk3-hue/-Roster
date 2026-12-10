@@ -14,6 +14,10 @@
 //  - kind "shift": Family Sync. "Kim changed a shift · Fri 12 Dec: now 05:30–14:00 (was RDO)", to
 //    Person 2's phones on that PIN, only while the PIN's shared switch (roster/<PIN>/shiftAlert) is
 //    on and only for shifts within its number of days (Brisbane time).
+//  - kind "schedule": a phone saves its own upcoming reminders (swap emails, claims) in the
+//    Cloudflare KV store bound as REMINDERS, under its device id. Empty list = delete.
+//  - kind "due": sends the reminders whose time has come and removes them. Called every 15
+//    minutes by .github/workflows/reminders.yml. Safe to call any time: it only sends what's due.
 
 const VAPID_PUBLIC_KEY='BDQOMuxfZzAe8GKh6VOJiVe8YMrnPhiZCBRcWLzuQ9jjdtBMuWlURlPfl7okZntGv5TX6m1oAKfjw-3L67ILrWo';
 const OWNER_UID='9IlkXE87AcMpG1pzLQc6yEhnWG02';
@@ -93,6 +97,47 @@ async function sendOne(sub,msg,env){
   return res.status;
 }
 
+// Timed reminders (swap emails, claims), kept per device in KV
+const DAY_MS=86400000;
+function validDevice(d){ return typeof d==='string'&&/^[A-Za-z0-9_-]{6,64}$/.test(d); }
+async function saveSchedule(req,env){
+  if(!env.REMINDERS) return json({error:'no-store'},503);
+  if(!validDevice(req.device)) return json({error:'bad-device'},400);
+  const key='r:'+req.device, now=Date.now();
+  const items=(Array.isArray(req.items)?req.items:[]).slice(0,30).map(function(it){
+    return {at:+it.at,title:short(it.title,80),body:short(it.body,200),tag:short(it.tag,60),url:short(it.url,300)};
+  }).filter(function(it){ return it.at>now-3600000&&it.at<now+90*DAY_MS&&it.title; }).sort(function(a,b){ return a.at-b.at; });
+  if(!items.length){ await env.REMINDERS.delete(key); return json({ok:true,saved:0}); }
+  const sub=cleanSub(req.sub); if(!sub) return json({error:'bad-subscription'},400);
+  items.forEach(function(it){ if(it.url&&!/^https:\/\/(myshiftroster\.app|woodk3-hue\.github\.io)\//.test(it.url)) it.url=''; });
+  await env.REMINDERS.put(key,JSON.stringify({sub:sub,items:items}),{metadata:{next:items[0].at},expirationTtl:Math.ceil((items[items.length-1].at-now)/1000)+7*86400});
+  return json({ok:true,saved:items.length});
+}
+async function sendDue(env){
+  if(!env.REMINDERS) return json({ok:false,why:'no-store'});
+  const now=Date.now(); let cursor, sent=0, checked=0;
+  do{
+    const page=await env.REMINDERS.list({prefix:'r:',cursor:cursor});
+    for(const k of page.keys){
+      checked++;
+      if(!k.metadata||!(k.metadata.next<=now)) continue;
+      const rec=await env.REMINDERS.get(k.name,'json'); if(!rec||!rec.items){ await env.REMINDERS.delete(k.name); continue; }
+      const due=rec.items.filter(function(it){ return it.at<=now; }), rest=rec.items.filter(function(it){ return it.at>now; });
+      // Save first, so a second run at the same moment can't send the same reminder twice
+      if(rest.length) await env.REMINDERS.put(k.name,JSON.stringify({sub:rec.sub,items:rest}),{metadata:{next:rest[0].at},expirationTtl:Math.ceil((rest[rest.length-1].at-now)/1000)+7*86400});
+      else await env.REMINDERS.delete(k.name);
+      for(const it of due){
+        if(it.at<now-36*3600000) continue;   // too old to be useful
+        const st=await sendOne(rec.sub,{title:it.title,body:it.body,url:it.url,tag:it.tag},env).catch(function(){ return 0; });
+        if(st===404||st===410){ await env.REMINDERS.delete(k.name); break; }
+        if(st>=200&&st<300) sent++;
+      }
+    }
+    cursor=page.list_complete?null:page.cursor;
+  }while(cursor);
+  return json({ok:true,checked:checked,sent:sent});
+}
+
 // Family Sync: tell Person 2 that the Owner changed a shift coming up soon
 function brisbaneToday(){ const d=new Date(Date.now()+10*3600*1000); return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()); }
 async function sendShift(req,env){
@@ -151,6 +196,8 @@ export async function onRequestPost(context){
   let req; try{ req=await context.request.json(); }catch(e){ return json({error:'bad-request'},400); }
   if(req&&req.kind==='event') return sendEvent(req,env);
   if(req&&req.kind==='shift') return sendShift(req,env);
+  if(req&&req.kind==='schedule') return saveSchedule(req,env);
+  if(req&&req.kind==='due') return sendDue(env);
   const sub=cleanSub(req.sub); if(!sub) return json({error:'bad-subscription'},400);
   let msg;
   if(req.kind==='test'){
