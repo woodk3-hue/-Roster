@@ -34,10 +34,13 @@ https://woodk3-hue.github.io/-Roster/ . Real people use the root copy every day.
   `/test/`). People are moving there from the GitHub address with the Dashboard move card
   (`MOVE_PHASE` in `index.html`). Every merge to `main` updates both addresses.
 
-## Notifications (in progress)
+## Notifications (live since 2026-12-10)
 
-- Phone notifications (web push) are built in `test/` and sent by `functions/api/notify.js` (Cloudflare
-  Pages Function; private key is the Cloudflare secret `VAPID_PRIVATE_KEY`, never in the code).
-- The real app hides Settings → Notifications while `PUSH_LIVE=false` in `index.html`. When the owner
-  wants them live: set `PUSH_LIVE=true`, copy `test/sw.js` → `sw.js` (it has the push handlers and uses
-  `badge-96.png`), bump the cache number, and release with the banner.
+- Optional phone notifications (web push): replies to messages, Family Sync events and shift changes,
+  and timed reminders (swap emails, claims). Sent by `functions/api/notify.js` (Cloudflare Pages
+  Function). Its private key is the Cloudflare secret `VAPID_PRIVATE_KEY`, never in the code.
+- Timed reminders are stored in the Cloudflare KV namespace `shiftroster-reminders`, bound to the Pages
+  project as `REMINDERS`. `.github/workflows/reminders.yml` calls the sender every 15 minutes.
+- `PUSH_LIVE` in `index.html` must stay `true`; `sw.js` holds the push handlers and uses `badge-96.png`.
+- Settings → About, privacy & disclaimer lists what is stored where. Keep it accurate when adding
+  anything that stores data online.
