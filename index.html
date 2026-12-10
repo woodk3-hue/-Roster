@@ -1093,6 +1093,7 @@ body.partner-view .owner-only{display:none !important;}
 body.partner-view #screen-settings .settings-section:not(.partner-keep){display:none !important;}
 .partner-only{display:none;}
 body.partner-view .partner-only{display:block;}
+body.partner-view .kofi-top.partner-only{display:flex;}
 /* Person 2 (Family Sync): just events and shift times (no BLP pick-up, CBO, rule or claim extras) */
 body.p2-own .p2x, body.p2-own .rule-box{display:none !important;}
 
@@ -1976,8 +1977,8 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div id="sync-info" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
     <div id="sync-name-row" class="form-group" style="display:none;margin-top:10px;">
       <label class="form-label">Your name</label>
-      <input type="text" class="form-input" id="sync-my-name" maxlength="30" placeholder="e.g. Cat" onchange="saveSyncName(this.value)">
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Shown in notifications when you add an event, e.g. "Cat added an event".</div>
+      <input type="text" class="form-input" id="sync-my-name" maxlength="30" placeholder="e.g. Alex" onchange="saveSyncName(this.value)">
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Shown in notifications when you add an event, e.g. "Alex added an event".</div>
     </div>
     <div id="sync-shift-row" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
       <label style="display:flex;gap:10px;align-items:center;cursor:pointer;">
@@ -2169,7 +2170,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <p style="margin:0 0 4px;"><b style="color:var(--text);">Only if you use a feature:</b></p>
       <ul style="margin:0 0 8px;padding-left:18px;">
         <li><b>💬 Messages</b> (Report a problem / Suggest a feature): your message, any replies, the name you set in the app, which screen you were on, a short description of your phone and browser, and the times. Stored online (Google Firebase) so the app's maker can read and reply. Kept until the maker deletes it.</li>
-        <li><b>🔄 Family Sync</b>: the Owner's roster and what it shares (shifts, swaps, leave, events, claims) is stored online under your sync PIN, so Person 2 can see it. Only someone with the PIN can reach it. If notifications are on, it also holds each phone's notification code, the name you chose (e.g. "Cat") and your notification switches. Disconnect and choose delete to remove it.</li>
+        <li><b>🔄 Family Sync</b>: the Owner's roster and what it shares (shifts, swaps, leave, events, claims) is stored online under your sync PIN, so Person 2 can see it. Only someone with the PIN can reach it. If notifications are on, it also holds each phone's notification code, the name you chose (e.g. "Alex") and your notification switches. Disconnect and choose delete to remove it.</li>
         <li><b>🔔 Notifications</b>: your phone gets an anonymous notification code. It has no name, number or email in it, and it only works with the app's private key. Turning notifications off removes it.</li>
         <li><b>⏰ Reminders</b> (swap emails, claims): your upcoming reminder times and short wording, with no names or claim details (e.g. "Swap email due tomorrow, W/C 28/12"). Stored online (Cloudflare) only until each one is sent, then deleted.</li>
       </ul>
@@ -2196,6 +2197,9 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="settings-section-title">Danger Zone</div>
     <button class="btn btn-danger" onclick="clearAllData()">Clear All Data</button>
   </div>
+
+  <!-- Person 2 (Family Sync): the coffee card sits at the bottom of their Settings -->
+  <div class="kofi-top partner-only" style="margin-top:12px;"><div class="kt-txt"><b>☕ Enjoying the app?</b><br>Say thanks with a coffee. Optional, the app stays free.</div><button type="button" onclick="openKofi()">☕ Buy me a coffee</button></div>
 
   <!-- ADMIN SECTION — hidden tap trigger -->
   <div id="admin-trigger" onclick="handleAdminTap()" style="text-align:center;padding:8px;cursor:pointer;user-select:none;">
@@ -4153,7 +4157,8 @@ function fmtThreadTs(ts){ if(!ts) return ''; const d=new Date(ts); if(isNaN(d)) 
 // The reply bar at the bottom of a chat: a growing text box and a round green send button
 function chatBarHtml(taId,placeholder,onSend){
   return '<div class="chat-bar"><textarea class="chat-input" id="'+taId+'" rows="1" placeholder="'+escHtml(placeholder)+'" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight,120)+\'px\'"></textarea>'+
-    '<button type="button" class="chat-send" aria-label="Send" onclick="'+onSend+'">↑</button></div>';
+    '<button type="button" class="chat-send" aria-label="Send" onclick="'+onSend+'">'+
+      '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="transform:rotate(-90deg);margin-bottom:1px;"><path fill="#fff" d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg></button></div>';
 }
 // For Kim only: has the person opened the conversation since her last message?
 function threadSeenByUser(r){ const ms=threadMsgs(r), last=ms[ms.length-1]; if(!last||last.from!=='kim') return null; return (r.seenUserTs&&r.seenUserTs>=(last.ts||''))?r.seenUserTs:false; }
@@ -4258,7 +4263,7 @@ const PUSH_LIVE=true;
 function pushFeatureShown(){ return !!window.IS_TEST_BUILD||PUSH_LIVE; }
 const PUSH_KINDS=[
   {k:'replies',label:'💬 Replies to my messages',sub:'When Kim answers a report or suggestion you sent',ready:true},
-  {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Cat added an event · Thu 24 Dec at 11:30 am"',ready:true},
+  {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Alex added an event · Thu 24 Dec at 11:30 am"',ready:true},
   {k:'shifts',label:'🚆 Family Sync: shift changes',sub:'When the Owner changes a shift coming up soon',ready:true},
   {k:'swaps',label:'🔄 Swap emails to send',sub:'When a swap email can be sent, and the day before it\'s due',ready:true},
   {k:'claims',label:'🧾 Claims to send',sub:'On the day to hand in an exception sheet, and the day before the cut-off',ready:true}
