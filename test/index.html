@@ -889,6 +889,14 @@ body.day-mode .rest-next.short,.day-mode .rest-next.short{color:#b91c1c;}
 }
 body.day-mode .toast{background:rgba(240,242,248,0.96);border-color:var(--border);}
 .toast.show{opacity:1;}
+/* Chat reply bar, kept at the bottom like a texting app */
+.chat-bar{position:sticky;bottom:0;z-index:3;display:flex;gap:8px;align-items:flex-end;margin:10px -4px 0;padding:8px 4px;background:var(--bg2);border-top:1px solid var(--border);}
+.modal .chat-bar{bottom:calc(-20px - env(safe-area-inset-bottom,0px));margin:10px -16px calc(-20px - env(safe-area-inset-bottom,0px));padding:8px 16px calc(28px + env(safe-area-inset-bottom,0px));}
+#admin-content .chat-bar{bottom:0;border-radius:14px;border:1px solid var(--border);}
+.chat-input{flex:1;resize:none;min-height:40px;max-height:120px;border-radius:20px;padding:9px 14px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font:inherit;font-size:16px;line-height:1.3;outline:none;}
+.chat-input:focus{border-color:#0A84FF;}
+.chat-send{width:40px;height:40px;border-radius:50%;flex-shrink:0;background:#34C759;border:none;color:#fff;font-size:20px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.chat-send:active{transform:scale(.94);}
 .toast.warn{white-space:normal;width:max-content;max-width:calc(100% - 32px);text-align:center;border-color:#ef4444;color:#fff;background:rgba(127,29,29,0.96);}
 
 /* ── EMPTY STATE ── */
@@ -3951,15 +3959,17 @@ function adminOpenThread(id,kind){
     const done=threadStatus(r)==='done';
     el.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><a href="#" onclick="adminShowErrors(\''+(kind||'')+'\');return false;" style="color:var(--accent);font-size:13px;">‹ Messages</a>'+
       '<b style="flex:1;font-size:14px;">'+escHtml(r.user||'Someone')+'</b><span style="font-size:10px;color:var(--muted);">'+escHtml(r.type==='Suggestion'?'💡 Suggestion':'🐛 Report')+' · '+escHtml(r.screen||'')+'</span></div>'+
-      threadBubblesHtml(r,'kim')+
-      '<textarea class="form-textarea" id="admin-reply" placeholder="Reply to '+escHtml(r.user||'them')+'…" style="min-height:70px;margin-top:8px;"></textarea>'+
-      '<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">'+
-        '<button class="btn btn-accent btn-sm" style="flex:1;background:#34C759;border-color:#34C759;color:#fff;" onclick="adminReplyThread(\''+id+'\',\''+(kind||'')+'\',false)">📨 Send reply</button>'+
-        (done?'<button class="btn btn-sm" onclick="adminSetThreadStatus(\''+id+'\',\''+(kind||'')+'\',\'open\')">↩ Reopen</button>'
-             :'<button class="btn btn-sm" onclick="adminReplyThread(\''+id+'\',\''+(kind||'')+'\',true)">✓ '+(r.type==='Suggestion'?'Done':'Fixed')+'</button>')+
+      '<div style="display:flex;gap:6px;margin-bottom:10px;">'+
+        (done?'<button class="btn btn-sm" style="flex:1;" onclick="adminSetThreadStatus(\''+id+'\',\''+(kind||'')+'\',\'open\')">↩ Reopen</button>'
+             :'<button class="btn btn-sm" style="flex:1;" onclick="adminReplyThread(\''+id+'\',\''+(kind||'')+'\',true)">✓ Mark '+(r.type==='Suggestion'?'Done':'Fixed')+'</button>')+
         '<button class="btn btn-sm" style="color:#ef4444;" onclick="adminDeleteThread(\''+id+'\',\''+(kind||'')+'\')">Delete</button></div>'+
-      '<div style="font-size:10px;color:var(--muted);margin-top:4px;">They see your reply on their Dashboard and in My messages, and can reply back. ✓ '+(r.type==='Suggestion'?'Done':'Fixed')+' sends what you typed (if anything) and moves it to Done; it stays on record.</div>'+
-      (r.deviceId?'':'<div style="font-size:10px;color:#f59e0b;margin-top:4px;">Sent before replies were added, so they won\'t see a reply.</div>');
+      threadBubblesHtml(r,'kim')+
+      (r.deviceId?'':'<div style="font-size:10px;color:#f59e0b;margin-top:8px;">Sent before replies were added, so they won\'t see a reply.</div>')+
+      chatBarHtml('admin-reply','Message '+(r.user||'them')+'…','adminReplyThread(\''+id+'\',\''+(kind||'')+'\',false)');
+    // Open at the newest message, with the reply bar in view
+    setTimeout(function(){ const bar=el.querySelector('.chat-bar'), sc=el.closest('.screen'); if(!bar||!sc) return;
+      const nav=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-height'))||64;
+      sc.scrollTop+=el.getBoundingClientRect().bottom-(sc.getBoundingClientRect().bottom-nav-8); },30);
   });
 }
 // Sending with a clear "Unable to send" if there is no signal. Firebase holds writes made offline
@@ -4021,6 +4031,11 @@ function threadLast(r){ const m=threadMsgs(r); return r.lastTs||m[m.length-1].ts
 function threadStatus(r){ return r.status||(r.fixed?'done':'open'); }
 function threadUnreadKim(r){ return r.unreadKim===true||(!r.seenByKim&&threadStatus(r)!=='done'&&!r.msgs&&!r.fixed); }
 function fmtThreadTs(ts){ if(!ts) return ''; const d=new Date(ts); if(isNaN(d)) return ''; return (fmtDate(d)===fmtDate(today())?'':fmtDDMM(d)+' ')+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'}); }
+// The reply bar at the bottom of a chat: a growing text box and a round green send button
+function chatBarHtml(taId,placeholder,onSend){
+  return '<div class="chat-bar"><textarea class="chat-input" id="'+taId+'" rows="1" placeholder="'+escHtml(placeholder)+'" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight,120)+\'px\'"></textarea>'+
+    '<button type="button" class="chat-send" aria-label="Send" onclick="'+onSend+'">↑</button></div>';
+}
 // For Kim only: has the person opened the conversation since her last message?
 function threadSeenByUser(r){ const ms=threadMsgs(r), last=ms[ms.length-1]; if(!last||last.from!=='kim') return null; return (r.seenUserTs&&r.seenUserTs>=(last.ts||''))?r.seenUserTs:false; }
 function threadBubblesHtml(r,me){
@@ -4076,8 +4091,8 @@ function openMyThread(id){
   r.unreadUser=null; try{ localStorage.setItem('seen_reply_'+id,'1'); }catch(e){}
   document.getElementById('msgs-title').textContent=r.type==='Suggestion'?'💡 Your suggestion':'🐛 Your report';
   document.getElementById('msgs-body').innerHTML='<a href="#" onclick="renderMyThreadList();return false;" style="color:var(--accent);font-size:13px;">‹ All messages</a><div style="margin-top:8px;">'+threadBubblesHtml(r,'user')+'</div>'+
-    '<textarea class="form-textarea" id="my-reply" placeholder="Reply to Kim…" style="min-height:70px;margin-top:10px;"></textarea>'+
-    '<button class="btn btn-accent btn-sm" style="width:100%;margin-top:6px;background:#34C759;border-color:#34C759;color:#fff;" onclick="sendMyReply(\''+id+'\')">📨 Send</button>';
+    chatBarHtml('my-reply','Message Kim…','sendMyReply(\''+id+'\')');
+  const m=document.querySelector('#msgs-modal .modal'); if(m) setTimeout(function(){ m.scrollTop=m.scrollHeight; },30);
 }
 function sendMyReply(id){
   const ta=document.getElementById('my-reply'), text=(ta?ta.value:'').trim(); if(!text){ toast('Type a message first'); return; }
