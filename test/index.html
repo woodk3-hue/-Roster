@@ -4303,12 +4303,13 @@ function enablePush(){
       localStorage.setItem('push_on','1');
       syncPushToThreads(); updateSyncPushReg(); syncReminders(true); renderPushSettings();
       toast('🔔 Notifications on');
-      return pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){ if(r&&r.error) console.warn('test notification:',r); });
+      return pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){ if(r&&r.error) console.warn('test notification:',r); else { localStorage.setItem('push_test_done','1'); renderPushSettings(); } });
     });
   }).catch(function(e){ console.warn(e); pushLastError=isBraveBrowser()?'brave':'failed'; toast('Couldn\'t turn on notifications'); renderPushSettings(); });
 }
 function disablePush(){
   localStorage.setItem('push_on','0');
+  localStorage.removeItem('push_test_done');
   syncPushToThreads(); updateSyncPushReg(); syncReminders(true);
   try{ navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(sub){ if(sub) sub.unsubscribe(); }).catch(function(){}); }catch(e){}
   localStorage.removeItem('push_sub');
@@ -4318,7 +4319,7 @@ function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem
 function sendTestPush(){
   if(!pushOn()) return;
   pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){
-    if(r&&r.ok) toast('Test sent. It should pop up in a few seconds');
+    if(r&&r.ok){ toast('Test sent. It should pop up in a few seconds'); localStorage.setItem('push_test_done','1'); renderPushSettings(); }
     else if(r&&r.gone){ localStorage.setItem('push_on','0'); renderPushSettings(); toast('This device stopped notifications. Turn them on again.'); }
     else sendFailed({code:(r&&r.error)||'offline'});
   }).catch(function(){ sendFailed({code:'offline'}); });
@@ -4385,7 +4386,8 @@ function buildReminders(){
 }
 function testTimedReminder(){
   localStorage.setItem('rem_test_at',String(Date.now()+60000));
-  syncReminders(true);
+  localStorage.setItem('rem_test_done','1');
+  syncReminders(true); renderPushSettings();
   toast('Test reminder set. It should arrive within about 15 minutes');
 }
 const DAY_MS_APP=86400000;
@@ -4485,8 +4487,10 @@ function renderPushSettings(){
       '<input type="checkbox" class="ios-switch" '+(x.ready&&prefs[x.k]?'checked ':'')+(x.ready?'':'disabled ')+'onchange="setPushPref(\''+x.k+'\',this.checked)"></label>'+
       (x.k==='shifts'&&syncEnabled&&prefs.shifts?shiftDaysPickerHtml():'');
   }).join('');
-  h+='<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-sm" style="flex:1;" onclick="sendTestPush()">Send a test</button><button class="btn btn-sm" style="flex:1;" onclick="disablePush()">Turn off</button></div>'+
-    '<button class="btn btn-sm" style="width:100%;margin-top:8px;" onclick="testTimedReminder()">⏰ Test a timed reminder (arrives within 15 min)</button>';
+  // The test buttons are one-off: each goes away once it has been used
+  const testDone=localStorage.getItem('push_test_done')==='1', remDone=localStorage.getItem('rem_test_done')==='1';
+  h+='<div style="display:flex;gap:8px;margin-top:10px;">'+(testDone?'':'<button class="btn btn-sm" style="flex:1;" onclick="sendTestPush()">Send a test</button>')+'<button class="btn btn-sm" style="flex:1;" onclick="disablePush()">Turn off notifications</button></div>'+
+    (remDone?'':'<button class="btn btn-sm" style="width:100%;margin-top:8px;" onclick="testTimedReminder()">⏰ Test a timed reminder (arrives within 15 min)</button>');
   el.innerHTML=h;
 }
 // Tapping a notification opens the app at the right place (?msgs=<conversation>)
