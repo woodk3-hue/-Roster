@@ -15,7 +15,8 @@
 //    Person 2's phones on that PIN, only while the PIN's shared switch (roster/<PIN>/shiftAlert) is
 //    on and only for shifts within its number of days (Brisbane time).
 //  - kind "schedule": a phone saves its own upcoming reminders (swap emails, claims) in the
-//    Cloudflare KV store bound as REMINDERS, under its device id. Empty list = delete.
+//    Cloudflare KV store bound as REMINDERS (namespace shiftroster-reminders, set up in the
+//    project's Settings → Bindings), under its device id. Empty list = delete.
 //  - kind "due": sends the reminders whose time has come and removes them. Called every 15
 //    minutes by .github/workflows/reminders.yml. Safe to call any time: it only sends what's due.
 
