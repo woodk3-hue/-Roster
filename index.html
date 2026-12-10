@@ -11905,9 +11905,9 @@ function toast(msg){
 });
 
 // ═══════════════════════════════════════════════════════════
-// WHAT'S NEW — shown once after an update. Update APP_VERSION and the list with each release.
+// WHAT'S NEW — shown after an update until dismissed (✕ or Got it). Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-12-10';
+const APP_VERSION='2026-12-11';
 const WHATS_NEW_TITLE='🎉 Notifications are now here!';
 const WHATS_NEW=[
   '🔔 New: optional notifications. Turn them on in Settings → 🔔 Notifications and choose what you get. Nothing is sent unless you turn it on, and you can turn it off any time.',
@@ -11978,13 +11978,18 @@ applyOwnerNoteHidden();
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
 const WHATS_NEW_ATTENTION='Notifications only work on myshiftroster.app. If you\'re still on the old address, please move your data from the Dashboard (it takes about a minute).';
+function dismissWhatsNew(){
+  try{ localStorage.setItem('app_version_seen',APP_VERSION); }catch(e){}
+  const el=document.getElementById('whats-new'); if(el) el.innerHTML='';
+}
 function showWhatsNew(){
   let seen=''; try{ seen=localStorage.getItem('app_version_seen')||''; }catch(e){}
   if(seen===APP_VERSION) return;
-  try{ localStorage.setItem('app_version_seen',APP_VERSION); }catch(e){}
-  if(!seen&&!S.anchorLink) return; // a brand-new install doesn't need the update notes
+  // A brand-new install doesn't need the update notes
+  if(!seen&&!S.anchorLink){ try{ localStorage.setItem('app_version_seen',APP_VERSION); }catch(e){} return; }
+  // Otherwise the card stays on the Dashboard (even after a refresh) until it's dismissed
   const el=document.getElementById('whats-new'); if(!el) return;
-  el.innerHTML='<div class="card whats-new"><div style="display:flex;align-items:center;margin-bottom:6px;"><b style="font-size:16px;">'+escHtml(WHATS_NEW_TITLE||'✨ What\'s new in this update')+'</b><button onclick="document.getElementById(\'whats-new\').innerHTML=\'\'" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;">×</button></div>'+
+  el.innerHTML='<div class="card whats-new"><div style="display:flex;align-items:center;margin-bottom:6px;"><b style="font-size:16px;">'+escHtml(WHATS_NEW_TITLE||'✨ What\'s new in this update')+'</b><button onclick="dismissWhatsNew()" aria-label="Dismiss" style="margin-left:auto;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;">×</button></div>'+
     (WHATS_NEW_ATTENTION?'<div class="whats-new-attn">⚠️ '+escHtml(WHATS_NEW_ATTENTION)+'</div>':'')+
     (WHATS_NEW_NOTE?'<div style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.4);font-size:13px;line-height:1.5;">👋 '+escHtml(WHATS_NEW_NOTE)+'</div>':'')+
     '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.5;">'+WHATS_NEW.slice(0,2).map(function(x){ return '<li>'+escHtml(x)+'</li>'; }).join('')+'</ul>'+
@@ -11995,7 +12000,8 @@ function showWhatsNew(){
     '<div style="margin-top:12px;font-size:13px;font-weight:800;">Remember to back up regularly or risk losing your data.</div>'+
     '<div style="margin-top:6px;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.45);font-size:12.5px;line-height:1.45;">'+
       '<b>💾 Back up now, or you could lose your data.</b> Your roster, swaps, claims and settings are saved only on this phone. A new phone, deleting the app or clearing your browser wipes them. Save a backup file somewhere safe (email it to yourself or put it in Files / Google Drive).'+
-      '<button class="btn btn-accent btn-sm" style="width:100%;margin-top:8px;" onclick="exportBackup()">⬇ Back Up Now</button></div></details></div>';
+      '<button class="btn btn-accent btn-sm" style="width:100%;margin-top:8px;" onclick="exportBackup()">⬇ Back Up Now</button></div></details>'+
+    '<button class="btn btn-sm" style="width:100%;margin-top:10px;" onclick="dismissWhatsNew()">Got it ✓</button></div>';
 }
 
 // ═══════════════════════════════════════════════════════════
