@@ -1831,11 +1831,15 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <!-- Three separate import buttons — each hardcoded to its tab -->
   <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;">
     <button class="btn btn-sm" onclick="document.getElementById('csv-guards').click()">⬆ Import Guards</button>
-    <input type="file" id="csv-guards" accept=".csv,.pdf" style="display:none" onchange="importContactsToSection(this,'guards')">
+    <input type="file" id="csv-guards" accept=".csv,.xlsx,.xls,.pdf" style="display:none" onchange="importContactsToSection(this,'guards')">
     <button class="btn btn-sm" onclick="document.getElementById('csv-drivers').click()">⬆ Import Drivers</button>
-    <input type="file" id="csv-drivers" accept=".csv,.pdf" style="display:none" onchange="importContactsToSection(this,'drivers')">
+    <input type="file" id="csv-drivers" accept=".csv,.xlsx,.xls,.pdf" style="display:none" onchange="importContactsToSection(this,'drivers')">
     <button class="btn btn-sm" onclick="document.getElementById('csv-qr').click()">⬆ Import QR Nos</button>
-    <input type="file" id="csv-qr" accept=".csv,.pdf" style="display:none" onchange="importContactsToSection(this,'qr')">
+    <input type="file" id="csv-qr" accept=".csv,.xlsx,.xls,.pdf" style="display:none" onchange="importContactsToSection(this,'qr')">
+  </div>
+  <div style="font-size:11px;color:var(--muted);margin:-6px 0 12px;line-height:1.45;">
+    Import an <b>Excel</b> or <b>CSV</b> file with a <b>name and phone number on each row</b> (e.g. <i>Mayne Control · 07 3000 0000</i>), or a PDF contact list with the name and number on the same line. Importing again won't make duplicates, and changed numbers are updated.
+    <a href="#" onclick="downloadContactsTemplate();return false;" style="color:var(--accent);font-weight:700;white-space:nowrap;">📄 Download a template</a>
   </div>
 
   <div class="search-bar">
@@ -10735,11 +10739,14 @@ function importContactsToSection(input, section){
     toast(labels[section]+': '+r.added+' added'+(r.updated?', '+r.updated+' numbers updated':'')+(r.same?', '+r.same+' already there':''));
   };
   file.arrayBuffer().then(function(buf){
+    const u=new Uint8Array(buf.slice(0,8));
+    const isXlsx=/\.xlsx?$/i.test(file.name||'')||(u[0]===0x50&&u[1]===0x4B)||(u[0]===0xD0&&u[1]===0xCF);
+    if(isXlsx){ toast('Reading Excel file…'); return readContactsXlsx(buf).then(finish); }
     if(!looksLikePdf(file,buf)) return readContactsText();
     toast('Reading contact list…');
     return readContactsPDF(buf).then(finish);
   }).catch(function(e){
-    input.value=''; toast('Could not read that PDF: '+(e&&e.message||'the PDF reader couldn\'t download — check your signal'));
+    input.value=''; toast('Could not read that file: '+(e&&e.message||'the reader couldn\'t download — check your signal'));
   });
   return;
   function readContactsText(){
@@ -10747,20 +10754,49 @@ function importContactsToSection(input, section){
   r.onload=function(e){
     const lines=e.target.result.split('\n').filter(function(l){ return l.trim(); });
     if(!lines.length){ input.value=''; toast('File is empty'); return; }
-    // Skip header row if first cell looks like a label
-    const firstCell=(lines[0].split(',')[0]||'').replace(/"/g,'').trim().toLowerCase();
-    const isHeader=['name','full name','contact','guard','driver','number','phone'].includes(firstCell);
+    // Skip a header row; each row: the phone is the cell that looks like a number, the name is the rest
+    const sep=lines[0].indexOf('\t')>=0&&lines[0].indexOf(',')<0?'\t':(lines[0].split(';').length>lines[0].split(',').length?';':',');
+    const rows=lines.map(function(l){ return l.replace(/\r$/,'').split(sep); });
     const list=[];
-    (isHeader?lines.slice(1):lines).forEach(function(line){
-      const cols=line.split(',').map(function(c){ return c.replace(/^"|"$/g,'').trim(); });
-      if(cols[0]) list.push({name:cols[0],phone:cols[1]||''});
-    });
+    (isHeaderRow(rows[0])?rows.slice(1):rows).forEach(function(cols){ const c=rowToContact(cols); if(c) list.push(c); });
     finish(list);
   };
   r.readAsText(file);
   }
 }
 
+// A row of cells → {name, phone}: the phone is whichever cell looks like a number, the name is the rest
+const CONTACT_PHONE=/^\+?[\d][\d ()-]{6,}\d$/;
+function rowToContact(cells){
+  cells=cells.map(function(c){ return String(c==null?'':c).replace(/^"|"$/g,'').trim(); }).filter(Boolean);
+  if(!cells.length) return null;
+  const pi=cells.findIndex(function(c){ return CONTACT_PHONE.test(c)||/^\d{8,10}$/.test(c); });
+  if(pi<0) return {name:cells[0],phone:cells[1]||''};
+  let phone=cells[pi]; if(/^[1-9]\d{8}$/.test(phone)) phone='0'+phone; // Excel drops the leading 0
+  const name=cells.filter(function(c,i){ return i!==pi; }).join(' ');
+  return name?{name:name,phone:phone}:null;
+}
+const HEADER_WORDS=['name','full name','contact','guard','driver','number','phone','mobile','surname','first name','location','depot'];
+function isHeaderRow(cells){ return cells.length&&HEADER_WORDS.indexOf(String(cells[0]||'').replace(/"/g,'').trim().toLowerCase())>=0; }
+// Excel (.xlsx / .xls): read the first sheet with SheetJS, loaded only when needed
+const XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+function loadXlsx(){
+  if(window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise(function(res,rej){ const sc=document.createElement('script'); sc.src=XLSX_URL; sc.onload=function(){ res(window.XLSX); }; sc.onerror=function(){ sc.remove(); rej(new Error('the Excel reader couldn\'t download — check your signal')); }; document.head.appendChild(sc); });
+}
+function readContactsXlsx(buf){
+  return loadXlsx().then(function(X){
+    const wb=X.read(new Uint8Array(buf),{type:'array'}), ws=wb.Sheets[wb.SheetNames[0]];
+    const rows=X.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
+    const out=[]; rows.forEach(function(r,i){ if(i===0&&isHeaderRow(r)) return; const c=rowToContact(r); if(c) out.push(c); });
+    return out;
+  });
+}
+function downloadContactsTemplate(){
+  const csv='Name,Number\r\nMayne Control,07 3000 0000\r\nRoster Office,07 3000 0001\r\nSmith John,0400 000 000\r\n';
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='shift_roster_contacts_template.csv'; a.click();
+  toast('Template saved: open it in Excel or Sheets, replace the examples, then Import');
+}
 // Reads a contact-numbers PDF laid out as a table: SURNAME | First name | 0400 000 000
 async function readContactsPDF(buffer){
   const pdfjsLib=await loadPdfJs();
