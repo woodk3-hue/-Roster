@@ -1,10 +1,10 @@
 // Offline support for Shift Roster.
-// The page itself is fetched network-first so updates show up straight away, with the cached
-// copy used when there is no signal. Icons, the manifest and the libraries loaded from CDNs
+// The page and the app's own code (.html, .js, .css on this site) are fetched network-first so updates
+// show up straight away, with the cached copy used when there is no signal. Icons, the manifest and the libraries loaded from CDNs
 // (Firebase, pdf.js, pako) are served from the cache once they have been fetched once.
 // The real app and the test copy (/test/) share one website, so each keeps its own cache
 const PREFIX=/\/test\//.test(self.location.pathname)?'shift-roster-test-v':'shift-roster-v';
-const CACHE=PREFIX+'36';
+const CACHE=PREFIX+'37';
 const CORE=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',function(e){
@@ -35,7 +35,19 @@ self.addEventListener('fetch',function(e){
     }).catch(function(){ return caches.match('./index.html'); }));
     return;
   }
-  // Same-site files and CDN libraries: cache first, then network (and remember it)
+  // The app's own code (.html, .js, .css on this site): network first, checked with the server so a
+  // short-lived browser copy is never used; the cached copy only when offline. Keeps the page and its
+  // files on the same release.
+  if(url.indexOf(self.location.origin)===0&&/\.(html|js|css)$/.test(new URL(url).pathname)){
+    e.respondWith(fetch(req,{cache:'no-cache'}).then(function(res){
+      if(res&&res.ok){ const copy=res.clone(); caches.open(CACHE).then(function(c){ c.put(req,copy); }); }
+      return res;
+    }).catch(function(){
+      return caches.match(req).then(function(hit){ return hit||caches.match(req,{ignoreSearch:true}); });
+    }));
+    return;
+  }
+  // Other same-site files (icons, manifest) and CDN libraries: cache first, then network (and remember it)
   if(url.indexOf(self.location.origin)===0||isLibrary(url)){
     e.respondWith(caches.match(req).then(function(hit){
       return hit||fetch(req).then(function(res){
