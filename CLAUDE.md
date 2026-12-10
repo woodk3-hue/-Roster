@@ -41,6 +41,8 @@ https://woodk3-hue.github.io/-Roster/ . Real people use the root copy every day.
   Function). Its private key is the Cloudflare secret `VAPID_PRIVATE_KEY`, never in the code.
 - Timed reminders are stored in the Cloudflare KV namespace `shiftroster-reminders`, bound to the Pages
   project as `REMINDERS`. `.github/workflows/reminders.yml` calls the sender every 15 minutes.
+  As a backup, the app nudges the sender (`{"kind":"due","nudge":true}`) when opened; the sender runs
+  nudges at most once every 9 minutes (KV key `meta:last_due`) to stay inside KV's free limits.
 - `PUSH_LIVE` in `index.html` must stay `true`; `sw.js` holds the push handlers and uses `badge-96.png`.
 - Settings → About, privacy & disclaimer lists what is stored where. Keep it accurate when adding
   anything that stores data online.
