@@ -2172,7 +2172,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <li><b>💬 Messages</b> (Report a problem / Suggest a feature): your message, any replies, the name you set in the app, which screen you were on, a short description of your phone and browser, and the times. Stored online (Google Firebase) so the app's maker can read and reply. Kept until the maker deletes it.</li>
         <li><b>🔄 Family Sync</b>: the Owner's roster and what it shares (shifts, swaps, leave, events, claims) is stored online under your sync PIN, so Person 2 can see it. Only someone with the PIN can reach it. If notifications are on, it also holds each phone's notification code, the name you chose (e.g. "Alex") and your notification switches. Disconnect and choose delete to remove it.</li>
         <li><b>🔔 Notifications</b>: your phone gets an anonymous notification code. It has no name, number or email in it, and it only works with the app's private key. Turning notifications off removes it.</li>
-        <li><b>⏰ Reminders</b> (swap emails, claims, events): your upcoming reminder times and short wording, with no names, claim details or event titles (e.g. "Swap email due tomorrow, W/C 28/12" or "Event tomorrow, Thu 24/12 at 11:30 am"). Stored online (Cloudflare) only until each one is sent, then deleted.</li>
+        <li><b>⏰ Reminders</b> (swap emails, claims, events): your upcoming reminder times and short wording. Swap and claim reminders have no names or claim details (e.g. "Swap email due tomorrow, W/C 28/12"). Event reminders include the event's title and time (e.g. "Dentist tomorrow, Thu 24/12 at 11:30 am"). Stored online (Cloudflare) only until each one is sent, then deleted.</li>
       </ul>
       <p style="margin:0 0 4px;"><b style="color:var(--text);">Good to know:</b></p>
       <ul style="margin:0;padding-left:18px;">
@@ -4406,13 +4406,14 @@ function buildReminders(){
       const when=DAY3[dayIdx(parseDate(a.date))]+' '+fmtDDMM(parseDate(a.date))+(tm?' at '+((+tm[1]%12)||12)+':'+tm[2]+' '+(+tm[1]<12?'am':'pm'):'');
       const hm=/^(\d{1,2}):(\d{2})$/.exec(r.at||'08:00')||[0,8,0];
       const days=(r.days||[]).slice(); if(r.extra&&days.indexOf(r.extra)<0) days.push(r.extra);
-      // No event titles here: reminders are stored online until sent (see Privacy & security)
+      // Event reminders include the event's title (Privacy & security says so)
+      const what=String(a.title||'Event').trim().slice(0,40)||'Event';
       days.forEach(function(d){
         const at=atLocal(fmtDate(addDays(parseDate(a.date),-d)),+hm[1],+hm[2]);
         if(at<=now||(evAt&&at>=evAt)) return;
-        out.push({at:at,title:'📅 Event '+(d===0?'today':d===1?'tomorrow':d===7?'in a week':'in '+d+' days'),body:when+'. Tap to see it.',tag:'evrem-'+a.id+'-'+d,url:home+'?day='+a.date});
+        out.push({at:at,title:'📅 '+what+' '+(d===0?'today':d===1?'tomorrow':d===7?'in a week':'in '+d+' days'),body:when+'. Tap to see it.',tag:'evrem-'+a.id+'-'+d,url:home+'?day='+a.date});
       });
-      if(r.hour&&evAt&&evAt-3600000>now) out.push({at:evAt-3600000,title:'📅 Event in 1 hour',body:when+'. Tap to see it.',tag:'evrem-'+a.id+'-h',url:home+'?day='+a.date});
+      if(r.hour&&evAt&&evAt-3600000>now) out.push({at:evAt-3600000,title:'📅 '+what+' in 1 hour',body:when+'. Tap to see it.',tag:'evrem-'+a.id+'-h',url:home+'?day='+a.date});
     });
   }
   const tt=+localStorage.getItem('rem_test_at')||0;
