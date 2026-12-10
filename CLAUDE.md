@@ -37,7 +37,8 @@ https://woodk3-hue.github.io/-Roster/ . Real people use the root copy every day.
 ## Notifications (live since 2026-12-10)
 
 - Optional phone notifications (web push): replies to messages, Family Sync events and shift changes,
-  and timed reminders (swap emails, claims). Sent by `functions/api/notify.js` (Cloudflare Pages
+  and timed reminders (swap emails, claims, and event reminders set on each event). Sent by
+  `functions/api/notify.js` (Cloudflare Pages
   Function). Its private key is the Cloudflare secret `VAPID_PRIVATE_KEY`, never in the code.
 - Timed reminders are stored in the Cloudflare KV namespace `shiftroster-reminders`, bound to the Pages
   project as `REMINDERS`. `.github/workflows/reminders.yml` calls the sender every 15 minutes.
