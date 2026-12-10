@@ -4,7 +4,7 @@
 name: Send due reminders
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '7,22,37,52 * * * *'   # every 15 minutes, off the busy :00/:15/:30/:45 slots
   workflow_dispatch:
 permissions: {}
 jobs:
