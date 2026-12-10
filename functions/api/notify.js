@@ -1,6 +1,7 @@
 // Sends phone notifications (web push) for Shift Roster. Runs on Cloudflare Pages at
 // https://myshiftroster.app/api/notify . The app's code is public, so the private key lives
-// only in Cloudflare as the secret VAPID_PRIVATE_KEY.
+// only in Cloudflare as the secret VAPID_PRIVATE_KEY (Settings → Variables and secrets,
+// Production). After changing it, a new deployment is needed for it to take effect.
 //
 // Who can send what:
 //  - kind "test": anyone, but only the fixed "notifications are working" message, to the
