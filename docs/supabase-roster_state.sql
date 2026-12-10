@@ -23,3 +23,8 @@ create policy "roster_state: own rows" on public.roster_state
   for all to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- Let signed-in accounts use the table (their rows only, because of the policy above),
+-- and make Supabase's web service notice the new table straight away
+grant select, insert, update, delete on public.roster_state to authenticated;
+notify pgrst, 'reload schema';
