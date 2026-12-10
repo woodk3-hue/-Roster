@@ -4352,7 +4352,14 @@ function buildReminders(){
     Object.keys(byCut).forEach(function(ds){ const at=atLocal(fmtDate(addDays(parseDate(ds),-1)),18,0), l=byCut[ds];
       if(at>now) out.push({at:at,title:'🧾 Claims cut-off tomorrow (Sun '+fmtDDMM(parseDate(ds))+')',body:(l.length>1?l.length+' claims':'1 claim')+' still to hand in: '+l.join(', '),tag:'cutoff-'+ds,url:home+'?go=claims'}); });
   }
+  const tt=+localStorage.getItem('rem_test_at')||0;
+  if(tt>now) out.push({at:tt,title:'⏰ Timed reminders work',body:'Swap email and claim reminders will arrive like this.',tag:'remtest',url:home});
   return out.sort(function(a,b){ return a.at-b.at; }).slice(0,30);
+}
+function testTimedReminder(){
+  localStorage.setItem('rem_test_at',String(Date.now()+60000));
+  syncReminders(true);
+  toast('Test reminder set. It should arrive within about 15 minutes');
 }
 const DAY_MS_APP=86400000;
 let reminderTimer=null;
@@ -4451,7 +4458,8 @@ function renderPushSettings(){
       '<input type="checkbox" class="ios-switch" '+(x.ready&&prefs[x.k]?'checked ':'')+(x.ready?'':'disabled ')+'onchange="setPushPref(\''+x.k+'\',this.checked)"></label>'+
       (x.k==='shifts'&&syncEnabled&&prefs.shifts?shiftDaysPickerHtml():'');
   }).join('');
-  h+='<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-sm" style="flex:1;" onclick="sendTestPush()">Send a test</button><button class="btn btn-sm" style="flex:1;" onclick="disablePush()">Turn off</button></div>';
+  h+='<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-sm" style="flex:1;" onclick="sendTestPush()">Send a test</button><button class="btn btn-sm" style="flex:1;" onclick="disablePush()">Turn off</button></div>'+
+    '<button class="btn btn-sm" style="width:100%;margin-top:8px;" onclick="testTimedReminder()">⏰ Test a timed reminder (arrives within 15 min)</button>';
   el.innerHTML=h;
 }
 // Tapping a notification opens the app at the right place (?msgs=<conversation>)
