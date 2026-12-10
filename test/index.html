@@ -1093,6 +1093,7 @@ body.partner-view .owner-only{display:none !important;}
 body.partner-view #screen-settings .settings-section:not(.partner-keep){display:none !important;}
 .partner-only{display:none;}
 body.partner-view .partner-only{display:block;}
+body.partner-view .kofi-top.partner-only{display:flex;}
 /* Person 2 (Family Sync): just events and shift times (no BLP pick-up, CBO, rule or claim extras) */
 body.p2-own .p2x, body.p2-own .rule-box{display:none !important;}
 
@@ -2196,6 +2197,9 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="settings-section-title">Danger Zone</div>
     <button class="btn btn-danger" onclick="clearAllData()">Clear All Data</button>
   </div>
+
+  <!-- Person 2 (Family Sync): the coffee card sits at the bottom of their Settings -->
+  <div class="kofi-top partner-only" style="margin-top:12px;"><div class="kt-txt"><b>☕ Enjoying the app?</b><br>Say thanks with a coffee. Optional, the app stays free.</div><button type="button" onclick="openKofi()">☕ Buy me a coffee</button></div>
 
   <!-- ADMIN SECTION — hidden tap trigger -->
   <div id="admin-trigger" onclick="handleAdminTap()" style="text-align:center;padding:8px;cursor:pointer;user-select:none;">
