@@ -8,11 +8,15 @@
 //    phone that asked. Lets people check notifications without being able to send other text.
 //  - kind "reply": only the app owner (signed in with Google), e.g. "Kim replied to your
 //    suggestion". The Firebase sign-in token is checked here.
+//  - kind "event": Family Sync. "Cat added an event on Wed 24 Dec at 11:30 am". The phones to tell
+//    are read here from that sync PIN's own area (roster/<PIN>/push), never taken from the request,
+//    so only someone who knows the PIN can reach those phones, and only with an event message.
 
 const VAPID_PUBLIC_KEY='BDQOMuxfZzAe8GKh6VOJiVe8YMrnPhiZCBRcWLzuQ9jjdtBMuWlURlPfl7okZntGv5TX6m1oAKfjw-3L67ILrWo';
 const OWNER_UID='9IlkXE87AcMpG1pzLQc6yEhnWG02';
 const FIREBASE_PROJECT='qr--roster';
 const CONTACT='https://myshiftroster.app';
+const DB_URL='https://qr--roster-default-rtdb.asia-southeast1.firebasedatabase.app';
 
 const enc=new TextEncoder();
 function b64uToBytes(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; const bin=atob(s); const out=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i); return out; }
@@ -72,12 +76,47 @@ function cleanSub(sub){
   if(u.protocol!=='https:') return null;
   return {endpoint:sub.endpoint,keys:{p256dh:String(sub.keys.p256dh),auth:String(sub.keys.auth)}};
 }
-const short=function(s,n){ s=String(s||''); return s.length>n?s.slice(0,n-1)+'…':s; };
+const short=function(s,n){ s=String(s||'').replace(/[\u0000-\u001f]/g,' ').trim(); return s.length>n?s.slice(0,n-1)+'…':s; };
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function niceDate(ds){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(ds||''); if(!m) return ''; const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])); if(isNaN(d)) return ''; return DAYS[d.getUTCDay()]+' '+d.getUTCDate()+' '+MONTHS[d.getUTCMonth()]; }
+function niceTime(t){ const m=/^(\d{1,2}):(\d{2})$/.exec(t||''); if(!m) return ''; let h=+m[1]; const ap=h>=12?'pm':'am'; h=h%12||12; return h+':'+m[2]+' '+ap; }
+function validPath(p){ return typeof p==='string'&&p.length>=8&&p.length<=70&&!/[.#$\[\]\/\u0000-\u001f]/.test(p); }
+
+async function sendOne(sub,msg,env){
+  const body=await encryptPayload(sub,JSON.stringify(msg));
+  const res=await fetch(sub.endpoint,{method:'POST',headers:{
+    'Authorization':await vapidHeader(sub.endpoint,env.VAPID_PRIVATE_KEY),
+    'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream','TTL':'86400','Urgency':'high'},body:body});
+  return res.status;
+}
+
+// Family Sync: tell the other phones on this PIN that an event was added
+async function sendEvent(req,env){
+  if(!validPath(req.path)) return json({error:'bad-path'},400);
+  const date=niceDate(req.date); if(!date) return json({error:'bad-date'},400);
+  const time=niceTime(req.time), who=short(req.who,30)||'Someone', what=short(req.title,60);
+  const base=DB_URL+'/roster/'+encodeURIComponent(req.path)+'/push';
+  const list=await (await fetch(base+'.json')).json().catch(function(){ return null; });
+  if(!list||typeof list!=='object') return json({ok:true,sent:0});
+  const msg={title:'📅 '+who+' added an event',body:(what?what+' · ':'')+date+(time?' at '+time:''),
+    url:short(req.url,300),tag:'event-'+short(req.date,10)};
+  if(msg.url&&!/^https:\/\/(myshiftroster\.app|woodk3-hue\.github\.io)\//.test(msg.url)) msg.url='';
+  let sent=0;
+  for(const id of Object.keys(list).slice(0,10)){
+    const e=list[id]; if(!e||id===req.fromDevice||e.events===false) continue;
+    const sub=cleanSub(e.sub); if(!sub) continue;
+    const st=await sendOne(sub,msg,env).catch(function(){ return 0; });
+    if(st===404||st===410) await fetch(base+'/'+encodeURIComponent(id)+'.json',{method:'DELETE'}).catch(function(){});
+    else if(st>=200&&st<300) sent++;
+  }
+  return json({ok:true,sent:sent});
+}
 
 export async function onRequestPost(context){
   const env=context.env||{};
   if(!env.VAPID_PRIVATE_KEY) return json({error:'not-set-up'},503);
   let req; try{ req=await context.request.json(); }catch(e){ return json({error:'bad-request'},400); }
+  if(req&&req.kind==='event') return sendEvent(req,env);
   const sub=cleanSub(req.sub); if(!sub) return json({error:'bad-subscription'},400);
   let msg;
   if(req.kind==='test'){

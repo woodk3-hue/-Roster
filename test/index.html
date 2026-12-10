@@ -2075,6 +2075,11 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       </div>
     </div>
     <div id="sync-info" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
+    <div id="sync-name-row" class="form-group" style="display:none;margin-top:10px;">
+      <label class="form-label">Your name</label>
+      <input type="text" class="form-input" id="sync-my-name" maxlength="30" placeholder="e.g. Cat" onchange="saveSyncName(this.value)">
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Shown in notifications when you add an event, e.g. "Cat added an event".</div>
+    </div>
     <button class="btn btn-danger btn-sm" id="sync-disconnect-btn" style="display:none;margin-top:8px;width:100%;" onclick="disableSync()">Disconnect Sync</button>
   </div>
 
@@ -3583,10 +3588,12 @@ function enableSync(){
   if(syncRole==='owner') pushSync();
   startSync();
   updateSyncUI();
+  updateSyncPushReg();
   toast('Sync connected as '+(syncRole==='owner'?'Owner':'Partner'));
 }
 
 function disableSync(){
+  try{ if(syncEnabled&&syncPin&&fbDb) fbDb.ref(syncPath('/push/'+getDeviceId())).remove().catch(function(){}); }catch(e){}
   // The owner's shared copy lives online under the PIN; offer to delete it
   if(syncRole==='owner'&&syncPin&&fbDb&&confirm('Also delete your shared roster from online?\n\nOK = delete it (your partner will stop seeing it)\nCancel = keep it online')){
     fbDb.ref(syncPath()).remove().then(function(){ toast('Online copy deleted'); }).catch(function(){ toast('Could not delete the online copy — check your connection'); });
@@ -4216,7 +4223,7 @@ const PUSH_LIVE=false;
 function pushFeatureShown(){ return !!window.IS_TEST_BUILD||PUSH_LIVE; }
 const PUSH_KINDS=[
   {k:'replies',label:'💬 Replies to my messages',sub:'When Kim answers a report or suggestion you sent',ready:true},
-  {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Cat added an event on Wed 24 Dec at 11:30 am"',ready:false},
+  {k:'events',label:'📅 Family Sync: events added',sub:'e.g. "Cat added an event · Thu 24 Dec at 11:30 am"',ready:true},
   {k:'swaps',label:'🔄 Swap emails to send',sub:'A reminder when a swap email is due',ready:false},
   {k:'claims',label:'🧾 Claims to send',sub:'A reminder before the claims cut-off',ready:false}
 ];
@@ -4250,7 +4257,7 @@ function enablePush(){
       const j=JSON.parse(JSON.stringify(sub));
       localStorage.setItem('push_sub',JSON.stringify({endpoint:j.endpoint,keys:j.keys}));
       localStorage.setItem('push_on','1');
-      syncPushToThreads(); renderPushSettings();
+      syncPushToThreads(); updateSyncPushReg(); renderPushSettings();
       toast('🔔 Notifications on');
       return pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){ if(r&&r.error) console.warn('test notification:',r); });
     });
@@ -4258,12 +4265,12 @@ function enablePush(){
 }
 function disablePush(){
   localStorage.setItem('push_on','0');
-  syncPushToThreads();
+  syncPushToThreads(); updateSyncPushReg();
   try{ navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(sub){ if(sub) sub.unsubscribe(); }).catch(function(){}); }catch(e){}
   localStorage.removeItem('push_sub');
   renderPushSettings(); toast('Notifications off');
 }
-function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); }
+function setPushPref(k,on){ const p=pushPrefs(); p[k]=!!on; localStorage.setItem('push_prefs',JSON.stringify(p)); if(k==='replies') syncPushToThreads(); if(k==='events') updateSyncPushReg(); }
 function sendTestPush(){
   if(!pushOn()) return;
   pushApi({kind:'test',sub:pushSubJson(),url:pushHomeUrl()}).then(function(r){
@@ -4277,6 +4284,22 @@ function syncPushToThreads(){
   const keys=myThreadKeys(); if(!keys.length||!initFirebase()) return;
   const sub=pushForReplies(), url=sub?pushHomeUrl():null;
   keys.forEach(function(k){ fbDb.ref('errors/'+k).update({push:sub,pushUrl:url}).catch(function(){}); });
+}
+// ── Family Sync events ──
+// Each phone on a sync PIN that has notifications on is listed at roster/<PIN>/push/<device>.
+// When someone adds an event, /api/notify reads that list and tells the other phones.
+function syncDisplayName(){ return (localStorage.getItem('sync_my_name')||(syncRole==='owner'?S.myName:'')||'').trim(); }
+function saveSyncName(v){ localStorage.setItem('sync_my_name',String(v||'').trim().slice(0,30)); updateSyncPushReg(); toast('Name saved'); }
+function updateSyncPushReg(){
+  if(!syncEnabled||!syncPin||!initFirebase()) return;
+  const ref=fbDb.ref(syncPath('/push/'+getDeviceId()));
+  if(pushOn()) ref.set({sub:pushSubJson(),events:!!pushPrefs().events,name:syncDisplayName(),ts:Date.now()}).catch(function(){});
+  else ref.remove().catch(function(){});
+}
+function notifySyncEvent(a){
+  if(!a||!a.date||!syncEnabled||!syncPin||!pushFeatureShown()||onOldHome()) return;
+  pushApi({kind:'event',path:syncPath('').replace(/^roster\//,''),fromDevice:getDeviceId(),who:syncDisplayName(),
+    date:a.date,time:a.time||'',title:a.title||'',url:pushHomeUrl()+'?day='+a.date}).catch(function(){});
 }
 // Kim's side: after a reply, let that person's phone know (if they turned it on)
 function pushReplyTo(id,text){
@@ -4308,7 +4331,7 @@ function renderPushSettings(){
   h+='<div style="font-size:13px;font-weight:700;color:#16a34a;margin-bottom:8px;">✓ Notifications are on for this phone</div>';
   h+=PUSH_KINDS.map(function(x){
     return '<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--border);'+(x.ready?'cursor:pointer;':'opacity:.5;')+'">'+
-      '<div style="flex:1;"><div style="font-size:14px;font-weight:600;">'+x.label+'</div><div style="font-size:11px;color:var(--muted);">'+(x.ready?x.sub:'Coming soon')+'</div></div>'+
+      '<div style="flex:1;"><div style="font-size:14px;font-weight:600;">'+x.label+'</div><div style="font-size:11px;color:var(--muted);">'+(x.ready?x.sub+(x.k==='events'&&!syncEnabled?'. Needs Family Sync to be connected.':''):'Coming soon')+'</div></div>'+
       '<input type="checkbox" class="ios-switch" '+(x.ready&&prefs[x.k]?'checked ':'')+(x.ready?'':'disabled ')+'onchange="setPushPref(\''+x.k+'\',this.checked)"></label>';
   }).join('');
   h+='<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-sm" style="flex:1;" onclick="sendTestPush()">Send a test</button><button class="btn btn-sm" style="flex:1;" onclick="disablePush()">Turn off</button></div>';
@@ -4316,11 +4339,12 @@ function renderPushSettings(){
 }
 // Tapping a notification opens the app at the right place (?msgs=<conversation>)
 function openFromNotificationUrl(url){
-  try{ const id=new URL(url,location.href).searchParams.get('msgs'); if(id) openMyMessages(id); }catch(e){}
+  try{ const q=new URL(url,location.href).searchParams, id=q.get('msgs'), day=q.get('day');
+    if(id) openMyMessages(id); else if(/^\d{4}-\d{2}-\d{2}$/.test(day||'')) openDayFromDash(day); }catch(e){}
 }
 if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',function(e){ if(e.data&&e.data.type==='open-url') openFromNotificationUrl(e.data.url); });
 window.addEventListener('load',function(){
-  if(/[?&]msgs=/.test(location.search)) setTimeout(function(){ openFromNotificationUrl(location.href); try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} },1200);
+  if(/[?&](msgs|day)=/.test(location.search)) setTimeout(function(){ openFromNotificationUrl(location.href); try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} },1200);
 });
 function sendFeedback(kind,msg,done){
   if(!initFirebase()){ sendFailed({code:'offline'}); return; }
@@ -4481,7 +4505,10 @@ function updateSyncUI(){
     statusEl.style.color='#6ee7b7';
     if(infoEl) infoEl.textContent='Connected · PIN: '+syncPin+' · Role: '+(syncRole==='owner'?'Owner':'Person 2');
     if(disconnBtn) disconnBtn.style.display='block';
+    const nr=document.getElementById('sync-name-row'), ni=document.getElementById('sync-my-name');
+    if(nr) nr.style.display=''; if(ni&&document.activeElement!==ni) ni.value=syncDisplayName();
   } else {
+    const nr=document.getElementById('sync-name-row'); if(nr) nr.style.display='none';
     statusEl.textContent='Sync Off';
     statusEl.style.background='var(--surface2)';
     statusEl.style.color='var(--muted)';
@@ -4746,6 +4773,7 @@ function loadSyncPrefs(){
       startSync();
       // Owner pushes current state on reconnect so partner gets latest data
       if(syncRole==='owner') setTimeout(pushSync, 2000);
+      if(pushOn()) setTimeout(updateSyncPushReg,3000);
     } else {
       // Firebase not ready — retry in 2 seconds
       setTimeout(loadSyncPrefs, 2000);
@@ -7823,6 +7851,7 @@ function saveAppt(){
     if(idx>-1) S.appointments[idx]={...S.appointments[idx],title,date,time,notes};
   } else {
     S.appointments.push({id:uid(),title,date,time,notes});
+    notifySyncEvent({title,date,time});
   }
   saveState(); closeApptModal(); renderCal();
   if(dayPanelDate) renderDayPanel(dayPanelDate);
