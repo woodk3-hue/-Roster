@@ -4201,8 +4201,8 @@ function pushSupport(){
   return {ok:true};
 }
 function b64uToUint8(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; const b=atob(s), out=new Uint8Array(b.length); for(let i=0;i<b.length;i++) out[i]=b.charCodeAt(i); return out; }
-function pushApi(body){
-  return fetch(PUSH_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+function pushApi(body,keepalive){  // keepalive: still sent if the app is closing
+  return fetch(PUSH_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),keepalive:!!keepalive})
     .then(function(r){ return r.json().catch(function(){ return {error:'http-'+r.status}; }); });
 }
 function enablePush(){
@@ -4379,9 +4379,14 @@ function shiftSummary(ds){
     if(i.kind==='shift'){ const c=String(i.code||'').trim(); return (i.start||'')+(i.end?'–'+i.end:'')+(c&&!/^\d{1,2}:\d{2}/.test(c)&&c!==i.start?' ('+c+')':''); }
     return i.code||'Off'; }catch(e){ return ''; }
 }
+// Checked 5 seconds after a change, and straight away if the app is closed or put in the background before
+// then (phones pause a closed app's timers, so a change made just before closing used to wait for the next open)
 let shiftCheckTimer=null;
-function scheduleShiftAlertCheck(){ clearTimeout(shiftCheckTimer); shiftCheckTimer=setTimeout(checkShiftChanges,20000); }
-function checkShiftChanges(){
+function scheduleShiftAlertCheck(){ clearTimeout(shiftCheckTimer); shiftCheckTimer=setTimeout(function(){ shiftCheckTimer=null; checkShiftChanges(); },5000); }
+function flushShiftAlertCheck(){ if(shiftCheckTimer){ clearTimeout(shiftCheckTimer); shiftCheckTimer=null; checkShiftChanges(true); } }
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') flushShiftAlertCheck(); });
+window.addEventListener('pagehide',flushShiftAlertCheck);
+function checkShiftChanges(leaving){
   if(!syncEnabled||!syncPin||syncRole!=='owner'||window.ACTIVE_PROFILE==='partner'||!S.anchorLink) return;
   const key='shift_snap_'+syncPin, now={}, t=today();
   for(let i=0;i<8;i++){ const ds=fmtDate(addDays(t,i)); now[ds]=shiftSummary(ds); }
@@ -4392,7 +4397,7 @@ function checkShiftChanges(){
   for(let i=0;i<=days;i++){ const ds=fmtDate(addDays(t,i)); if(ds in old&&old[ds]!==now[ds]) changes.push({date:ds,now:now[ds],was:old[ds]}); }
   if(!changes.length) return;
   pushApi({kind:'shift',path:syncPath('').replace(/^roster\//,''),fromDevice:getDeviceId(),who:syncDisplayName(),changes:changes,
-    url:pushHomeUrl()+'?day='+changes[0].date}).catch(function(){});
+    url:pushHomeUrl()+'?day='+changes[0].date},leaving).catch(function(){});
 }
 // Kim's side: after a reply, let that person's phone know (if they turned it on)
 function pushReplyTo(id,text){
@@ -5160,7 +5165,7 @@ function fridgeDayInfo(ds){
   if(['al','lsl','sl','family','repro','lwop'].includes(sh.typeKey)) return {kind:'leave',code:sh.code};
   if(sh.time){
     let cd=sh.job||sh.code||'';
-    if(['blp_worked','blp_kept','blp_given','blp','slp'].includes(sh.typeKey)||['BLP','SLP'].includes(String(sh.origCode||'').toUpperCase())){ cd=String(cd).replace(/✓$/,'').replace(/^Working$/,'').trim(); cd=(cd?cd+' · ':'')+'BLP'; }
+    if(['blp_worked','blp_kept','blp_given','blp','slp'].includes(sh.typeKey)||['BLP','SLP'].includes(String(sh.origCode||'').toUpperCase())){ cd=String(cd).replace(/✓$/,'').replace(/^Working$/,'').replace(/^(BLP|SLP)$/i,'').trim(); cd=(cd?cd+' · ':'')+'BLP'; }
     return {kind:'shift',code:cd,start:sh.time,end:sh.endTime||null};
   }
   const c=sh.code;

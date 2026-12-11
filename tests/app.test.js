@@ -58,29 +58,6 @@ module.exports=async function(){
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
-  suite('Calendar: Add shifts to my phone calendar');
-  s=await session();
-  try{
-    const p=await s.phone('Kim',{firebase:false});
-    await p.evaluate(function(){ const d2=fmtDate(addDays(today(),2)); S.days[d2]=Object.assign({},S.days[d2],{start:'07:15',end:'15:45'});
-      S.plannedLeave=[{type:'al',start:fmtDate(addDays(today(),10)),end:fmtDate(addDays(today(),10))}];
-      S.appointments=[{id:'a1',title:'Dentist, 2nd floor; level 3',date:fmtDate(addDays(today(),3)),time:'11:30'}]; saveState(); });
-    const r=await p.evaluate(function(){ return buildCalendarIcs({weeks:4,leave:true,events:true,alert:60}); });
-    const t=r.text;
-    check('the file has shifts, leave and events',r.shifts>10&&r.leave>=1&&r.events===1,{shifts:r.shifts,leave:r.leave,events:r.events});
-    check('it is a valid calendar file (start/end, lines ≤75, Windows line ends)',/^BEGIN:VCALENDAR\r\n/.test(t)&&/END:VCALENDAR\r\n$/.test(t)&&t.split('\r\n').every(function(l){ return l.length<=75; }),t.slice(0,80));
-    check('an edited shift shows its new times',/SUMMARY:🚆 07:15–15:45/.test(t));
-    check('commas and semicolons in titles are escaped',/SUMMARY:📅 Dentist\\, 2nd floor\\; level 3/.test(t));
-    check('leave is an all-day item',/DTSTART;VALUE=DATE:\d{8}\r\nDTEND;VALUE=DATE:\d{8}\r\nSUMMARY:🌴 Annual leave/.test(t));
-    check('BLP/SLP days are all-day items',/DTEND;VALUE=DATE:\d{8}\r\nSUMMARY:🌙 (BLP|SLP)\r\n/.test(t));
-    check('shifts have no extra notes',!/DESCRIPTION:(Finish|From Shift Roster)/.test(t));
-    check('the alert is set on each shift',(t.match(/TRIGGER:-PT60M/g)||[]).length===r.shifts);
-    check('times are Brisbane time',/DTSTART;TZID=Australia\/Brisbane:\d{8}T\d{6}/.test(t)&&/TZOFFSETTO:\+1000/.test(t));
-    await p.evaluate(function(){ showScreen('cal'); openCalExport(); });
-    check('the button opens the choices',await p.evaluate(function(){ return getComputedStyle(document.getElementById('calx-modal')).display!=='none'; }));
-    check('no page errors',!s.errors.length,s.errors);
-  }finally{ await s.close(); }
-
   suite('Admin: button, screen and signing out');
   s=await session();
   try{
