@@ -73,7 +73,8 @@ module.exports=async function(){
       S.days[a]=Object.assign({},S.days[a],{start:'07:15',end:'15:45'}); S.days[b]=Object.assign({},S.days[b],{start:'09:00',end:'17:00'}); saveState(); checkShiftChanges(); });
     await wait(300);
     const sh=s.api.find(function(a){ return a.kind==='shift'; });
-    check('changing tomorrow\'s shift asks the sender to tell Person 2',sh&&sh.changes.length===1&&sh.changes[0].now==='07:15–15:45',sh);
+    check('changing tomorrow\'s shift asks the sender to tell Person 2',sh&&sh.changes.length===1&&/^07:15–15:45( \(BLP\))?$/.test(sh.changes[0].now),sh);
+    check('a shift worked on a BLP day reads clearly (no "BLP · BLP")',sh&&!/BLP · BLP/.test(sh.changes[0].now),sh&&sh.changes[0].now);
     s.api.length=0; await kim.evaluate(function(){ checkShiftChanges(); });
     check('no change, nothing sent',!s.api.some(function(a){ return a.kind==='shift'; }));
     check('no page errors',!s.errors.length,s.errors);

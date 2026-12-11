@@ -70,7 +70,7 @@ function fakePush(name,keys){
   })()`;
 }
 
-const ROSTER_JS=`(function(){const R={};for(let l=1;l<=10;l++)R[l]=['05:00|PB0'+l+'0S','05:10|PB0'+l+'1S','BLP','05:20|PB0'+l+'2S','05:30|PB0'+l+'3S','BLP','06:00|PB0'+l+'4S'];return R;})()`;
+const ROSTER_JS=`(function(){const R={};for(let l=1;l<=440;l++)R[l]=['05:00|PB0'+l+'0S','05:10|PB0'+l+'1S','BLP','05:20|PB0'+l+'2S','05:30|PB0'+l+'3S','BLP','06:00|PB0'+l+'4S'];return R;})()`;
 
 // ── A test session: browser + server + shared database + captured calls to /api/notify ──
 async function session(){
@@ -105,6 +105,8 @@ async function session(){
       saveState();
     },{R:ROSTER_JS,name:label});
     await p.reload(); await p.waitForTimeout(900);
+    // The app keeps its roster in its own store, so give the reopened app the pretend roster again
+    await p.evaluate(function(R){ ROSTER=eval(R); },ROSTER_JS);
     await p.evaluate(function(){ document.querySelectorAll('.modal-overlay').forEach(function(m){ m.style.display='none'; m.classList.remove('open'); }); });
     if(opts.firebase!==false) await p.evaluate(FAKE_FIREBASE);
     return p;
