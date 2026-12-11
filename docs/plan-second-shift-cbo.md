@@ -1,0 +1,27 @@
+# Plan: second shift on a day + 14-shift CBO (EBA 96.2)
+
+Status: planned, start **after the index.html split** (other session, from Mon 14 Dec 2026).
+Build in the test copy first, as usual.
+
+## Why
+EBA 96.2.1: 14 consecutive shifts → rostered off at least 32 hours at the home depot.
+96.2.2: 32 hours off between shifts restarts the shift count.
+With short cards on 12-hour turnarounds (e.g. 6-hour cards) you can fit 14 shifts into about
+10 days, so the shift count can come before the 11-day count (96.1). CBO is due at the end of
+the last shift, whichever comes first. Today the app holds one shift per day, so it can't see this.
+
+Not adding: "12 shifts in 14 days". The owner understands traincrew are exempt (fatigue
+management practices). Add only if the owner says that changes.
+
+## Steps
+1. **Shift editor**: "＋ Second shift this day" with its own start, finish and job (and type).
+   Saved on the day (e.g. `S.days[ds].second = {start, end, job, type}`); Family Sync carries it.
+2. **CBO count** (`cboDayCounts` / `cboOutlook`): count shifts as well as days. Both restart on
+   a 32-hour break and on the leave that restarts 96.1. CBO due after day 11 **or** shift 14,
+   from the end of that shift. Dashboard warning from shift 12 / day 9, calendar mark (D11 / S14),
+   "If you work this day you'll be on CBO" note, the day panel and rule text (96.2).
+3. **Pay and cycle**: second shift's hours in cycle hours, penalties, overtime, pay estimate and
+   claims; shown in Pay History.
+4. **Elsewhere**: calendar (.ics) export, shift-change alerts, Family Sync view, fridge label.
+5. **Checks**: new `checks/expected.json` cases (two shifts on a day, 14 shifts in 10 days,
+   32-hour restart) with `--update` once the owner agrees the numbers; tests in `tests/`.
