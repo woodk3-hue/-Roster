@@ -2622,7 +2622,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <label class="form-label">How far ahead</label>
       <select class="form-input" id="calx-weeks"><option value="2">Next 2 weeks</option><option value="4" selected>Next 4 weeks</option><option value="8">Next 8 weeks</option><option value="12">Next 12 weeks</option></select>
     </div>
-    <label style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Include leave days</div><input type="checkbox" class="ios-switch" id="calx-leave" checked></label>
+    <label style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Include leave and BLP/SLP days</div><input type="checkbox" class="ios-switch" id="calx-leave" checked></label>
     <label style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Include my events</div><input type="checkbox" class="ios-switch" id="calx-events" checked></label>
     <div class="form-group" style="margin-top:6px;">
       <label class="form-label">Calendar alert before each shift</label>
@@ -7936,13 +7936,15 @@ function buildCalendarIcs(opts){
       const end=f.end||(f.start+(getRosteredHrs(ds)||8)*3600000);
       const code=info&&info.kind==='shift'&&info.code&&!/^\d{1,2}:\d{2}/.test(info.code)&&!/^-+$/.test(info.code)?info.code+' ':'';
       const p=['DTSTART;TZID=Australia/Brisbane:'+icsLocal(f.start),'DTEND;TZID=Australia/Brisbane:'+icsLocal(end),
-        'SUMMARY:'+icsEsc('🚆 '+who+code+f.startStr+(f.end?'–'+f.endStr:'')),
-        'DESCRIPTION:'+icsEsc((f.end?'':'Finish time not known, so this shows '+(getRosteredHrs(ds)||8)+' hours. ')+'From Shift Roster (a guide only: your posted roster comes first).')];
+        'SUMMARY:'+icsEsc('🚆 '+who+code+f.startStr+(f.end?'–'+f.endStr:''))];
       if(+opts.alert>0) p.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Shift at '+f.startStr),'TRIGGER:-PT'+(+opts.alert)+'M','END:VALARM');
       ev('sr-shift-'+ds,p); shifts++;
     } else if(opts.leave&&info&&info.kind==='leave'){
       const lt=String(info.code||'').toLowerCase();
       ev('sr-leave-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc('🌴 '+who+(LEAVE[lt]||info.code||'Leave')),'TRANSP:TRANSPARENT']);
+      leave++;
+    } else if(opts.leave&&info&&info.kind==='off'&&/^(BLP|SLP)$/i.test(info.code||'')){
+      ev('sr-leave-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc('🌙 '+who+String(info.code).toUpperCase()),'TRANSP:TRANSPARENT']);
       leave++;
     }
   }
@@ -7969,7 +7971,7 @@ function makeCalExport(){
   const r=buildCalendarIcs(opts);
   if(!r.shifts&&!r.leave&&!r.events){ toast('Nothing to add in that time'); return; }
   const name='shift-roster-'+fmtDate(today())+'.ics', blob=new Blob([r.text],{type:'text/calendar'});
-  const done=function(){ closeCalExport(); toast('📅 '+r.shifts+' shift'+(r.shifts===1?'':'s')+(r.leave?', '+r.leave+' leave':'')+(r.events?', '+r.events+' event'+(r.events===1?'':'s'):'')+'. Open the file to add them'); };
+  const done=function(){ closeCalExport(); toast('📅 '+r.shifts+' shift'+(r.shifts===1?'':'s')+(r.leave?', '+r.leave+' leave/BLP':'')+(r.events?', '+r.events+' event'+(r.events===1?'':'s'):'')+'. Open the file to add them'); };
   // Phones: the share sheet lets you pick the Calendar app; otherwise save the file
   try{
     const file=new File([blob],name,{type:'text/calendar'});
