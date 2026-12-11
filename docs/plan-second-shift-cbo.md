@@ -25,3 +25,8 @@ management practices). Add only if the owner says that changes.
 4. **Elsewhere**: calendar (.ics) export, shift-change alerts, Family Sync view, fridge label.
 5. **Checks**: new `checks/expected.json` cases (two shifts on a day, 14 shifts in 10 days,
    32-hour restart) with `--update` once the owner agrees the numbers; tests in `tests/`.
+
+---
+Note: the "📅 Add shifts to my phone calendar" (.ics) export was built and tested, then taken out on
+the owner's request (not sure they want it). The code and its test are in commit 74312c5
+(`test/index.html`: `openCalExport` … `saveCalFile`, `#calx-modal`; `tests/app.test.js` calendar suite).
