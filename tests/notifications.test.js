@@ -77,6 +77,14 @@ module.exports=async function(){
     check('a shift worked on a BLP day reads clearly (no "BLP · BLP")',sh&&!/BLP · BLP/.test(sh.changes[0].now),sh&&sh.changes[0].now);
     s.api.length=0; await kim.evaluate(function(){ checkShiftChanges(); });
     check('no change, nothing sent',!s.api.some(function(a){ return a.kind==='shift'; }));
+    s.api.length=0;
+    await kim.evaluate(function(){ const a=fmtDate(addDays(today(),2)); S.days[a]=Object.assign({},S.days[a],{start:'10:00',end:'18:00'}); saveState(); pushSync(); });
+    await wait(300);
+    check('the check waits a few seconds after a change',!s.api.some(function(a){ return a.kind==='shift'; }));
+    await kim.evaluate(function(){ Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true}); document.dispatchEvent(new Event('visibilitychange')); });
+    await wait(300);
+    const sh2=s.api.find(function(a){ return a.kind==='shift'; });
+    check('closing the app straight after a change still tells Person 2',sh2&&sh2.changes.length===1&&/^10:00/.test(sh2.changes[0].now),sh2);
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
