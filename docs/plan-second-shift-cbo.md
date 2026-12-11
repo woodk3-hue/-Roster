@@ -14,6 +14,12 @@ the last shift, whichever comes first. Today the app holds one shift per day, so
 - Not the 32-hour rule (that's CBO only). The count runs from the last day off.
 - Restarted by: BLP, SLP, annual leave, long service leave, carer's leave, family leave, MBO, CBO.
 - NOT restarted by sick leave.
+- Owner's worked example (Dec 2026, use as a test case): BLP day off Sun 29 Nov = day 1. Shifts 30 Nov,
+  1 Dec 20:43 (finishes 2 Dec; 2 Dec BLP not worked), 3-9 Dec, family leave 10 Dec, 11 Dec, Sat 12 Dec 17:10,
+  Sun 13 Dec BLP worked 14:40. Without the family leave on the 10th: Sun 13 Dec would be "day 15" (not
+  allowed), and the Sat 12 Dec shift also runs past midnight into day 15 (not allowed). The family leave
+  restarted the count, so both were fine. Owner: "It's complicated". Get the exact written wording
+  (where the rule is published) before building, and check every reading against this example.
 - Still to confirm with the owner: whether to add it (warning or rule), (a) 12 shifts in a row since
   the last day off or (b) 12 shifts within the 14 days after it, whether a sick day counts as a
   shift, and whether two shifts on one day count as two.
