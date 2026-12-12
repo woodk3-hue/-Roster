@@ -65,6 +65,9 @@ module.exports=async function(){
     await kim.evaluate(function(){ localStorage.setItem('admin_google','1'); autoShowAdmin(); }); await wait(400);
     const vis=function(p,sel){ return p.evaluate(function(sel){ const e=document.querySelector(sel); return !!e&&getComputedStyle(e).display!=='none'; },sel); };
     check('Kim sees 🛡 Admin instead of Help',await vis(kim,'.admin-pill')&&!(await vis(kim,'.help-pill')));
+    const slow=await s.phone('Kim (Google slow to load)',{firebase:false});
+    await slow.evaluate(function(){ localStorage.setItem('admin_google','1'); }); await slow.reload(); await wait(300);
+    check('on opening, 🛡 Admin shows straight away (no waiting for Google sign-in)',await vis(slow,'.admin-pill')&&!(await vis(slow,'.help-pill')));
     check('others see Help, not Admin',await vis(beau,'.help-pill')&&!(await vis(beau,'.admin-pill')));
     await kim.evaluate(function(){ openAdminScreen(); }); await wait(400);
     check('Admin opens on Messages',await kim.evaluate(function(){ return document.querySelector('.screen.active').id==='screen-admin'&&/Messages/.test(document.getElementById('admin-content').innerText); }));

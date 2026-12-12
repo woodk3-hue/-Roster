@@ -51,8 +51,9 @@ const FAKE_FIREBASE=`(function(){
     remove:()=>window.__dbSet(p,null),
     once:(ev,cb)=>{const pr=window.__dbGet(p).then(j=>({val:()=>j==null?null:JSON.parse(j)}));if(cb){pr.then(cb);return;}return pr;},
     on:(ev,cb)=>{ if(p==='.info/connected') setTimeout(()=>cb({val:()=>!window.__offline}),5);
-      else window.__dbGet(p).then(j=>cb({val:()=>j==null?null:JSON.parse(j)})); return cb; },
-    off:()=>{}, orderByChild:()=>ref(p), limitToLast:()=>ref(p)
+      else { let last;const poll=()=>window.__dbGet(p).then(j=>{ if(j!==last){ last=j; cb({val:()=>j==null?null:JSON.parse(j)}); } });
+        poll(); (window.__fbOn=window.__fbOn||{})[p]=setInterval(poll,200); } return cb; },
+    off:()=>{ if(window.__fbOn&&window.__fbOn[p]){ clearInterval(window.__fbOn[p]); delete window.__fbOn[p]; } }, orderByChild:()=>ref(p), limitToLast:()=>ref(p)
   });
   const auth={currentUser:user,onAuthStateChanged:cb=>{setTimeout(()=>cb(user));return()=>{};},signOut:()=>Promise.resolve()};
   window.firebase={apps:[{}],database:()=>({ref}),auth:()=>auth};
