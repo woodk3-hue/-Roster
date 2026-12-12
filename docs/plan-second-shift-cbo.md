@@ -38,6 +38,7 @@ the last shift, whichever comes first. Today the app holds one shift per day, so
    32-hour restart) with `--update` once the owner agrees the numbers; tests in `tests/`.
 
 ---
-Note: the "📅 Add shifts to my phone calendar" (.ics) export was built and tested, then taken out on
-the owner's request (not sure they want it). The code and its test are in commit 74312c5
+Note: the "📅 Add shifts to my phone calendar" (.ics) export was taken out of the test copy for the
+12 Dec release, then put back in the test copy only (owner trying it with the FamilyWall app; not
+released). Before each release, ask the owner whether it goes too or comes out first. The code and its test are in commit 74312c5
 (`test/index.html`: `openCalExport` … `saveCalFile`, `#calx-modal`; `tests/app.test.js` calendar suite).
