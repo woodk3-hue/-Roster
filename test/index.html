@@ -2622,6 +2622,11 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <label class="form-label">How far ahead</label>
       <select class="form-input" id="calx-weeks"><option value="2">Next 2 weeks</option><option value="4" selected>Next 4 weeks</option><option value="8">Next 8 weeks</option><option value="12">Next 12 weeks</option></select>
     </div>
+    <div class="form-group">
+      <label class="form-label">Name next to each shift (optional)</label>
+      <input class="form-input" id="calx-name" maxlength="20" placeholder="e.g. Kim" autocomplete="off">
+      <div id="calx-eg" style="font-size:11px;color:var(--muted);margin-top:4px;"></div>
+    </div>
     <label style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Include leave and BLP/SLP days</div><input type="checkbox" class="ios-switch" id="calx-leave" checked></label>
     <label style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Include my events</div><input type="checkbox" class="ios-switch" id="calx-events" checked></label>
     <div class="form-group" style="margin-top:6px;">
@@ -7939,8 +7944,14 @@ function openCalExport(){
   const m=document.getElementById('calx-modal'); if(!m) return;
   const n=document.getElementById('calx-note');
   if(n) n.textContent=syncEnabled&&syncRole==='partner'?'These are '+(localStorage.getItem('sync_owner_name')||'the Owner')+'\'s shifts (from Family Sync).':'';
+  const nm=document.getElementById('calx-name');
+  if(nm){ const saved=localStorage.getItem('calx_name');
+    nm.value=saved!=null?saved:(syncEnabled&&syncRole==='partner'?(localStorage.getItem('sync_owner_name')||''):(S.myName||syncDisplayName()||'')).trim().split(/\s+/)[0]||'';
+    nm.oninput=calxExample; calxExample(); }
   m.style.display='flex'; m.classList.add('open');
 }
+function calxExample(){ const e=document.getElementById('calx-eg'), n=(document.getElementById('calx-name').value||'').trim(); if(e) e.textContent='Shows as: '+(n?n+' ':'')+'0600-1400'; }
+function calTime(hhmm){ return String(hhmm||'').replace(':',''); }
 function closeCalExport(){ const m=document.getElementById('calx-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
 function icsEsc(t){ return String(t==null?'':t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'); }
 function icsFold(line){ // lines over 75 characters continue on the next line, starting with a space
@@ -7950,7 +7961,7 @@ function icsLocal(ms){ const d=new Date(ms); return d.getFullYear()+pad(d.getMon
 function icsDay(ds){ return ds.replace(/-/g,''); }
 function buildCalendarIcs(opts){
   const weeks=+opts.weeks||4, t0=today(), lines=[], stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
-  const who=syncEnabled&&syncRole==='partner'?(localStorage.getItem('sync_owner_name')||'Owner')+': ':'';
+  const nm=String(opts.name||'').trim().slice(0,20), who=nm?nm+' ':'';
   const LEAVE={al:'Annual leave',lsl:'Long service leave',sl:'Sick leave',sick:'Sick leave',family:'Family / carer\'s leave',repro:'Repo leave',lwop:'Leave without pay'};
   const ev=function(uid,props){ lines.push('BEGIN:VEVENT','UID:'+uid+'@myshiftroster.app','DTSTAMP:'+stamp); props.forEach(function(p){ lines.push(p); }); lines.push('END:VEVENT'); };
   let shifts=0, leave=0, events=0;
@@ -7959,17 +7970,16 @@ function buildCalendarIcs(opts){
     let info=null, f=null; try{ info=fridgeDayInfo(ds); f=ruleDayFacts(ds); }catch(e){ continue; }
     if(f&&f.work&&f.start){
       const end=f.end||(f.start+(getRosteredHrs(ds)||8)*3600000);
-      const code=info&&info.kind==='shift'&&info.code&&!/^\d{1,2}:\d{2}/.test(info.code)&&!/^-+$/.test(info.code)?info.code+' ':'';
       const p=['DTSTART;TZID=Australia/Brisbane:'+icsLocal(f.start),'DTEND;TZID=Australia/Brisbane:'+icsLocal(end),
-        'SUMMARY:'+icsEsc('🚆 '+who+code+f.startStr+(f.end?'–'+f.endStr:''))];
+        'SUMMARY:'+icsEsc(who+calTime(f.startStr)+(f.end?'-'+calTime(f.endStr):''))];
       if(+opts.alert>0) p.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Shift at '+f.startStr),'TRIGGER:-PT'+(+opts.alert)+'M','END:VALARM');
       ev('sr-shift-'+ds,p); shifts++;
     } else if(opts.leave&&info&&info.kind==='leave'){
       const lt=String(info.code||'').toLowerCase();
-      ev('sr-leave-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc('🌴 '+who+(LEAVE[lt]||info.code||'Leave')),'TRANSP:TRANSPARENT']);
+      ev('sr-leave-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+(LEAVE[lt]||info.code||'Leave')),'TRANSP:TRANSPARENT']);
       leave++;
     } else if(opts.leave&&info&&info.kind==='off'&&/^(BLP|SLP)$/i.test(info.code||'')){
-      ev('sr-leave-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc('🌙 '+who+String(info.code).toUpperCase()),'TRANSP:TRANSPARENT']);
+      ev('sr-leave-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+String(info.code).toUpperCase()),'TRANSP:TRANSPARENT']);
       leave++;
     }
   }
@@ -7992,7 +8002,9 @@ function buildCalendarIcs(opts){
 }
 function makeCalExport(){
   const opts={weeks:+document.getElementById('calx-weeks').value,leave:document.getElementById('calx-leave').checked,
-    events:document.getElementById('calx-events').checked,alert:+document.getElementById('calx-alert').value};
+    events:document.getElementById('calx-events').checked,alert:+document.getElementById('calx-alert').value,
+    name:(document.getElementById('calx-name').value||'').trim()};
+  try{ localStorage.setItem('calx_name',opts.name); }catch(e){}
   const r=buildCalendarIcs(opts);
   if(!r.shifts&&!r.leave&&!r.events){ toast('Nothing to add in that time'); return; }
   const name='shift-roster-'+fmtDate(today())+'.ics', blob=new Blob([r.text],{type:'text/calendar'});
