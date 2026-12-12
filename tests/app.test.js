@@ -65,19 +65,22 @@ module.exports=async function(){
     await p.evaluate(function(){ const d2=fmtDate(addDays(today(),2)); S.days[d2]=Object.assign({},S.days[d2],{start:'07:15',end:'15:45'});
       S.plannedLeave=[{type:'al',start:fmtDate(addDays(today(),10)),end:fmtDate(addDays(today(),10))}];
       S.appointments=[{id:'a1',title:'Dentist, 2nd floor; level 3',date:fmtDate(addDays(today(),3)),time:'11:30'}]; saveState(); });
-    const r=await p.evaluate(function(){ return buildCalendarIcs({weeks:4,leave:true,events:true,alert:60}); });
+    const r=await p.evaluate(function(){ return buildCalendarIcs({weeks:4,leave:true,events:true,alert:60,name:'Kim'}); });
     const t=r.text;
     check('the file has shifts, leave and events',r.shifts>10&&r.leave>=1&&r.events===1,{shifts:r.shifts,leave:r.leave,events:r.events});
     check('it is a valid calendar file (start/end, lines ≤75, Windows line ends)',/^BEGIN:VCALENDAR\r\n/.test(t)&&/END:VCALENDAR\r\n$/.test(t)&&t.split('\r\n').every(function(l){ return l.length<=75; }),t.slice(0,80));
-    check('an edited shift shows its new times',/SUMMARY:🚆 07:15–15:45/.test(t));
+    check('an edited shift reads "Kim 0715-1545"',/SUMMARY:Kim 0715-1545\r\n/.test(t));
+    check('no job numbers in the shifts',!/SUMMARY:[^\r]*PB0/.test(t));
+    check('without a name it is just the times',/SUMMARY:0715-1545\r\n/.test(await p.evaluate(function(){ return buildCalendarIcs({weeks:1,leave:true,events:false,alert:0,name:''}).text; })));
     check('commas and semicolons in titles are escaped',/SUMMARY:📅 Dentist\\, 2nd floor\\; level 3/.test(t));
-    check('leave is an all-day item',/DTSTART;VALUE=DATE:\d{8}\r\nDTEND;VALUE=DATE:\d{8}\r\nSUMMARY:🌴 Annual leave/.test(t));
-    check('BLP/SLP days are all-day items',/DTEND;VALUE=DATE:\d{8}\r\nSUMMARY:🌙 (BLP|SLP)\r\n/.test(t));
+    check('leave is an all-day item',/DTSTART;VALUE=DATE:\d{8}\r\nDTEND;VALUE=DATE:\d{8}\r\nSUMMARY:Kim Annual leave/.test(t));
+    check('BLP/SLP days are all-day items',/DTEND;VALUE=DATE:\d{8}\r\nSUMMARY:Kim (BLP|SLP)\r\n/.test(t));
     check('shifts have no extra notes',!/DESCRIPTION:(Finish|From Shift Roster)/.test(t));
     check('the alert is set on each shift',(t.match(/TRIGGER:-PT60M/g)||[]).length===r.shifts);
     check('times are Brisbane time',/DTSTART;TZID=Australia\/Brisbane:\d{8}T\d{6}/.test(t)&&/TZOFFSETTO:\+1000/.test(t));
     await p.evaluate(function(){ showScreen('cal'); openCalExport(); });
     check('the button opens the choices',await p.evaluate(function(){ return getComputedStyle(document.getElementById('calx-modal')).display!=='none'; }));
+    check('the name box shows an example',/Shows as: .*0600-1400/.test(await p.evaluate(function(){ document.getElementById('calx-name').value='Kim'; calxExample(); return document.getElementById('calx-eg').textContent; })));
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
