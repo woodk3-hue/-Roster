@@ -1485,7 +1485,6 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="cal-dow" style="color:#ef4444;">Sat</div><div class="cal-dow" style="color:#ef4444;">Sun</div>
   </div>
   <div class="cal-grid" id="cal-grid"></div>
-  <button type="button" class="btn btn-sm" style="width:100%;margin-top:10px;padding:10px;" onclick="openCalExport()">📅 Add to Calendar</button>
 
   <!-- Work cycles in this month (hours credited) -->
   <div id="cal-cycles" class="owner-only"></div>
@@ -2619,36 +2618,6 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 </div>
 
 <!-- Appointment Modal -->
-<div class="modal-overlay" id="calx-modal" style="display:none;" onclick="if(event.target===this)closeCalExport()">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <div class="modal-title">📅 Add to Calendar</div>
-    <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">Makes a calendar file of your upcoming shifts. Open it in your calendar (Google, Samsung, Apple, FamilyWall and others) to add them.</div>
-    <div style="font-size:12px;line-height:1.5;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid var(--accent);">
-      <b>⚠ Your calendar does not update by itself.</b> Every time your shifts change (a roster change, swap, overtime or leave), come back here, create a new file and add it to the same calendar again.<br>
-      <b>Delete the old shifts first</b>, or they'll show twice: some calendars (FamilyWall, Samsung) add the whole file again instead of fixing the changed days. Tip: put them in a calendar of their own, so you can clear it in one go.</div>
-    <div class="form-group">
-      <label class="form-label">How far ahead</label>
-      <select class="form-input" id="calx-weeks"><option value="2">Next 2 weeks</option><option value="4" selected>Next 4 weeks</option><option value="8">Next 8 weeks</option><option value="12">Next 12 weeks</option></select>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Name next to each shift (optional)</label>
-      <input class="form-input" id="calx-name" maxlength="20" placeholder="e.g. Kim" autocomplete="off">
-      <div id="calx-eg" style="font-size:11px;color:var(--muted);margin-top:4px;"></div>
-    </div>
-    <label style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Include leave and BLP/SLP days</div><input type="checkbox" class="ios-switch" id="calx-leave" checked></label>
-    <label style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Include my events</div><input type="checkbox" class="ios-switch" id="calx-events" checked></label>
-    <div class="form-group" style="margin-top:6px;">
-      <label class="form-label">Calendar alert before each shift</label>
-      <select class="form-input" id="calx-alert"><option value="0">No alert</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option><option value="720">The evening before (12 hours)</option></select>
-    </div>
-    <div id="calx-note" style="font-size:11px;color:var(--muted);margin-top:4px;"></div>
-    <div class="modal-footer">
-      <button class="btn" onclick="closeCalExport()">Cancel</button>
-      <button class="btn btn-accent" style="flex:1;" onclick="makeCalExport()">📅 Create calendar file</button>
-    </div>
-  </div>
-</div>
 <div class="modal-overlay" id="appt-modal" style="display:none;">
   <div class="modal">
     <div class="modal-handle"></div>
@@ -7956,111 +7925,6 @@ function renderDayPanel(ds){
 // ── APPOINTMENTS ────────────────────────────────────────
 let apptEditId=null;
 
-// ── Add shifts to the phone's calendar (.ics file) ──
-// Builds a calendar file on the phone from the same shift times the app shows (finish from the job card
-// when it's known) and hands it to the phone to open, so nothing is stored online. Each item has a fixed
-// id per day (shift, leave or BLP alike) and a newer SEQUENCE each time, so importing a newer file into the same
-// calendar replaces that day rather than doubling up. A day that becomes plain "off" isn't removed.
-function openCalExport(){
-  const m=document.getElementById('calx-modal'); if(!m) return;
-  const n=document.getElementById('calx-note');
-  if(n) n.textContent=syncEnabled&&syncRole==='partner'?'These are '+(localStorage.getItem('sync_owner_name')||'the Owner')+'\'s shifts (from Family Sync).':'';
-  const nm=document.getElementById('calx-name');
-  if(nm){ const saved=localStorage.getItem('calx_name');
-    nm.value=saved!=null?saved:(syncEnabled&&syncRole==='partner'?(localStorage.getItem('sync_owner_name')||''):(S.myName||syncDisplayName()||'')).trim().split(/\s+/)[0]||'';
-    nm.oninput=calxExample; calxExample(); }
-  m.style.display='flex'; m.classList.add('open');
-}
-function calxExample(){ const e=document.getElementById('calx-eg'), n=(document.getElementById('calx-name').value||'').trim(); if(e) e.textContent='Shows as: '+(n?n+' ':'')+'0600-1400'; }
-function calTime(hhmm){ return String(hhmm||'').replace(':',''); }
-// The roster code worth showing on a day: BLP / SLP (when you work it) and spare days AM1–3, PM1–3, AFA, AFP
-function calDayCode(ds){
-  let sh=null, rc=''; try{ sh=getEffectiveShift(ds); }catch(e){}
-  try{ rc=parseShift(rosterRawFor(ds)).code||''; }catch(e){}
-  const oc=String(sh&&sh.origCode||'').toUpperCase(), tk=sh&&sh.typeKey||'';
-  if(['blp_worked','blp_kept','blp_given','blp','slp'].includes(tk)||oc==='BLP'||oc==='SLP') return (tk==='slp'||oc==='SLP'||rc==='SLP')?'SLP':'BLP';
-  const c=String(sh&&sh.code||'').toUpperCase();
-  if(/^(AM[123]|PM[123]|AFA|AFP)$/.test(c)) return c;
-  if(/^(AM[123]|PM[123]|AFA|AFP)$/.test(rc)) return rc;
-  return '';
-}
-function closeCalExport(){ const m=document.getElementById('calx-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
-function icsEsc(t){ return String(t==null?'':t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'); }
-function icsFold(line){ // lines over 75 characters continue on the next line, starting with a space
-  const out=[]; let l=line; while(l.length>74){ out.push(l.slice(0,74)); l=' '+l.slice(74); } out.push(l); return out.join('\r\n');
-}
-function icsLocal(ms){ const d=new Date(ms); return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00'; }
-function icsDay(ds){ return ds.replace(/-/g,''); }
-function buildCalendarIcs(opts){
-  const weeks=+opts.weeks||4, t0=today(), lines=[], stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
-  const nm=String(opts.name||'').trim().slice(0,20), who=nm?nm+' ':'';
-  const LEAVE={al:'Annual leave',lsl:'Long service leave',sl:'Sick leave',sick:'Sick leave',family:'Family / carer\'s leave',repro:'Repo leave',lwop:'Leave without pay'};
-  const seq=Math.max(0,Math.floor((Date.now()-Date.UTC(2026,0,1))/60000));   // higher in every newer file
-  const ev=function(uid,props){ lines.push('BEGIN:VEVENT','UID:'+uid+'@myshiftroster.app','DTSTAMP:'+stamp,'SEQUENCE:'+seq); props.forEach(function(p){ lines.push(p); }); lines.push('END:VEVENT'); };
-  let shifts=0, leave=0, events=0;
-  for(let i=0;i<weeks*7;i++){
-    const ds=fmtDate(addDays(t0,i));
-    let info=null, f=null; try{ info=fridgeDayInfo(ds); f=ruleDayFacts(ds); }catch(e){ continue; }
-    const cc=calDayCode(ds);
-    if(f&&f.work&&f.start){
-      const end=f.end||(f.start+(getRosteredHrs(ds)||8)*3600000);
-      const p=['DTSTART;TZID=Australia/Brisbane:'+icsLocal(f.start),'DTEND;TZID=Australia/Brisbane:'+icsLocal(end),
-        'SUMMARY:'+icsEsc(who+(cc?cc+' ':'')+calTime(f.startStr)+(f.end?'-'+calTime(f.endStr):''))];
-      if(+opts.alert>0) p.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Shift at '+f.startStr),'TRIGGER:-PT'+(+opts.alert)+'M','END:VALARM');
-      ev('sr-day-'+ds,p); shifts++;
-    } else if(/^(AM|PM|AF)/.test(cc)&&!(info&&info.kind==='leave')){
-      // spare day with no times yet: an all-day item, e.g. "Kim AM1"
-      ev('sr-day-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+cc)]);
-      shifts++;
-    } else if(opts.leave&&info&&info.kind==='leave'){
-      const lt=String(info.code||'').toLowerCase();
-      ev('sr-day-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+(LEAVE[lt]||info.code||'Leave')),'TRANSP:TRANSPARENT']);
-      leave++;
-    } else if(opts.leave&&info&&info.kind==='off'&&/^(BLP|SLP)$/i.test(info.code||'')){
-      ev('sr-day-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+String(info.code).toUpperCase()),'TRANSP:TRANSPARENT']);
-      leave++;
-    }
-  }
-  if(opts.events){
-    const last=fmtDate(addDays(t0,weeks*7));
-    (S.appointments||[]).forEach(function(a){
-      if(!a||!a.date||a.date<fmtDate(t0)||a.date>=last) return;
-      const tm=/^(\d{1,2}):(\d{2})$/.exec(a.time||'');
-      const p=tm?['DTSTART;TZID=Australia/Brisbane:'+icsLocal(atLocal(a.date,+tm[1],+tm[2])),'DTEND;TZID=Australia/Brisbane:'+icsLocal(atLocal(a.date,+tm[1],+tm[2])+3600000)]
-        :['DTSTART;VALUE=DATE:'+icsDay(a.date),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(a.date),1)))];
-      p.push('SUMMARY:'+icsEsc('📅 '+(a.title||'Event')));
-      if(a.notes) p.push('DESCRIPTION:'+icsEsc(a.notes));
-      ev('sr-event-'+String(a.id||a.date).replace(/[^\w-]/g,''),p); events++;
-    });
-  }
-  const head=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Shift Roster//myshiftroster.app//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Shift Roster',
-    'BEGIN:VTIMEZONE','TZID:Australia/Brisbane','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+1000','TZOFFSETTO:+1000','TZNAME:AEST','END:STANDARD','END:VTIMEZONE'];
-  const text=head.concat(lines,['END:VCALENDAR']).map(icsFold).join('\r\n')+'\r\n';
-  return {text:text,shifts:shifts,leave:leave,events:events};
-}
-function makeCalExport(){
-  const opts={weeks:+document.getElementById('calx-weeks').value,leave:document.getElementById('calx-leave').checked,
-    events:document.getElementById('calx-events').checked,alert:+document.getElementById('calx-alert').value,
-    name:(document.getElementById('calx-name').value||'').trim()};
-  try{ localStorage.setItem('calx_name',opts.name); }catch(e){}
-  const r=buildCalendarIcs(opts);
-  if(!r.shifts&&!r.leave&&!r.events){ toast('Nothing to add in that time'); return; }
-  const name='shift-roster-'+fmtDate(today())+'.ics', blob=new Blob([r.text],{type:'text/calendar'});
-  const done=function(){ closeCalExport(); toast('📅 '+r.shifts+' shift'+(r.shifts===1?'':'s')+(r.leave?', '+r.leave+' leave/BLP':'')+(r.events?', '+r.events+' event'+(r.events===1?'':'s'):'')+'. Open the file to add them'); };
-  // Phones: the share sheet lets you pick the Calendar app; otherwise save the file
-  try{
-    const file=new File([blob],name,{type:'text/calendar'});
-    if(isMobileDevice()&&navigator.canShare&&navigator.canShare({files:[file]})){
-      navigator.share({files:[file],title:'Shift Roster calendar'}).then(done).catch(function(e){ if(e&&e.name!=='AbortError') saveCalFile(blob,name,done); });
-      return;
-    }
-  }catch(e){}
-  saveCalFile(blob,name,done);
-}
-function saveCalFile(blob,name,done){
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
-  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },4000); if(done) done();
-}
 // ── Event reminders ──
 // Saved on the event (a.rem) so Family Sync carries them to the other phone; each phone then works
 // out its own reminders (see buildReminders): days before at a chosen time, and/or 1 hour before.
@@ -11756,7 +11620,7 @@ function toast(msg){
 }
 
 // Modal close on backdrop tap
-['shift-modal','claim-modal','contact-modal','leave-modal','appt-modal','calx-modal'].forEach(id=>{
+['shift-modal','claim-modal','contact-modal','leave-modal','appt-modal'].forEach(id=>{
   document.getElementById(id).addEventListener('click',function(e){
     if(e.target===this){this.style.display='none';this.classList.remove('open');}
   });
