@@ -34,7 +34,7 @@ module.exports=async function(){
     check('person sees "Kim replied" on the Dashboard',/Kim replied/.test(await beau.evaluate(function(){ return document.getElementById('report-fixed').innerText; })));
     await beau.evaluate(function(id){ openMyMessages(id); },id); await wait(500);
     check('opening the chat tells Kim it was seen',!!s.db.DB.errors[id].seenUserTs);
-    check('the person never sees Seen/Delivered',!/Seen|Delivered/.test(await beau.evaluate(function(){ return document.getElementById('msgs-body').innerText; })));
+    check('the person doesn\'t see Seen or Delivered under Kim\'s reply',!/Seen|Delivered/.test(await beau.evaluate(function(){ return document.getElementById('msgs-body').innerText; })));
     await wait(500);
     check('Kim\'s open chat changes to "Seen" by itself',await kim.evaluate(function(){ return /Seen/.test(document.getElementById('admin-content').innerText)&&!/Delivered/.test(document.getElementById('admin-content').innerText); }));
     await kim.evaluate(function(id){ adminOpenThread(id,''); },id); await wait(400);
@@ -43,6 +43,8 @@ module.exports=async function(){
     await beau.evaluate(function(id){ sendMyReply(id); },id); await wait(600);
     const r2=s.db.DB.errors[id];
     check('person\'s reply is stored and Kim is alerted',Object.values(r2.msgs).length===2&&r2.unreadKim===true,r2);
+    const bt=await beau.evaluate(function(){ return document.getElementById('msgs-body').innerText; });
+    check('the person sees "Delivered" (never "Seen") under their own message',/Delivered/.test(bt)&&!/Seen/.test(bt),bt.slice(-120));
     check('reply box stays at the bottom of the chat',await beau.evaluate(function(){ const b=document.querySelector('#msgs-modal .chat-bar'); return !!b&&getComputedStyle(b).position==='sticky'; }));
 
     await kim.evaluate(function(id){ adminOpenThread(id,''); },id); await wait(400);
