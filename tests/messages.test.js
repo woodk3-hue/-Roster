@@ -68,6 +68,7 @@ module.exports=async function(){
     await sam.evaluate(function(){ openFeedback('idea'); document.getElementById('fb-text').value='Real idea'; submitFeedback(); });
     await beau.evaluate(function(){ openFeedback('idea'); document.getElementById('fb-text').value='Test idea'; submitFeedback(); });
     await waitUntil(function(){ return Object.keys((s.db.DB.errors)||{}).length>=2; });
+    check('both messages are stored (one from each copy)',Object.keys((s.db.DB.errors)||{}).length===2,Object.keys(s.db.DB.errors||{}));
     const kimLive=await s.phone('Kim',{path:'/live/'}), kimTest=await s.phone('Kim');
     for(const k of [kimLive,kimTest]) await k.evaluate(function(){ localStorage.setItem('admin_google','1'); autoShowAdmin(); openAdminScreen(); });
     await waitFor(kimLive,function(){ return /Sam/.test(document.getElementById('admin-content').innerText); });

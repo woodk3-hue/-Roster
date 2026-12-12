@@ -45,7 +45,8 @@ const FAKE_FIREBASE=`(function(){
   let n=0;
   const ref=p=>({
     child:c=>ref(p+'/'+c),
-    push:v=>{const k='k'+Date.now()+'_'+(n++);const pr=window.__dbSet(p+'/'+k,v==null?null:JSON.stringify(v));pr.key=k;return pr;},
+    push:v=>{const k='k'+Date.now()+'_'+(n++)+'_'+Math.random().toString(36).slice(2,8);  // unique across phones, like real Firebase
+    const pr=window.__dbSet(p+'/'+k,v==null?null:JSON.stringify(v));pr.key=k;return pr;},
     set:v=>window.__dbSet(p,v==null?null:JSON.stringify(v)),
     update:o=>Promise.all(Object.keys(o).map(k=>window.__dbSet(p+'/'+k,o[k]==null?null:JSON.stringify(o[k])))),
     remove:()=>window.__dbSet(p,null),
