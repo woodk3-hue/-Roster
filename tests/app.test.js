@@ -58,6 +58,46 @@ module.exports=async function(){
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
+  suite('Calendar: Add to Calendar');
+  s=await session();
+  try{
+    const p=await s.phone('Kim',{firebase:false});
+    await p.evaluate(function(){ const d2=fmtDate(addDays(today(),2)); S.days[d2]=Object.assign({},S.days[d2],{start:'07:15',end:'15:45'});
+      S.plannedLeave=[{type:'al',start:fmtDate(addDays(today(),10)),end:fmtDate(addDays(today(),10))}];
+      S.appointments=[{id:'a1',title:'Dentist, 2nd floor; level 3',date:fmtDate(addDays(today(),3)),time:'11:30'}]; saveState(); });
+    const r=await p.evaluate(function(){ return buildCalendarIcs({weeks:4,leave:true,events:true,alert:60,name:'Kim'}); });
+    const t=r.text;
+    check('the file has shifts, leave and events',r.shifts>10&&r.leave>=1&&r.events===1,{shifts:r.shifts,leave:r.leave,events:r.events});
+    check('it is a valid calendar file (start/end, lines ≤75, Windows line ends)',/^BEGIN:VCALENDAR\r\n/.test(t)&&/END:VCALENDAR\r\n$/.test(t)&&t.split('\r\n').every(function(l){ return l.length<=75; }),t.slice(0,80));
+    check('an edited shift reads "Kim 0715-1545"',/SUMMARY:Kim 0715-1545\r\n/.test(t));
+    check('no job numbers in the shifts',!/SUMMARY:[^\r]*PB0/.test(t));
+    check('without a name it is just the times',/SUMMARY:0715-1545\r\n/.test(await p.evaluate(function(){ return buildCalendarIcs({weeks:1,leave:true,events:false,alert:0,name:''}).text; })));
+    check('commas and semicolons in titles are escaped',/SUMMARY:📅 Dentist\\, 2nd floor\\; level 3/.test(t));
+    check('leave is an all-day item',/DTSTART;VALUE=DATE:\d{8}\r\nDTEND;VALUE=DATE:\d{8}\r\nSUMMARY:Kim Annual leave/.test(t));
+    check('BLP/SLP days are all-day items',/DTEND;VALUE=DATE:\d{8}\r\nSUMMARY:Kim (BLP|SLP)\r\n/.test(t));
+    check('one item per day, so a new file replaces that day (shift, leave or BLP)',(function(){ const u=t.match(/UID:sr-day-[\d-]+/g)||[]; return u.length===r.shifts+r.leave&&new Set(u).size===u.length; })());
+    check('each item has a SEQUENCE so a newer file wins',(t.match(/SEQUENCE:\d+/g)||[]).length===r.shifts+r.leave+r.events);
+    check('shifts have no extra notes',!/DESCRIPTION:(Finish|From Shift Roster)/.test(t));
+    check('the alert is set on each shift',(t.match(/TRIGGER:-PT60M/g)||[]).length===r.shifts);
+    check('times are Brisbane time',/DTSTART;TZID=Australia\/Brisbane:\d{8}T\d{6}/.test(t)&&/TZOFFSETTO:\+1000/.test(t));
+    await p.evaluate(function(){ showScreen('cal'); openCalExport(); });
+    const cx=await p.evaluate(function(){
+      let blp=null, sp=null;
+      for(let i=1;i<14;i++){ const ds=fmtDate(addDays(today(),i)); const raw=String(rosterRawFor(ds)||''); if(!blp&&raw==='BLP') blp=ds; else if(!sp&&/\|/.test(raw)&&!S.days[ds]) sp=ds; }
+      S.days[blp]={type:'blp_worked',start:'06:00',end:'14:00'};
+      const d=parseDate(sp); ROSTER[getLinkForWeek(getMonday(d))][dayIdx(d)]='AM1'; saveState();
+      const t=buildCalendarIcs({weeks:2,leave:true,events:false,alert:0,name:'Kim'}).text;
+      const one=function(ds){ const m=new RegExp('UID:sr-day-'+ds+'[\\s\\S]*?SUMMARY:([^\\r]*)').exec(t); return m?m[1]:''; };
+      return {blp:one(blp),am:one(sp)};
+    });
+    check('a BLP you work shows "Kim BLP 0600-1400"',cx.blp==='Kim BLP 0600-1400',cx);
+    check('a spare day with no times shows "Kim AM1"',cx.am==='Kim AM1',cx);
+    check('the button opens the choices',await p.evaluate(function(){ return getComputedStyle(document.getElementById('calx-modal')).display!=='none'; }));
+    check('the window says to make a new file after every change and delete the old shifts first',await p.evaluate(function(){ const t=document.getElementById('calx-modal').innerText; return /does not update by itself/.test(t)&&/Delete the old shifts first/.test(t)&&!/won.t double up/.test(t)&&/Add to Calendar/.test(t); }));
+    check('the name box shows an example',/Shows as: .*0600-1400/.test(await p.evaluate(function(){ document.getElementById('calx-name').value='Kim'; calxExample(); return document.getElementById('calx-eg').textContent; })));
+    check('no page errors',!s.errors.length,s.errors);
+  }finally{ await s.close(); }
+
   suite('Claims: Deferred shows how it is paid; Edit Shift: Guard or Driver worked with');
   s=await session();
   try{
