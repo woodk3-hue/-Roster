@@ -35,6 +35,8 @@ module.exports=async function(){
     await beau.evaluate(function(id){ openMyMessages(id); },id); await wait(500);
     check('opening the chat tells Kim it was seen',!!s.db.DB.errors[id].seenUserTs);
     check('the person never sees Seen/Delivered',!/Seen|Delivered/.test(await beau.evaluate(function(){ return document.getElementById('msgs-body').innerText; })));
+    await wait(500);
+    check('Kim\'s open chat changes to "Seen" by itself',await kim.evaluate(function(){ return /Seen/.test(document.getElementById('admin-content').innerText)&&!/Delivered/.test(document.getElementById('admin-content').innerText); }));
     await kim.evaluate(function(id){ adminOpenThread(id,''); },id); await wait(400);
     check('Kim sees "Seen" under her reply',await kim.evaluate(function(){ return /Seen/.test(document.getElementById('admin-content').innerText); }));
     await beau.evaluate(function(){ document.getElementById('my-reply').value='Thanks!'; });

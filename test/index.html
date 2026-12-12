@@ -3579,13 +3579,16 @@ function loadFbAuth(){
 // The owner's Google account: when this phone is signed in with it, the Admin panel shows by itself
 // (no taps or PIN). Safe: what Admin reads is still locked to this account by the Firebase rules.
 const OWNER_UID='9IlkXE87AcMpG1pzLQc6yEhnWG02';
+// The button shows straight away on a phone that has signed in before (no waiting for Google's
+// sign-in to load), and goes away if the check then finds this phone isn't signed in as the owner.
 function autoShowAdmin(){
   if(localStorage.getItem('admin_google')!=='1') return;
-  adminReady().then(function(u){
-    if(!u||u.uid!==OWNER_UID) return;
+  markAdmin();
+  loadFbAuth().then(function(u){
+    if(!u||u.uid!==OWNER_UID){ document.body.classList.remove('is-admin'); return; }
     const sec=document.getElementById('admin-section'); if(sec&&sec.style.display==='none'){ sec.style.display='block'; renderAdminAuth(); }
     markAdmin();
-  });
+  }).catch(function(){});   // offline or blocked: keep the button; Admin asks to sign in if needed
 }
 // Owner's phone: show the 🛡 Admin button on the Dashboard (instead of Help)
 function markAdmin(){ document.body.classList.add('is-admin'); }
@@ -3953,6 +3956,7 @@ function adminShowErrors_real(kind){
   kind=(kind==='idea'||kind==='report')?kind:'';
   const el=document.getElementById('admin-content');
   if(!el) return;
+  adminWatchSeen(null);
   el.classList.remove('thread-open');
   el.innerHTML='<div style="color:var(--muted);">Loading...</div>';
   if(!initFirebase()){ el.innerHTML='<div style="color:#ef4444;">Can\'t reach the database. Check your connection and try again.</div>'; return; }
@@ -3984,8 +3988,21 @@ function adminShowErrors_real(kind){
   });
 }
 let adminThreadCache={};
+// While a conversation is open, "Delivered" changes to "Seen" as soon as the person opens it
+let adminSeenRef=null;
+function adminWatchSeen(id){
+  if(adminSeenRef){ try{ adminSeenRef.off(); }catch(e){} adminSeenRef=null; }
+  if(!id) return;
+  adminSeenRef=firebase.database().ref('errors/'+id+'/seenUserTs');
+  adminSeenRef.on('value',function(snap){
+    const r=adminThreadCache[id], el=document.getElementById('thread-seen'); if(!r) return;
+    r.seenUserTs=snap.val()||null;
+    if(el&&el.getAttribute('data-id')===id){ const v=threadSeenByUser(r); el.textContent=v?'Seen '+fmtThreadTs(v):'Delivered'; }
+  });
+}
 function adminOpenThread(id,kind){
   const el=document.getElementById('admin-content'); if(!el||!initFirebase()) return;
+  adminWatchSeen(id);
   firebase.database().ref('errors/'+id).once('value').then(function(snap){
     const r=snap.val(); if(!r){ toast('That conversation was deleted'); adminShowErrors(kind); return; }
     r.id=id; adminThreadCache[id]=r;
@@ -4082,7 +4099,7 @@ function threadBubblesHtml(r,me){
     return '<div style="align-self:'+(mine?'flex-end':'flex-start')+';max-width:85%;border-radius:20px;padding:9px 14px;'+(mine?'background:#0A84FF;color:#fff;':'background:var(--surface2);border:1px solid var(--border);')+'">'+
       '<div style="font-size:13px;line-height:1.4;white-space:pre-wrap;">'+escHtml(m.text||'')+'</div>'+
       '<div style="font-size:10px;opacity:.7;margin-top:2px;text-align:right;">'+(m.from==='kim'?'Kim':(me==='kim'?escHtml(r.user||'Them'):'You'))+' · '+fmtThreadTs(m.ts)+'</div></div>';
-  }).join('')+(seen===null?'':'<div style="align-self:flex-end;font-size:11px;color:var(--muted);margin-top:-2px;padding-right:6px;">'+(seen?'Seen '+fmtThreadTs(seen):'Delivered')+'</div>')+'</div>';
+  }).join('')+(seen===null?'':'<div id="thread-seen" data-id="'+escHtml(r.id||'')+'" style="align-self:flex-end;font-size:11px;color:var(--muted);margin-top:-2px;padding-right:6px;">'+(seen?'Seen '+fmtThreadTs(seen):'Delivered')+'</div>')+'</div>';
 }
 // The person's own conversations (keys of what this phone sent), fetched on opening
 let myThreads=[];
@@ -4124,7 +4141,8 @@ function openMyThread(id){
   const r=myThreads.find(function(x){ return x.id===id; }); if(!r){ renderMyThreadList(); return; }
   // Tells Kim's side when the person has read her latest reply (only Kim's view shows "Seen")
   const lastKim=threadMsgs(r).filter(function(m){ return m.from==='kim'; }).pop();
-  if(r.unreadUser||(lastKim&&(r.seenUserTs||'')<(lastKim.ts||''))){ const now=new Date().toISOString(); fbDb.ref('errors/'+id).update({unreadUser:null,seenUserTs:now}).catch(function(){}); r.seenUserTs=now; }
+  if(r.unreadUser||(lastKim&&(r.seenUserTs||'')<(lastKim.ts||''))){ let now=new Date().toISOString();
+    if(lastKim&&(lastKim.ts||'')>now) now=lastKim.ts;   /* this phone's clock is behind Kim's: still counts as seen */ fbDb.ref('errors/'+id).update({unreadUser:null,seenUserTs:now}).catch(function(){}); r.seenUserTs=now; }
   r.unreadUser=null; try{ localStorage.setItem('seen_reply_'+id,'1'); }catch(e){}
   document.getElementById('msgs-title').textContent=r.type==='Suggestion'?'💡 Your suggestion':'🐛 Your report';
   document.getElementById('msgs-body').innerHTML='<a href="#" onclick="renderMyThreadList();return false;" style="color:var(--accent);font-size:13px;">‹ All messages</a><div style="margin-top:8px;">'+threadBubblesHtml(r,'user')+'</div>'+
@@ -11925,8 +11943,8 @@ function initApp(){
     registerUser();
     setTimeout(checkFixedReports,2500);
     setTimeout(checkNewReports,3000);
-    setTimeout(autoShowAdmin,3200);
   }
+  autoShowAdmin();
 })();
 if(document.body) showCopyNotice(); else window.addEventListener('DOMContentLoaded',showCopyNotice);
 </script>
