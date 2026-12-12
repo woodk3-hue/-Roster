@@ -1485,7 +1485,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="cal-dow" style="color:#ef4444;">Sat</div><div class="cal-dow" style="color:#ef4444;">Sun</div>
   </div>
   <div class="cal-grid" id="cal-grid"></div>
-  <button type="button" class="btn btn-sm" style="width:100%;margin-top:10px;padding:10px;" onclick="openCalExport()">📅 Add shifts to my phone calendar</button>
+  <button type="button" class="btn btn-sm" style="width:100%;margin-top:10px;padding:10px;" onclick="openCalExport()">📅 Add to Calendar</button>
 
   <!-- Work cycles in this month (hours credited) -->
   <div id="cal-cycles" class="owner-only"></div>
@@ -2616,8 +2616,11 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 <div class="modal-overlay" id="calx-modal" style="display:none;" onclick="if(event.target===this)closeCalExport()">
   <div class="modal">
     <div class="modal-handle"></div>
-    <div class="modal-title">📅 Add to my phone calendar</div>
-    <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">Makes a calendar file of your upcoming shifts. Open it and your phone adds them to Google, Samsung or Apple Calendar. It's a snapshot: after a roster change or swap, make a new one.</div>
+    <div class="modal-title">📅 Add to Calendar</div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">Makes a calendar file of your upcoming shifts. Open it in your calendar (Google, Samsung, Apple, FamilyWall and others) to add them.</div>
+    <div style="font-size:12px;line-height:1.5;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid var(--accent);">
+      <b>⚠ Your calendar does not update by itself.</b> Every time your shifts change (a roster change, swap, overtime or leave), come back here, create a new file and add it to the same calendar again.<br>
+      <b>It won't double up:</b> each day is replaced, so changed shifts are corrected and the rest stay as they are. If a shift is taken away completely, delete that one from your calendar yourself.</div>
     <div class="form-group">
       <label class="form-label">How far ahead</label>
       <select class="form-input" id="calx-weeks"><option value="2">Next 2 weeks</option><option value="4" selected>Next 4 weeks</option><option value="8">Next 8 weeks</option><option value="12">Next 12 weeks</option></select>
@@ -7939,7 +7942,8 @@ let apptEditId=null;
 // ── Add shifts to the phone's calendar (.ics file) ──
 // Builds a calendar file on the phone from the same shift times the app shows (finish from the job card
 // when it's known) and hands it to the phone to open, so nothing is stored online. Each item has a fixed
-// id per day, so importing a newer file into the same calendar can update rather than double up.
+// id per day (shift, leave or BLP alike) and a newer SEQUENCE each time, so importing a newer file into the same
+// calendar replaces that day rather than doubling up. A day that becomes plain "off" isn't removed.
 function openCalExport(){
   const m=document.getElementById('calx-modal'); if(!m) return;
   const n=document.getElementById('calx-note');
@@ -7963,7 +7967,8 @@ function buildCalendarIcs(opts){
   const weeks=+opts.weeks||4, t0=today(), lines=[], stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
   const nm=String(opts.name||'').trim().slice(0,20), who=nm?nm+' ':'';
   const LEAVE={al:'Annual leave',lsl:'Long service leave',sl:'Sick leave',sick:'Sick leave',family:'Family / carer\'s leave',repro:'Repo leave',lwop:'Leave without pay'};
-  const ev=function(uid,props){ lines.push('BEGIN:VEVENT','UID:'+uid+'@myshiftroster.app','DTSTAMP:'+stamp); props.forEach(function(p){ lines.push(p); }); lines.push('END:VEVENT'); };
+  const seq=Math.max(0,Math.floor((Date.now()-Date.UTC(2026,0,1))/60000));   // higher in every newer file
+  const ev=function(uid,props){ lines.push('BEGIN:VEVENT','UID:'+uid+'@myshiftroster.app','DTSTAMP:'+stamp,'SEQUENCE:'+seq); props.forEach(function(p){ lines.push(p); }); lines.push('END:VEVENT'); };
   let shifts=0, leave=0, events=0;
   for(let i=0;i<weeks*7;i++){
     const ds=fmtDate(addDays(t0,i));
@@ -7973,13 +7978,13 @@ function buildCalendarIcs(opts){
       const p=['DTSTART;TZID=Australia/Brisbane:'+icsLocal(f.start),'DTEND;TZID=Australia/Brisbane:'+icsLocal(end),
         'SUMMARY:'+icsEsc(who+calTime(f.startStr)+(f.end?'-'+calTime(f.endStr):''))];
       if(+opts.alert>0) p.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Shift at '+f.startStr),'TRIGGER:-PT'+(+opts.alert)+'M','END:VALARM');
-      ev('sr-shift-'+ds,p); shifts++;
+      ev('sr-day-'+ds,p); shifts++;
     } else if(opts.leave&&info&&info.kind==='leave'){
       const lt=String(info.code||'').toLowerCase();
-      ev('sr-leave-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+(LEAVE[lt]||info.code||'Leave')),'TRANSP:TRANSPARENT']);
+      ev('sr-day-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+(LEAVE[lt]||info.code||'Leave')),'TRANSP:TRANSPARENT']);
       leave++;
     } else if(opts.leave&&info&&info.kind==='off'&&/^(BLP|SLP)$/i.test(info.code||'')){
-      ev('sr-leave-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+String(info.code).toUpperCase()),'TRANSP:TRANSPARENT']);
+      ev('sr-day-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+String(info.code).toUpperCase()),'TRANSP:TRANSPARENT']);
       leave++;
     }
   }

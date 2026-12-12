@@ -58,7 +58,7 @@ module.exports=async function(){
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
-  suite('Calendar: Add shifts to my phone calendar');
+  suite('Calendar: Add to Calendar');
   s=await session();
   try{
     const p=await s.phone('Kim',{firebase:false});
@@ -75,11 +75,14 @@ module.exports=async function(){
     check('commas and semicolons in titles are escaped',/SUMMARY:📅 Dentist\\, 2nd floor\\; level 3/.test(t));
     check('leave is an all-day item',/DTSTART;VALUE=DATE:\d{8}\r\nDTEND;VALUE=DATE:\d{8}\r\nSUMMARY:Kim Annual leave/.test(t));
     check('BLP/SLP days are all-day items',/DTEND;VALUE=DATE:\d{8}\r\nSUMMARY:Kim (BLP|SLP)\r\n/.test(t));
+    check('one item per day, so a new file replaces that day (shift, leave or BLP)',(function(){ const u=t.match(/UID:sr-day-[\d-]+/g)||[]; return u.length===r.shifts+r.leave&&new Set(u).size===u.length; })());
+    check('each item has a SEQUENCE so a newer file wins',(t.match(/SEQUENCE:\d+/g)||[]).length===r.shifts+r.leave+r.events);
     check('shifts have no extra notes',!/DESCRIPTION:(Finish|From Shift Roster)/.test(t));
     check('the alert is set on each shift',(t.match(/TRIGGER:-PT60M/g)||[]).length===r.shifts);
     check('times are Brisbane time',/DTSTART;TZID=Australia\/Brisbane:\d{8}T\d{6}/.test(t)&&/TZOFFSETTO:\+1000/.test(t));
     await p.evaluate(function(){ showScreen('cal'); openCalExport(); });
     check('the button opens the choices',await p.evaluate(function(){ return getComputedStyle(document.getElementById('calx-modal')).display!=='none'; }));
+    check('the window says to make a new file after every change, and that it won\'t double up',await p.evaluate(function(){ const t=document.getElementById('calx-modal').innerText; return /does not update by itself/.test(t)&&/won.t double up/.test(t)&&/Add to Calendar/.test(t); }));
     check('the name box shows an example',/Shows as: .*0600-1400/.test(await p.evaluate(function(){ document.getElementById('calx-name').value='Kim'; calxExample(); return document.getElementById('calx-eg').textContent; })));
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
