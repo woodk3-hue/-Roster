@@ -2354,7 +2354,12 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div style="font-size:12px;color:var(--accent);min-height:18px;margin-bottom:8px;" id="sm-duration"></div>
     <div style="font-size:11px;color:#16a34a;margin:-4px 0 8px;" id="sm-jobcard-hint"></div>
     <div class="form-group p2x">
-      <label class="form-label" id="sm-crew-label">Other Crew</label>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+        <label class="form-label" id="sm-crew-label" style="margin:0;flex:1;">Other Crew</label>
+        <button type="button" class="btn btn-sm crew-pick" data-c="guard" onclick="setCrewPick('guard')" style="padding:4px 10px;">Guard</button>
+        <button type="button" class="btn btn-sm crew-pick" data-c="driver" onclick="setCrewPick('driver')" style="padding:4px 10px;">Driver</button>
+        <input type="hidden" id="sm-crew">
+      </div>
       <textarea class="form-textarea" id="sm-guards" placeholder="One per line&#10;e.g. Smith J&#10;Jones K"></textarea>
     </div>
     <div class="form-group">
@@ -2523,7 +2528,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div id="cm-od-rate" style="display:none;font-size:12px;font-weight:700;color:var(--accent);margin:-6px 0 10px;"></div>
     <div id="cm-depot-hint" style="display:none;font-size:11px;color:var(--muted);margin:-6px 0 12px;">Out depot (cl. 78): a stand-alone payment at your flat hourly rate for the day (BLP/SLP you work 175%, Saturday 150%, Sunday 200%), not cycle time, when the sign-on depot is further away than your home depot. Robina, Woombye (was Nambour) and Gympie 2 hours. Any other depot 1 hour. Relieving at Woombye or Gympie with an overnight stay: 1 hour for the forward journey and 1 hour for the return journey (one claim for each).</div>
     <div class="form-row">
-      <div class="form-group">
+      <div class="form-group" id="cm-amount-wrap">
         <label class="form-label">Amount ($)</label>
         <input type="number" class="form-input" id="cm-amount" step="0.01" min="0" inputmode="decimal" placeholder="optional" oninput="this.dataset.typed='1';this.dataset.auto='';">
       </div>
@@ -2533,6 +2538,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
         <input type="hidden" id="cm-payfn">
       </div>
     </div>
+    <div id="cm-alt-pay" style="display:none;font-size:12px;line-height:1.5;margin:-6px 0 12px;padding:8px 10px;border-radius:8px;border:1px solid var(--accent);background:rgba(245,158,11,.1);"></div>
     <div id="cm-payinfo" style="font-size:12px;margin:-6px 0 12px;padding:8px 10px;border-radius:8px;background:var(--surface2,rgba(127,127,127,.12));"></div>
     <div class="form-group" style="display:flex;align-items:center;gap:10px;">
       <input type="checkbox" id="cm-submitted" style="width:18px;height:18px;">
@@ -4633,6 +4639,17 @@ function finishSetup(){
   toast('All set ✓');
 }
 
+// Who you worked with on a shift: guards by default for a driver, drivers for a guard; Edit Shift can
+// change it for one day (e.g. a driver with another driver), saved on the day as crew:'guard'|'driver'
+function defaultCrew(){ return S.myRole==='guard'?'driver':'guard'; }
+function crewWordFor(ov,plural){ const c=(ov&&ov.crew)||defaultCrew(); return (c==='driver'?'Driver':'Guard')+(plural?'s':''); }
+function setCrewPick(c){
+  c=c==='driver'?'driver':'guard';
+  const h=document.getElementById('sm-crew'); if(h) h.value=c;
+  const l=document.getElementById('sm-crew-label'); if(l) l.textContent=(c==='driver'?'Driver(s)':'Guard(s)')+' Worked With';
+  document.querySelectorAll('#shift-modal .crew-pick').forEach(function(b){ const on=b.getAttribute('data-c')===c;
+    b.style.background=on?'var(--accent)':''; b.style.borderColor=on?'var(--accent)':''; b.style.color=on?'#111':''; });
+}
 function getCrewLabel(){
   return (S.myRole==='guard')?'Driver(s) Worked With':'Guard(s) Worked With';
 }
@@ -7053,7 +7070,7 @@ function dashTodayHtml(ds,info){
     const what=card?(d&&d.sector?d.sector.replace(' drivers',''):''):jobDecodeText(job,info.start);
     h+='<div class="dash-today-row"><b>Job '+escHtml(String(job).split('-')[0])+'</b>'+(what?' · '+escHtml(what.replace(/^[^:]*:\s*/,'')):'')+'</div>';
   }
-  if(info.guards) h+='<div class="dash-today-row" style="color:var(--accent2);">'+(S.myRole==='guard'?'Driver: ':'Guard: ')+escHtml(info.guards)+'</div>';
+  if(info.guards) h+='<div class="dash-today-row" style="color:var(--accent2);">'+crewWordFor(ov)+': '+escHtml(info.guards)+'</div>';
   if(ov.notes) h+='<div class="dash-today-row" style="color:var(--muted);">📝 '+escHtml(ov.notes)+'</div>';
   if(card){
     // A job card has its own meal times — keep it tucked away until needed
@@ -7861,7 +7878,7 @@ function renderDayPanel(ds){
   if(!P2V&&sh.guards&&sh.guards.trim()){
     const lines=sh.guards.trim().split('\n').filter(Boolean);
     html+='<div style="margin-top:10px;padding:8px 10px;background:var(--surface2);border-radius:8px;">';
-    html+='<div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">'+getCrewWord(lines.length>1)+'</div>';
+    html+='<div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">'+crewWordFor(ov,lines.length>1)+'</div>';
     html+=lines.map(g=>'<div style="font-size:13px;">'+g+'</div>').join('');
     html+='</div>';
   }
@@ -8185,6 +8202,7 @@ function openShiftModal(ds){
     const h=document.getElementById('sm-jobcard-hint'); if(h&&(js.dataset.pre||es.dataset.pre)) h.textContent='✓ Filled from your roster'+(card?' and job card ('+(card.on||rosterStart)+'–'+card.off+')':'');
   })();
   document.getElementById('sm-guards').value=ov.guards||'';
+  setCrewPick(ov.crew||defaultCrew());
   document.getElementById('sm-notes').value=ov.notes||'';
   document.getElementById('sm-agreed').checked=ruleAcksFor(ds).length>0;
   const alt=ov.alt||{};
@@ -8270,6 +8288,7 @@ function saveShift(){
   const end=timeVal('sm-end');
   const job=document.getElementById('sm-job').value.trim();
   const guards=document.getElementById('sm-guards').value.trim();
+  const crewPick=(document.getElementById('sm-crew')||{}).value||defaultCrew();
   const notes=document.getElementById('sm-notes').value.trim();
   // Brought forward onto this BLP from the next day: save the BLP part here and the rest on the next day
   if(document.getElementById('sm-alt-kind').value==='brought'&&dayIsLeisureRoster(ds)&&start&&end){
@@ -8279,7 +8298,7 @@ function saveShift(){
       if(late===false){ toast('Enter the start and finish of the later shift on '+bf.nextName); return; }
       closeShiftModal();
       recordBroughtFwdOntoLeis(bf.nextDs,start,end,bf.orig,+document.getElementById('sm-alt-credit').value||bf.extra,bf.credit,late,bf.paid);
-      const o=S.days[ds]; if(o){ if(guards) o.guards=guards; if(notes) o.notes=notes; if(job) o.job=job; saveState(); }
+      const o=S.days[ds]; if(o){ if(guards){ o.guards=guards; if(crewPick!==defaultCrew()) o.crew=crewPick; else delete o.crew; } if(notes) o.notes=notes; if(job) o.job=job; saveState(); }
       return;
     }
   }
@@ -8288,6 +8307,7 @@ function saveShift(){
   let cboBefore=[]; try{ cboBefore=cboDay11List(); }catch(e){}
   const existingOv=S.days[ds]||{};
   const d={type,start,end,job,guards,notes};
+  if(guards&&crewPick!==defaultCrew()) d.crew=crewPick;
   // Editing a day in a swapped week: it stays part of the swap (and keeps what Undo Swap restores)
   if(existingOv.type==='swap'&&(!type||type==='normal')){
     d.type='swap'; d.swapFrom=existingOv.swapFrom; d.swapTo=existingOv.swapTo; d.swapPartner=existingOv.swapPartner;
@@ -9948,7 +9968,7 @@ function openClaimModal_real(id){
     document.getElementById('cm-travel-h').value=tm!=null?Math.floor(tm/60):''; document.getElementById('cm-travel-m').value=tm!=null?tm%60:''; }
   document.getElementById('cm-depot-name').value=c.depotName||'';
   document.getElementById('cm-hours').value=c.hours!=null?c.hours:'';
-  document.getElementById('cm-date').onchange=function(){ fillClaimPayFn(this.value); onClaimHoursChange(); refreshMealAmt(); };
+  document.getElementById('cm-date').onchange=function(){ fillClaimPayFn(this.value); onClaimHoursChange(); refreshMealAmt(); showAltClaimPay(); };
   onClaimTypeChange();
   document.getElementById('cm-submitted').onchange=toggleClaimSubDate;
   updateClaimPayInfo();
@@ -9966,8 +9986,31 @@ function onClaimTypeChange(){
   if(!od){ const rt=document.getElementById('cm-od-rate'); if(rt) rt.style.display='none'; }
   if(od){ if(!document.getElementById('cm-hours').value) onClaimDepotChange(); else onClaimHoursChange(); }
   else { const a=document.getElementById('cm-amount'); if(a&&(a.value===''||a.dataset.auto==='1')){ a.value=claimAmtFor(t,document.getElementById('cm-date').value); a.dataset.auto='1'; a.dataset.typed=''; } }
+  showAltClaimPay();
   const need=['meal','emergency'].includes(t);
   (function(){const _ge=document.getElementById('cm-incident-wrap');if(_ge)_ge.style.display=need?'':'none';})();
+}
+// Deferred / brought forward: the money isn't typed in. It comes from Edit Shift → Roster alteration:
+// cycle time on a normal day, or extra hours at the BLP rate (175%) on a BLP/SLP (EBA 91.2, 91.4–91.7)
+function showAltClaimPay(){
+  const t=document.getElementById('cm-type').value, ds=document.getElementById('cm-date').value;
+  const box=document.getElementById('cm-alt-pay'), wrap=document.getElementById('cm-amount-wrap');
+  const ov=ds&&S.days[ds], alt=ov&&ov.alt&&ov.alt.kind===t?ov.alt:null;
+  const alteration=t==='deferred'||(t==='brought'&&!(alt&&+alt.paid>0));
+  if(wrap) wrap.style.display=alteration?'none':'';
+  if(!box) return;
+  if(!alteration){ box.style.display='none'; return; }
+  const name=t==='deferred'?'deferred':'brought forward', cl=t==='deferred'?'EBA 91.7':'EBA 91.4–91.5';
+  let h;
+  if(!alt) h='<b>No amount needed.</b> Put the '+name+' times in <b>Edit Shift → Roster alteration</b> for this day and the app works out what it\'s worth.';
+  else {
+    const hrs=Math.round((+alt.credit||0)*100)/100, leis=dayIsLeisureRoster(ds);
+    if(!(hrs>0)) h='<b>No amount needed.</b> No hours are due for this '+name+' ('+cl+(alt.noticeLate?'; changed more than 58 hours before, EBA 91.10':'')+').';
+    else if(leis) h='<b>No amount needed.</b> This day is a BLP/SLP, so the <b>'+hrs+'h</b> are paid at the BLP rate (175%): about <b>$'+(Math.round(hrs*claimRateFor(fmtDate(fnStartFor(ds)))*1.75*100)/100).toFixed(2)+'</b> before tax ('+cl+', 91.2).';
+    else h='<b>No amount needed.</b> The <b>'+hrs+'h</b> are credited to your cycle time ('+cl+'), not paid as a separate amount. Only cycle time over your cycle total is paid, as overtime.';
+    h+='<br>It counts once you tick <b>Exception sheet submitted</b>. To change the hours, use Edit Shift for this day.';
+  }
+  box.innerHTML=h; box.style.display='';
 }
 function toggleClaimSubDate(){
   const sub=document.getElementById('cm-submitted').checked, sd=document.getElementById('cm-subdate');

@@ -98,6 +98,37 @@ module.exports=async function(){
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
+  suite('Claims: Deferred shows how it is paid; Edit Shift: Guard or Driver worked with');
+  s=await session();
+  try{
+    const p=await s.phone('Kim',{firebase:false});
+    const r=await p.evaluate(function(){
+      let wk=null, blp=null;
+      for(let i=1;i<21;i++){ const ds=fmtDate(addDays(today(),i)); if(!blp&&dayIsLeisureRoster(ds)) blp=ds; else if(!wk&&!dayIsLeisureRoster(ds)&&/\|/.test(String(rosterRawFor(ds)||''))) wk=ds; }
+      S.days[wk]={type:'normal',start:'08:00',end:'16:00',alt:{kind:'deferred',orig:'06:00',credit:2}};
+      S.days[blp]={type:'blp_worked',start:'08:00',end:'16:00',alt:{kind:'deferred',orig:'06:00',credit:2}}; saveState();
+      const look=function(ds){ openClaimModal_real(); document.getElementById('cm-type').value='deferred'; document.getElementById('cm-date').value=ds; onClaimTypeChange();
+        const o={amountShown:document.getElementById('cm-amount-wrap').style.display!=='none',note:document.getElementById('cm-alt-pay').innerText}; closeClaimModal(); return o; };
+      const meal=(function(){ openClaimModal_real(); document.getElementById('cm-type').value='meal'; onClaimTypeChange(); const v=document.getElementById('cm-amount-wrap').style.display!=='none'; closeClaimModal(); return v; })();
+      return {wk:look(wk),blp:look(blp),meal:meal};
+    });
+    check('a Deferred claim has no $ box',!r.wk.amountShown&&!r.blp.amountShown,r);
+    check('on a normal day it says the hours go to cycle time',/2h.*credited to your cycle time/.test(r.wk.note),r.wk.note);
+    check('on a BLP it shows the BLP rate (175%) and a $ amount',/BLP rate \(175%\).*\$\d+\.\d\d/.test(r.blp.note),r.blp.note);
+    check('other claims (e.g. meal) still have the $ box',r.meal);
+    const c=await p.evaluate(function(){
+      setMyRole('driver'); const ds=fmtDate(addDays(today(),1)), out={};
+      openShiftModal(ds); out.def=document.getElementById('sm-crew-label').textContent;
+      setCrewPick('driver'); document.getElementById('sm-guards').value='Smith J'; out.picked=document.getElementById('sm-crew-label').textContent; saveShift();
+      out.saved=S.days[ds].crew; renderDayPanel(ds); out.panel=(document.getElementById('day-panel')||document.body).innerText;
+      openShiftModal(ds); out.reopen=document.getElementById('sm-crew-label').textContent; closeShiftModal();
+      return out; });
+    check('a driver gets "Guard(s) Worked With" by default',c.def==='Guard(s) Worked With',c);
+    check('it can be switched to "Driver(s) Worked With" for that shift, and is remembered',c.picked==='Driver(s) Worked With'&&c.saved==='driver'&&c.reopen==='Driver(s) Worked With',c);
+    check('the day shows "Driver" over the name',/DRIVER\s*Smith J/i.test(c.panel),c.panel.slice(0,300));
+    check('no page errors',!s.errors.length,s.errors);
+  }finally{ await s.close(); }
+
   suite('Admin: button, screen and signing out');
   s=await session();
   try{
