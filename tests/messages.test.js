@@ -2,7 +2,7 @@
 // Kim sees an inbox with NEW and Seen, sending with no signal says "Unable to send", and messages
 // from the test copy are tagged TEST and hidden from the real app's Admin.
 'use strict';
-const {suite,check,session,wait}=require('./lib');
+const {suite,check,session,wait,waitFor,waitUntil}=require('./lib');
 
 module.exports=async function(){
   suite('Messages: chat between a person and Kim');
@@ -67,10 +67,11 @@ module.exports=async function(){
     const sam=await s.phone('Sam',{path:'/live/'}), beau=await s.phone('Beau');
     await sam.evaluate(function(){ openFeedback('idea'); document.getElementById('fb-text').value='Real idea'; submitFeedback(); });
     await beau.evaluate(function(){ openFeedback('idea'); document.getElementById('fb-text').value='Test idea'; submitFeedback(); });
-    await wait(600);
+    await waitUntil(function(){ return Object.keys((s.db.DB.errors)||{}).length>=2; });
     const kimLive=await s.phone('Kim',{path:'/live/'}), kimTest=await s.phone('Kim');
     for(const k of [kimLive,kimTest]) await k.evaluate(function(){ localStorage.setItem('admin_google','1'); autoShowAdmin(); openAdminScreen(); });
-    await wait(700);
+    await waitFor(kimLive,function(){ return /Sam/.test(document.getElementById('admin-content').innerText); });
+    await waitFor(kimTest,function(){ const t=document.getElementById('admin-content').innerText; return /Sam/.test(t)&&/Beau/.test(t); });
     const live=await kimLive.evaluate(function(){ return document.getElementById('admin-content').innerText; });
     const test=await kimTest.evaluate(function(){ return document.getElementById('admin-content').innerText; });
     check('real app Admin shows only the real message',/Sam/.test(live)&&!/Beau/.test(live),live.slice(0,200));
