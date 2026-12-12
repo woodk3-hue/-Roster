@@ -1,7 +1,7 @@
 // Everyday parts of the app: Pay History, Guaranteed Hours, recording a swap, the What's new card,
 // the Admin button and signing out, and the Settings layout.
 'use strict';
-const {suite,check,session,wait}=require('./lib');
+const {suite,check,session,wait,waitFor}=require('./lib');
 
 module.exports=async function(){
   suite('Pay: Pay History and Guaranteed Hours');
@@ -81,8 +81,19 @@ module.exports=async function(){
     check('the alert is set on each shift',(t.match(/TRIGGER:-PT60M/g)||[]).length===r.shifts);
     check('times are Brisbane time',/DTSTART;TZID=Australia\/Brisbane:\d{8}T\d{6}/.test(t)&&/TZOFFSETTO:\+1000/.test(t));
     await p.evaluate(function(){ showScreen('cal'); openCalExport(); });
+    const cx=await p.evaluate(function(){
+      let blp=null, sp=null;
+      for(let i=1;i<14;i++){ const ds=fmtDate(addDays(today(),i)); const raw=String(rosterRawFor(ds)||''); if(!blp&&raw==='BLP') blp=ds; else if(!sp&&/\|/.test(raw)&&!S.days[ds]) sp=ds; }
+      S.days[blp]={type:'blp_worked',start:'06:00',end:'14:00'};
+      const d=parseDate(sp); ROSTER[getLinkForWeek(getMonday(d))][dayIdx(d)]='AM1'; saveState();
+      const t=buildCalendarIcs({weeks:2,leave:true,events:false,alert:0,name:'Kim'}).text;
+      const one=function(ds){ const m=new RegExp('UID:sr-day-'+ds+'[\\s\\S]*?SUMMARY:([^\\r]*)').exec(t); return m?m[1]:''; };
+      return {blp:one(blp),am:one(sp)};
+    });
+    check('a BLP you work shows "Kim BLP 0600-1400"',cx.blp==='Kim BLP 0600-1400',cx);
+    check('a spare day with no times shows "Kim AM1"',cx.am==='Kim AM1',cx);
     check('the button opens the choices',await p.evaluate(function(){ return getComputedStyle(document.getElementById('calx-modal')).display!=='none'; }));
-    check('the window says to make a new file after every change, and that it won\'t double up',await p.evaluate(function(){ const t=document.getElementById('calx-modal').innerText; return /does not update by itself/.test(t)&&/won.t double up/.test(t)&&/Add to Calendar/.test(t); }));
+    check('the window says to make a new file after every change and delete the old shifts first',await p.evaluate(function(){ const t=document.getElementById('calx-modal').innerText; return /does not update by itself/.test(t)&&/Delete the old shifts first/.test(t)&&!/won.t double up/.test(t)&&/Add to Calendar/.test(t); }));
     check('the name box shows an example',/Shows as: .*0600-1400/.test(await p.evaluate(function(){ document.getElementById('calx-name').value='Kim'; calxExample(); return document.getElementById('calx-eg').textContent; })));
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
@@ -98,7 +109,8 @@ module.exports=async function(){
     await slow.evaluate(function(){ localStorage.setItem('admin_google','1'); }); await slow.reload(); await wait(300);
     check('on opening, 🛡 Admin shows straight away (no waiting for Google sign-in)',await vis(slow,'.admin-pill')&&!(await vis(slow,'.help-pill')));
     check('others see Help, not Admin',await vis(beau,'.help-pill')&&!(await vis(beau,'.admin-pill')));
-    await kim.evaluate(function(){ openAdminScreen(); }); await wait(400);
+    await kim.evaluate(function(){ openAdminScreen(); });
+    await waitFor(kim,function(){ const a=document.querySelector('.screen.active'); return a&&a.id==='screen-admin'&&/Messages/.test(document.getElementById('admin-content').innerText); });
     check('Admin opens on Messages',await kim.evaluate(function(){ return document.querySelector('.screen.active').id==='screen-admin'&&/Messages/.test(document.getElementById('admin-content').innerText); }));
     await kim.evaluate(function(){ window.confirm=function(){ return true; }; adminSignOut(); }); await wait(300);
     check('signing out hides the Admin button',!(await vis(kim,'.admin-pill'))&&await vis(kim,'.help-pill'));

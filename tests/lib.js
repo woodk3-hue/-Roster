@@ -116,5 +116,9 @@ async function session(){
   return {phone,db,api,errors,close,base};
 }
 const wait=function(ms){ return new Promise(function(r){ setTimeout(r,ms); }); };
+// Wait (up to 8 seconds) until something is true in the page, instead of a fixed pause: GitHub's machines are slower
+const waitFor=function(page,fn,arg){ return page.waitForFunction(fn,arg,{timeout:8000,polling:100}).catch(function(){}); };
+// Same, for something outside the page (e.g. the pretend database)
+const waitUntil=async function(fn){ for(let i=0;i<80&&!fn();i++) await wait(100); };
 
-module.exports={suite,check,results,session,fakePush,wait,ROOT};
+module.exports={suite,check,results,session,fakePush,wait,waitFor,waitUntil,ROOT};

@@ -2620,7 +2620,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">Makes a calendar file of your upcoming shifts. Open it in your calendar (Google, Samsung, Apple, FamilyWall and others) to add them.</div>
     <div style="font-size:12px;line-height:1.5;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid var(--accent);">
       <b>⚠ Your calendar does not update by itself.</b> Every time your shifts change (a roster change, swap, overtime or leave), come back here, create a new file and add it to the same calendar again.<br>
-      <b>It won't double up:</b> each day is replaced, so changed shifts are corrected and the rest stay as they are. If a shift is taken away completely, delete that one from your calendar yourself.</div>
+      <b>Delete the old shifts first</b>, or they'll show twice: some calendars (FamilyWall, Samsung) add the whole file again instead of fixing the changed days. Tip: put them in a calendar of their own, so you can clear it in one go.</div>
     <div class="form-group">
       <label class="form-label">How far ahead</label>
       <select class="form-input" id="calx-weeks"><option value="2">Next 2 weeks</option><option value="4" selected>Next 4 weeks</option><option value="8">Next 8 weeks</option><option value="12">Next 12 weeks</option></select>
@@ -7956,6 +7956,17 @@ function openCalExport(){
 }
 function calxExample(){ const e=document.getElementById('calx-eg'), n=(document.getElementById('calx-name').value||'').trim(); if(e) e.textContent='Shows as: '+(n?n+' ':'')+'0600-1400'; }
 function calTime(hhmm){ return String(hhmm||'').replace(':',''); }
+// The roster code worth showing on a day: BLP / SLP (when you work it) and spare days AM1–3, PM1–3, AFA, AFP
+function calDayCode(ds){
+  let sh=null, rc=''; try{ sh=getEffectiveShift(ds); }catch(e){}
+  try{ rc=parseShift(rosterRawFor(ds)).code||''; }catch(e){}
+  const oc=String(sh&&sh.origCode||'').toUpperCase(), tk=sh&&sh.typeKey||'';
+  if(['blp_worked','blp_kept','blp_given','blp','slp'].includes(tk)||oc==='BLP'||oc==='SLP') return (tk==='slp'||oc==='SLP'||rc==='SLP')?'SLP':'BLP';
+  const c=String(sh&&sh.code||'').toUpperCase();
+  if(/^(AM[123]|PM[123]|AFA|AFP)$/.test(c)) return c;
+  if(/^(AM[123]|PM[123]|AFA|AFP)$/.test(rc)) return rc;
+  return '';
+}
 function closeCalExport(){ const m=document.getElementById('calx-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
 function icsEsc(t){ return String(t==null?'':t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'); }
 function icsFold(line){ // lines over 75 characters continue on the next line, starting with a space
@@ -7973,12 +7984,17 @@ function buildCalendarIcs(opts){
   for(let i=0;i<weeks*7;i++){
     const ds=fmtDate(addDays(t0,i));
     let info=null, f=null; try{ info=fridgeDayInfo(ds); f=ruleDayFacts(ds); }catch(e){ continue; }
+    const cc=calDayCode(ds);
     if(f&&f.work&&f.start){
       const end=f.end||(f.start+(getRosteredHrs(ds)||8)*3600000);
       const p=['DTSTART;TZID=Australia/Brisbane:'+icsLocal(f.start),'DTEND;TZID=Australia/Brisbane:'+icsLocal(end),
-        'SUMMARY:'+icsEsc(who+calTime(f.startStr)+(f.end?'-'+calTime(f.endStr):''))];
+        'SUMMARY:'+icsEsc(who+(cc?cc+' ':'')+calTime(f.startStr)+(f.end?'-'+calTime(f.endStr):''))];
       if(+opts.alert>0) p.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Shift at '+f.startStr),'TRIGGER:-PT'+(+opts.alert)+'M','END:VALARM');
       ev('sr-day-'+ds,p); shifts++;
+    } else if(/^(AM|PM|AF)/.test(cc)&&!(info&&info.kind==='leave')){
+      // spare day with no times yet: an all-day item, e.g. "Kim AM1"
+      ev('sr-day-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+cc)]);
+      shifts++;
     } else if(opts.leave&&info&&info.kind==='leave'){
       const lt=String(info.code||'').toLowerCase();
       ev('sr-day-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+(LEAVE[lt]||info.code||'Leave')),'TRANSP:TRANSPARENT']);
