@@ -2626,7 +2626,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">Makes a calendar file of your upcoming shifts. Open it in your calendar (Google, Samsung, Apple, FamilyWall and others) to add them.</div>
     <div style="font-size:12px;line-height:1.5;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid var(--accent);">
       <b>⚠ Your calendar does not update by itself.</b> Every time your shifts change (a roster change, swap, overtime or leave), come back here, create a new file and add it to the same calendar again.<br>
-      <b>Delete the old shifts first</b>, or they'll show twice: some calendars (FamilyWall, Samsung) add the whole file again instead of fixing the changed days. Tip: put them in a calendar of their own, so you can clear it in one go.</div>
+      <b>Delete the old shifts first</b>, or they'll show twice: some calendars (FamilyWall, Samsung) add the whole file again instead of fixing the changed days. Tip: put them in a calendar of their own, so you can clear it in one go. Or, after your first file, turn on <b>Only what's changed</b> below.</div>
     <div class="form-group">
       <label class="form-label">How far ahead</label>
       <select class="form-input" id="calx-weeks"><option value="2">Next 2 weeks</option><option value="4" selected>Next 4 weeks</option><option value="8">Next 8 weeks</option><option value="12">Next 12 weeks</option></select>
@@ -2636,6 +2636,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
       <input class="form-input" id="calx-name" maxlength="20" placeholder="e.g. Kim" autocomplete="off">
       <div id="calx-eg" style="font-size:11px;color:var(--muted);margin-top:4px;"></div>
     </div>
+    <label id="calx-changes-row" style="display:none;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Only what's changed since my last file<div style="font-size:11px;color:var(--muted);">For FamilyWall and Samsung. The file has new and changed days only, and the app lists any old entries to delete.</div></div><input type="checkbox" class="ios-switch" id="calx-changes"></label>
     <label style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Include leave and BLP/SLP days</div><input type="checkbox" class="ios-switch" id="calx-leave" checked></label>
     <label style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Include my events</div><input type="checkbox" class="ios-switch" id="calx-events" checked></label>
     <div class="form-group" style="margin-top:6px;">
@@ -7969,6 +7970,8 @@ function openCalExport(){
   if(nm){ const saved=localStorage.getItem('calx_name');
     nm.value=saved!=null?saved:(syncEnabled&&syncRole==='partner'?(localStorage.getItem('sync_owner_name')||''):(S.myName||syncDisplayName()||'')).trim().split(/\s+/)[0]||'';
     nm.oninput=calxExample; calxExample(); }
+  const cr=document.getElementById('calx-changes-row'), cb=document.getElementById('calx-changes'), has=!!calxLast();
+  if(cr) cr.style.display=has?'flex':'none'; if(cb) cb.checked=has&&localStorage.getItem('calx_only')==='1';
   m.style.display='flex'; m.classList.add('open');
 }
 function calxExample(){ const e=document.getElementById('calx-eg'), n=(document.getElementById('calx-name').value||'').trim(); if(e) e.textContent='Shows as: '+(n?n+' ':'')+'0600-1400'; }
@@ -7996,57 +7999,87 @@ function buildCalendarIcs(opts){
   const nm=String(opts.name||'').trim().slice(0,20), who=nm?nm+' ':'';
   const LEAVE={al:'Annual leave',lsl:'Long service leave',sl:'Sick leave',sick:'Sick leave',family:'Family / carer\'s leave',repro:'Repo leave',lwop:'Leave without pay'};
   const seq=Math.max(0,Math.floor((Date.now()-Date.UTC(2026,0,1))/60000));   // higher in every newer file
-  const ev=function(uid,props){ lines.push('BEGIN:VEVENT','UID:'+uid+'@myshiftroster.app','DTSTAMP:'+stamp,'SEQUENCE:'+seq); props.forEach(function(p){ lines.push(p); }); lines.push('END:VEVENT'); };
-  let shifts=0, leave=0, events=0;
+  // Every item is collected first (key, day, kind, label and a signature of what it says), so "only what's
+  // changed" can leave out what the last file already had and list the old entries to delete
+  const items=[];
+  const ev=function(uid,props,d,k,l){ items.push({key:uid,props:props,d:d,k:k,l:l,s:props.join('\n')}); };
+  const allDay=function(ds){ return ['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1)))]; };
   for(let i=0;i<weeks*7;i++){
     const ds=fmtDate(addDays(t0,i));
     let info=null, f=null; try{ info=fridgeDayInfo(ds); f=ruleDayFacts(ds); }catch(e){ continue; }
     const cc=calDayCode(ds);
     if(f&&f.work&&f.start){
-      const end=f.end||(f.start+(getRosteredHrs(ds)||8)*3600000);
-      const p=['DTSTART;TZID=Australia/Brisbane:'+icsLocal(f.start),'DTEND;TZID=Australia/Brisbane:'+icsLocal(end),
-        'SUMMARY:'+icsEsc(who+(cc?cc+' ':'')+calTime(f.startStr)+(f.end?'-'+calTime(f.endStr):''))];
+      const end=f.end||(f.start+(getRosteredHrs(ds)||8)*3600000), l=who+(cc?cc+' ':'')+calTime(f.startStr)+(f.end?'-'+calTime(f.endStr):'');
+      const p=['DTSTART;TZID=Australia/Brisbane:'+icsLocal(f.start),'DTEND;TZID=Australia/Brisbane:'+icsLocal(end),'SUMMARY:'+icsEsc(l)];
       if(+opts.alert>0) p.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Shift at '+f.startStr),'TRIGGER:-PT'+(+opts.alert)+'M','END:VALARM');
-      ev('sr-day-'+ds,p); shifts++;
+      ev('sr-day-'+ds,p,ds,'shift',l);
     } else if(/^(AM|PM|AF)/.test(cc)&&!(info&&info.kind==='leave')){
       // spare day with no times yet: an all-day item, e.g. "Kim AM1"
-      ev('sr-day-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+cc)]);
-      shifts++;
+      ev('sr-day-'+ds,allDay(ds).concat(['SUMMARY:'+icsEsc(who+cc)]),ds,'shift',who+cc);
     } else if(opts.leave&&info&&info.kind==='leave'){
-      const lt=String(info.code||'').toLowerCase();
-      ev('sr-day-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+(LEAVE[lt]||info.code||'Leave')),'TRANSP:TRANSPARENT']);
-      leave++;
+      const lt=String(info.code||'').toLowerCase(), l=who+(LEAVE[lt]||info.code||'Leave');
+      ev('sr-day-'+ds,allDay(ds).concat(['SUMMARY:'+icsEsc(l),'TRANSP:TRANSPARENT']),ds,'leave',l);
     } else if(opts.leave&&info&&info.kind==='off'&&/^(BLP|SLP)$/i.test(info.code||'')){
-      ev('sr-day-'+ds,['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1))),'SUMMARY:'+icsEsc(who+String(info.code).toUpperCase()),'TRANSP:TRANSPARENT']);
-      leave++;
+      const l=who+String(info.code).toUpperCase();
+      ev('sr-day-'+ds,allDay(ds).concat(['SUMMARY:'+icsEsc(l),'TRANSP:TRANSPARENT']),ds,'leave',l);
     }
   }
+  const lastDs=fmtDate(addDays(t0,weeks*7));
   if(opts.events){
-    const last=fmtDate(addDays(t0,weeks*7));
     (S.appointments||[]).forEach(function(a){
-      if(!a||!a.date||a.date<fmtDate(t0)||a.date>=last) return;
+      if(!a||!a.date||a.date<fmtDate(t0)||a.date>=lastDs) return;
       const tm=/^(\d{1,2}):(\d{2})$/.exec(a.time||'');
-      const p=tm?['DTSTART;TZID=Australia/Brisbane:'+icsLocal(atLocal(a.date,+tm[1],+tm[2])),'DTEND;TZID=Australia/Brisbane:'+icsLocal(atLocal(a.date,+tm[1],+tm[2])+3600000)]
-        :['DTSTART;VALUE=DATE:'+icsDay(a.date),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(a.date),1)))];
+      const p=tm?['DTSTART;TZID=Australia/Brisbane:'+icsLocal(atLocal(a.date,+tm[1],+tm[2])),'DTEND;TZID=Australia/Brisbane:'+icsLocal(atLocal(a.date,+tm[1],+tm[2])+3600000)]:allDay(a.date);
       p.push('SUMMARY:'+icsEsc('📅 '+(a.title||'Event')));
       if(a.notes) p.push('DESCRIPTION:'+icsEsc(a.notes));
-      ev('sr-event-'+String(a.id||a.date).replace(/[^\w-]/g,''),p); events++;
+      ev('sr-event-'+String(a.id||a.date).replace(/[^\w-]/g,''),p,a.date,'event','📅 '+(a.title||'Event'));
     });
   }
+  // Only what's changed: skip items the last file already had as they are; list old entries to delete
+  // (changed ones, and ones in this time span that are gone, of the kinds this file includes)
+  const last=opts.onlyChanges&&opts.last&&opts.last.items?opts.last.items:null, del=[];
+  let use=items;
+  if(last){
+    const now={}; items.forEach(function(it){ now[it.key]=it; });
+    use=items.filter(function(it){ const o=last[it.key]; if(!o) return true; if(o.s===it.s) return false; del.push(o); return true; });
+    const kinds={shift:true,leave:!!opts.leave,event:!!opts.events};
+    Object.keys(last).forEach(function(k){ const o=last[k]; if(!now[k]&&o.d>=fmtDate(t0)&&o.d<lastDs&&kinds[o.k]) del.push(o); });
+    del.sort(function(a,b){ return a.d.localeCompare(b.d); });
+  }
+  use.forEach(function(it){ lines.push('BEGIN:VEVENT','UID:'+it.key+'@myshiftroster.app','DTSTAMP:'+stamp,'SEQUENCE:'+seq); it.props.forEach(function(p){ lines.push(p); }); lines.push('END:VEVENT'); });
+  const count=function(k){ return use.filter(function(it){ return it.k===k; }).length; };
   const head=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Shift Roster//myshiftroster.app//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Shift Roster',
     'BEGIN:VTIMEZONE','TZID:Australia/Brisbane','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+1000','TZOFFSETTO:+1000','TZNAME:AEST','END:STANDARD','END:VTIMEZONE'];
   const text=head.concat(lines,['END:VCALENDAR']).map(icsFold).join('\r\n')+'\r\n';
-  return {text:text,shifts:shifts,leave:leave,events:events};
+  // What the calendar will hold once this file is added (saved only when the file is actually made)
+  const rec={items:{}};
+  const kinds={shift:true,leave:!!opts.leave,event:!!opts.events};
+  if(opts.last&&opts.last.items) Object.keys(opts.last.items).forEach(function(k){ const o=opts.last.items[k];
+    if(o.d>=fmtDate(t0)&&(o.d<fmtDate(t0)||o.d>=lastDs||!kinds[o.k])) rec.items[k]=o; });
+  items.forEach(function(it){ rec.items[it.key]={d:it.d,k:it.k,l:it.l,s:it.s}; });
+  return {text:text,shifts:count('shift'),leave:count('leave'),events:count('event'),del:del,record:rec,unchanged:items.length-use.length};
 }
+function calxLast(){ try{ return JSON.parse(localStorage.getItem('calx_last')||'null'); }catch(e){ return null; } }
 function makeCalExport(){
+  const ch=document.getElementById('calx-changes');
   const opts={weeks:+document.getElementById('calx-weeks').value,leave:document.getElementById('calx-leave').checked,
     events:document.getElementById('calx-events').checked,alert:+document.getElementById('calx-alert').value,
-    name:(document.getElementById('calx-name').value||'').trim()};
-  try{ localStorage.setItem('calx_name',opts.name); }catch(e){}
+    name:(document.getElementById('calx-name').value||'').trim(),onlyChanges:!!(ch&&ch.checked&&calxLast()),last:calxLast()};
+  try{ localStorage.setItem('calx_name',opts.name); localStorage.setItem('calx_only',opts.onlyChanges?'1':'0'); }catch(e){}
   const r=buildCalendarIcs(opts);
-  if(!r.shifts&&!r.leave&&!r.events){ toast('Nothing to add in that time'); return; }
+  const saveRec=function(){ try{ localStorage.setItem('calx_last',JSON.stringify(r.record)); }catch(e){} };
+  const delHtml=function(){ return '<div style="font-size:13px;line-height:1.6;">Delete these old entries from your calendar, so they don\'t show twice:<ul style="margin:6px 0 0 18px;padding:0;">'+
+    r.del.map(function(o){ const d=parseDate(o.d); return '<li><b>'+DAY3[dayIdx(d)]+' '+fmtDDMM(d)+'</b>: '+escHtml(o.l)+'</li>'; }).join('')+'</ul></div>'; };
+  const n=r.shifts+r.leave+r.events;
+  if(!n){
+    if(opts.onlyChanges&&r.del.length){ saveRec(); closeCalExport(); showNotice('🗑 Nothing new to add',delHtml()); return; }
+    toast(opts.onlyChanges?'Nothing has changed since your last file ✓':'Nothing to add in that time'); return;
+  }
   const name='shift-roster-'+fmtDate(today())+'.ics', blob=new Blob([r.text],{type:'text/calendar'});
-  const done=function(){ closeCalExport(); toast('📅 '+r.shifts+' shift'+(r.shifts===1?'':'s')+(r.leave?', '+r.leave+' leave/BLP':'')+(r.events?', '+r.events+' event'+(r.events===1?'':'s'):'')+'. Open the file to add them'); };
+  const done=function(){ saveRec(); closeCalExport();
+    const what=r.shifts+' shift'+(r.shifts===1?'':'s')+(r.leave?', '+r.leave+' leave/BLP':'')+(r.events?', '+r.events+' event'+(r.events===1?'':'s'):'');
+    if(r.del.length) showNotice('📅 Calendar file made',delHtml()+'<div style="font-size:12px;color:var(--muted);margin-top:8px;">The new file has '+what+(opts.onlyChanges?' (new or changed only)':'')+'.</div>');
+    else toast('📅 '+what+(opts.onlyChanges?' (new or changed)':'')+'. Open the file to add them'); };
   // Phones: the share sheet lets you pick the Calendar app; otherwise save the file
   try{
     const file=new File([blob],name,{type:'text/calendar'});
