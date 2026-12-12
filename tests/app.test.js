@@ -92,6 +92,24 @@ module.exports=async function(){
     });
     check('a BLP you work shows "Kim BLP 0600-1400"',cx.blp==='Kim BLP 0600-1400',cx);
     check('a spare day with no times shows "Kim AM1"',cx.am==='Kim AM1',cx);
+    const oc=await p.evaluate(function(){
+      localStorage.removeItem('calx_last'); openCalExport();
+      const out={rowBefore:getComputedStyle(document.getElementById('calx-changes-row')).display};
+      document.getElementById('calx-weeks').value='2'; document.getElementById('calx-name').value='Kim'; makeCalExport();
+      out.saved=!!calxLast(); openCalExport(); out.rowAfter=getComputedStyle(document.getElementById('calx-changes-row')).display; closeCalExport();
+      const base={weeks:2,leave:true,events:true,alert:0,name:'Kim',onlyChanges:true};
+      out.same=buildCalendarIcs(Object.assign({last:calxLast()},base));
+      let wk=null; for(let i=1;i<14;i++){ const ds=fmtDate(addDays(today(),i)); if(/\|/.test(String(rosterRawFor(ds)||''))&&!S.days[ds]){ wk=ds; break; } }
+      S.days[wk]={type:'normal',start:'09:00',end:'17:00'}; S.appointments=(S.appointments||[]).filter(function(a){ return a.id!=='a1'; }); saveState();
+      const r=buildCalendarIcs(Object.assign({last:calxLast()},base));
+      out.changed={shifts:r.shifts,leave:r.leave,events:r.events,del:r.del.map(function(o){ return o.d+' '+o.l; }),has:/SUMMARY:Kim 0900-1700/.test(r.text),unchanged:r.unchanged,wk:wk};
+      out.noLeave=buildCalendarIcs(Object.assign({last:calxLast()},base,{leave:false})).del.length;
+      openCalExport(); return out; });
+    check('"Only what\'s changed" shows only after a first file is made',oc.rowBefore==='none'&&oc.saved&&oc.rowAfter==='flex',oc);
+    check('nothing changed: an empty file and nothing to delete',oc.same.shifts+oc.same.leave+oc.same.events===0&&oc.same.del.length===0,oc.same.del);
+    check('a changed shift is the only shift in the new file',oc.changed.shifts===1&&oc.changed.has&&oc.changed.unchanged>5,oc.changed);
+    check('the old entry for the changed day and the removed event are listed to delete',oc.changed.del.length===2&&oc.changed.del.some(function(x){ return x.indexOf(oc.changed.wk)===0; })&&oc.changed.del.some(function(x){ return /Dentist/.test(x); }),oc.changed.del);
+    check('leaving out leave this time doesn\'t ask to delete the leave already there',oc.noLeave===2,oc.noLeave);
     check('the button opens the choices',await p.evaluate(function(){ return getComputedStyle(document.getElementById('calx-modal')).display!=='none'; }));
     check('the window says to make a new file after every change and delete the old shifts first',await p.evaluate(function(){ const t=document.getElementById('calx-modal').innerText; return /does not update by itself/.test(t)&&/Delete the old shifts first/.test(t)&&!/won.t double up/.test(t)&&/Add to Calendar/.test(t); }));
     check('the name box shows an example',/Shows as: .*0600-1400/.test(await p.evaluate(function(){ document.getElementById('calx-name').value='Kim'; calxExample(); return document.getElementById('calx-eg').textContent; })));
