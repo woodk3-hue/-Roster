@@ -1485,6 +1485,7 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     <div class="cal-dow" style="color:#ef4444;">Sat</div><div class="cal-dow" style="color:#ef4444;">Sun</div>
   </div>
   <div class="cal-grid" id="cal-grid"></div>
+  <button type="button" class="btn btn-sm" style="width:100%;margin-top:10px;padding:10px;" onclick="openCalExport()">📅 Add to Calendar</button>
 
   <!-- Work cycles in this month (hours credited) -->
   <div id="cal-cycles" class="owner-only"></div>
@@ -2618,6 +2619,37 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
 </div>
 
 <!-- Appointment Modal -->
+<div class="modal-overlay" id="calx-modal" style="display:none;" onclick="if(event.target===this)closeCalExport()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📅 Add to Calendar</div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">Makes a calendar file of your upcoming shifts. Open it in your calendar (Google, Samsung, Apple, FamilyWall and others) to add them.</div>
+    <div style="font-size:12px;line-height:1.5;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.12);border:1px solid var(--accent);">
+      <b>⚠ Your calendar does not update by itself.</b> Every time your shifts change (a roster change, swap, overtime or leave), come back here, create a new file and add it to the same calendar again. <b>If you forget, your calendar will show old shifts</b>, so always check the app or your posted roster before work.<br>
+      <b>Delete the old shifts first</b>, or they'll show twice: some calendars (FamilyWall, Samsung) add the whole file again instead of fixing the changed days. Tip: put them in a calendar of their own, so you can clear it in one go. Or, after your first file, turn on <b>Only what's changed</b> below.</div>
+    <div class="form-group">
+      <label class="form-label">How far ahead</label>
+      <select class="form-input" id="calx-weeks"><option value="2">Next 2 weeks</option><option value="4" selected>Next 4 weeks</option><option value="8">Next 8 weeks</option><option value="12">Next 12 weeks</option></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Name next to each shift (optional)</label>
+      <input class="form-input" id="calx-name" maxlength="20" placeholder="e.g. Kim" autocomplete="off">
+      <div id="calx-eg" style="font-size:11px;color:var(--muted);margin-top:4px;"></div>
+    </div>
+    <label id="calx-changes-row" style="display:none;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Only what's changed since my last file<div style="font-size:11px;color:var(--muted);">For FamilyWall and Samsung. The file has new and changed days only, and the app lists any old entries to delete.</div></div><input type="checkbox" class="ios-switch" id="calx-changes"></label>
+    <label style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Include leave and BLP/SLP days</div><input type="checkbox" class="ios-switch" id="calx-leave" checked></label>
+    <label style="display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;"><div style="flex:1;font-size:14px;">Include my events</div><input type="checkbox" class="ios-switch" id="calx-events" checked></label>
+    <div class="form-group" style="margin-top:6px;">
+      <label class="form-label">Calendar alert before each shift</label>
+      <select class="form-input" id="calx-alert"><option value="0">No alert</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option><option value="720">The evening before (12 hours)</option></select>
+    </div>
+    <div id="calx-note" style="font-size:11px;color:var(--muted);margin-top:4px;"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeCalExport()">Cancel</button>
+      <button class="btn btn-accent" style="flex:1;" onclick="makeCalExport()">📅 Create calendar file</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="appt-modal" style="display:none;">
   <div class="modal">
     <div class="modal-handle"></div>
@@ -7925,6 +7957,143 @@ function renderDayPanel(ds){
 // ── APPOINTMENTS ────────────────────────────────────────
 let apptEditId=null;
 
+// ── Add shifts to the phone's calendar (.ics file) ──
+// Builds a calendar file on the phone from the same shift times the app shows (finish from the job card
+// when it's known) and hands it to the phone to open, so nothing is stored online. Each item has a fixed
+// id per day (shift, leave or BLP alike) and a newer SEQUENCE each time, so importing a newer file into the same
+// calendar replaces that day rather than doubling up. A day that becomes plain "off" isn't removed.
+function openCalExport(){
+  const m=document.getElementById('calx-modal'); if(!m) return;
+  const n=document.getElementById('calx-note');
+  if(n) n.textContent=syncEnabled&&syncRole==='partner'?'These are '+(localStorage.getItem('sync_owner_name')||'the Owner')+'\'s shifts (from Family Sync).':'';
+  const nm=document.getElementById('calx-name');
+  if(nm){ const saved=localStorage.getItem('calx_name');
+    nm.value=saved!=null?saved:(syncEnabled&&syncRole==='partner'?(localStorage.getItem('sync_owner_name')||''):(S.myName||syncDisplayName()||'')).trim().split(/\s+/)[0]||'';
+    nm.oninput=calxExample; calxExample(); }
+  const cr=document.getElementById('calx-changes-row'), cb=document.getElementById('calx-changes'), has=!!calxLast();
+  if(cr) cr.style.display=has?'flex':'none'; if(cb) cb.checked=has&&localStorage.getItem('calx_only')==='1';
+  m.style.display='flex'; m.classList.add('open');
+}
+function calxExample(){ const e=document.getElementById('calx-eg'), n=(document.getElementById('calx-name').value||'').trim(); if(e) e.textContent='Shows as: '+(n?n+' ':'')+'0600-1400'; }
+function calTime(hhmm){ return String(hhmm||'').replace(':',''); }
+// The roster code worth showing on a day: BLP / SLP (when you work it) and spare days AM1–3, PM1–3, AFA, AFP
+function calDayCode(ds){
+  let sh=null, rc=''; try{ sh=getEffectiveShift(ds); }catch(e){}
+  try{ rc=parseShift(rosterRawFor(ds)).code||''; }catch(e){}
+  const oc=String(sh&&sh.origCode||'').toUpperCase(), tk=sh&&sh.typeKey||'';
+  if(['blp_worked','blp_kept','blp_given','blp','slp'].includes(tk)||oc==='BLP'||oc==='SLP') return (tk==='slp'||oc==='SLP'||rc==='SLP')?'SLP':'BLP';
+  const c=String(sh&&sh.code||'').toUpperCase();
+  if(/^(AM[123]|PM[123]|AFA|AFP)$/.test(c)) return c;
+  if(/^(AM[123]|PM[123]|AFA|AFP)$/.test(rc)) return rc;
+  return '';
+}
+function closeCalExport(){ const m=document.getElementById('calx-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
+function icsEsc(t){ return String(t==null?'':t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'); }
+function icsFold(line){ // lines over 75 characters continue on the next line, starting with a space
+  const out=[]; let l=line; while(l.length>74){ out.push(l.slice(0,74)); l=' '+l.slice(74); } out.push(l); return out.join('\r\n');
+}
+function icsLocal(ms){ const d=new Date(ms); return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00'; }
+function icsDay(ds){ return ds.replace(/-/g,''); }
+function buildCalendarIcs(opts){
+  const weeks=+opts.weeks||4, t0=today(), lines=[], stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
+  const nm=String(opts.name||'').trim().slice(0,20), who=nm?nm+' ':'';
+  const LEAVE={al:'Annual leave',lsl:'Long service leave',sl:'Sick leave',sick:'Sick leave',family:'Family / carer\'s leave',repro:'Repo leave',lwop:'Leave without pay'};
+  const seq=Math.max(0,Math.floor((Date.now()-Date.UTC(2026,0,1))/60000));   // higher in every newer file
+  // Every item is collected first (key, day, kind, label and a signature of what it says), so "only what's
+  // changed" can leave out what the last file already had and list the old entries to delete
+  const items=[];
+  const ev=function(uid,props,d,k,l){ items.push({key:uid,props:props,d:d,k:k,l:l,s:props.join('\n')}); };
+  const allDay=function(ds){ return ['DTSTART;VALUE=DATE:'+icsDay(ds),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(ds),1)))]; };
+  for(let i=0;i<weeks*7;i++){
+    const ds=fmtDate(addDays(t0,i));
+    let info=null, f=null; try{ info=fridgeDayInfo(ds); f=ruleDayFacts(ds); }catch(e){ continue; }
+    const cc=calDayCode(ds);
+    if(f&&f.work&&f.start){
+      const end=f.end||(f.start+(getRosteredHrs(ds)||8)*3600000), l=who+(cc?cc+' ':'')+calTime(f.startStr)+(f.end?'-'+calTime(f.endStr):'');
+      const p=['DTSTART;TZID=Australia/Brisbane:'+icsLocal(f.start),'DTEND;TZID=Australia/Brisbane:'+icsLocal(end),'SUMMARY:'+icsEsc(l)];
+      if(+opts.alert>0) p.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Shift at '+f.startStr),'TRIGGER:-PT'+(+opts.alert)+'M','END:VALARM');
+      ev('sr-day-'+ds,p,ds,'shift',l);
+    } else if(/^(AM|PM|AF)/.test(cc)&&!(info&&info.kind==='leave')){
+      // spare day with no times yet: an all-day item, e.g. "Kim AM1"
+      ev('sr-day-'+ds,allDay(ds).concat(['SUMMARY:'+icsEsc(who+cc)]),ds,'shift',who+cc);
+    } else if(opts.leave&&info&&info.kind==='leave'){
+      const lt=String(info.code||'').toLowerCase(), l=who+(LEAVE[lt]||info.code||'Leave');
+      ev('sr-day-'+ds,allDay(ds).concat(['SUMMARY:'+icsEsc(l),'TRANSP:TRANSPARENT']),ds,'leave',l);
+    } else if(opts.leave&&info&&info.kind==='off'&&/^(BLP|SLP)$/i.test(info.code||'')){
+      const l=who+String(info.code).toUpperCase();
+      ev('sr-day-'+ds,allDay(ds).concat(['SUMMARY:'+icsEsc(l),'TRANSP:TRANSPARENT']),ds,'leave',l);
+    }
+  }
+  const lastDs=fmtDate(addDays(t0,weeks*7));
+  if(opts.events){
+    (S.appointments||[]).forEach(function(a){
+      if(!a||!a.date||a.date<fmtDate(t0)||a.date>=lastDs) return;
+      const tm=/^(\d{1,2}):(\d{2})$/.exec(a.time||'');
+      const p=tm?['DTSTART;TZID=Australia/Brisbane:'+icsLocal(atLocal(a.date,+tm[1],+tm[2])),'DTEND;TZID=Australia/Brisbane:'+icsLocal(atLocal(a.date,+tm[1],+tm[2])+3600000)]:allDay(a.date);
+      p.push('SUMMARY:'+icsEsc('📅 '+(a.title||'Event')));
+      if(a.notes) p.push('DESCRIPTION:'+icsEsc(a.notes));
+      ev('sr-event-'+String(a.id||a.date).replace(/[^\w-]/g,''),p,a.date,'event','📅 '+(a.title||'Event'));
+    });
+  }
+  // Only what's changed: skip items the last file already had as they are; list old entries to delete
+  // (changed ones, and ones in this time span that are gone, of the kinds this file includes)
+  const last=opts.onlyChanges&&opts.last&&opts.last.items?opts.last.items:null, del=[];
+  let use=items;
+  if(last){
+    const now={}; items.forEach(function(it){ now[it.key]=it; });
+    use=items.filter(function(it){ const o=last[it.key]; if(!o) return true; if(o.s===it.s) return false; del.push(o); return true; });
+    const kinds={shift:true,leave:!!opts.leave,event:!!opts.events};
+    Object.keys(last).forEach(function(k){ const o=last[k]; if(!now[k]&&o.d>=fmtDate(t0)&&o.d<lastDs&&kinds[o.k]) del.push(o); });
+    del.sort(function(a,b){ return a.d.localeCompare(b.d); });
+  }
+  use.forEach(function(it){ lines.push('BEGIN:VEVENT','UID:'+it.key+'@myshiftroster.app','DTSTAMP:'+stamp,'SEQUENCE:'+seq); it.props.forEach(function(p){ lines.push(p); }); lines.push('END:VEVENT'); });
+  const count=function(k){ return use.filter(function(it){ return it.k===k; }).length; };
+  const head=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Shift Roster//myshiftroster.app//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Shift Roster',
+    'BEGIN:VTIMEZONE','TZID:Australia/Brisbane','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+1000','TZOFFSETTO:+1000','TZNAME:AEST','END:STANDARD','END:VTIMEZONE'];
+  const text=head.concat(lines,['END:VCALENDAR']).map(icsFold).join('\r\n')+'\r\n';
+  // What the calendar will hold once this file is added (saved only when the file is actually made)
+  const rec={items:{}};
+  const kinds={shift:true,leave:!!opts.leave,event:!!opts.events};
+  if(opts.last&&opts.last.items) Object.keys(opts.last.items).forEach(function(k){ const o=opts.last.items[k];
+    if(o.d>=fmtDate(t0)&&(o.d<fmtDate(t0)||o.d>=lastDs||!kinds[o.k])) rec.items[k]=o; });
+  items.forEach(function(it){ rec.items[it.key]={d:it.d,k:it.k,l:it.l,s:it.s}; });
+  return {text:text,shifts:count('shift'),leave:count('leave'),events:count('event'),del:del,record:rec,unchanged:items.length-use.length};
+}
+function calxLast(){ try{ return JSON.parse(localStorage.getItem('calx_last')||'null'); }catch(e){ return null; } }
+function makeCalExport(){
+  const ch=document.getElementById('calx-changes');
+  const opts={weeks:+document.getElementById('calx-weeks').value,leave:document.getElementById('calx-leave').checked,
+    events:document.getElementById('calx-events').checked,alert:+document.getElementById('calx-alert').value,
+    name:(document.getElementById('calx-name').value||'').trim(),onlyChanges:!!(ch&&ch.checked&&calxLast()),last:calxLast()};
+  try{ localStorage.setItem('calx_name',opts.name); localStorage.setItem('calx_only',opts.onlyChanges?'1':'0'); }catch(e){}
+  const r=buildCalendarIcs(opts);
+  const saveRec=function(){ try{ localStorage.setItem('calx_last',JSON.stringify(r.record)); }catch(e){} };
+  const delHtml=function(){ return '<div style="font-size:13px;line-height:1.6;">Delete these old entries from your calendar, so they don\'t show twice:<ul style="margin:6px 0 0 18px;padding:0;">'+
+    r.del.map(function(o){ const d=parseDate(o.d); return '<li><b>'+DAY3[dayIdx(d)]+' '+fmtDDMM(d)+'</b>: '+escHtml(o.l)+'</li>'; }).join('')+'</ul></div>'; };
+  const n=r.shifts+r.leave+r.events;
+  if(!n){
+    if(opts.onlyChanges&&r.del.length){ saveRec(); closeCalExport(); showNotice('🗑 Nothing new to add',delHtml()); return; }
+    toast(opts.onlyChanges?'Nothing has changed since your last file ✓':'Nothing to add in that time'); return;
+  }
+  const name='shift-roster-'+fmtDate(today())+'.ics', blob=new Blob([r.text],{type:'text/calendar'});
+  const done=function(){ saveRec(); closeCalExport();
+    const what=r.shifts+' shift'+(r.shifts===1?'':'s')+(r.leave?', '+r.leave+' leave/BLP':'')+(r.events?', '+r.events+' event'+(r.events===1?'':'s'):'');
+    if(r.del.length) showNotice('📅 Calendar file made',delHtml()+'<div style="font-size:12px;color:var(--muted);margin-top:8px;">The new file has '+what+(opts.onlyChanges?' (new or changed only)':'')+'.</div>');
+    else toast('📅 '+what+(opts.onlyChanges?' (new or changed)':'')+'. Open the file to add them'); };
+  // Phones: the share sheet lets you pick the Calendar app; otherwise save the file
+  try{
+    const file=new File([blob],name,{type:'text/calendar'});
+    if(isMobileDevice()&&navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],title:'Shift Roster calendar'}).then(done).catch(function(e){ if(e&&e.name!=='AbortError') saveCalFile(blob,name,done); });
+      return;
+    }
+  }catch(e){}
+  saveCalFile(blob,name,done);
+}
+function saveCalFile(blob,name,done){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },4000); if(done) done();
+}
 // ── Event reminders ──
 // Saved on the event (a.rem) so Family Sync carries them to the other phone; each phone then works
 // out its own reminders (see buildReminders): days before at a chosen time, and/or 1 hour before.
@@ -11620,7 +11789,7 @@ function toast(msg){
 }
 
 // Modal close on backdrop tap
-['shift-modal','claim-modal','contact-modal','leave-modal','appt-modal'].forEach(id=>{
+['shift-modal','claim-modal','contact-modal','leave-modal','appt-modal','calx-modal'].forEach(id=>{
   document.getElementById(id).addEventListener('click',function(e){
     if(e.target===this){this.style.display='none';this.classList.remove('open');}
   });
@@ -11629,16 +11798,16 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown after an update until dismissed (✕ or Got it). Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-12-11';
-const WHATS_NEW_TITLE='🎉 Notifications are now here!';
+const APP_VERSION='2026-12-13';
+const WHATS_NEW_TITLE='📅 New: put your shifts in your calendar';
 const WHATS_NEW=[
-  '🔔 New: optional notifications. Turn them on in Settings → 🔔 Notifications and choose what you get. Nothing is sent unless you turn it on, and you can turn it off any time.',
-  '💬 Replies: when I answer a report or suggestion you sent, your phone lets you know. Your messages are now a chat you can reply to, in 💬 My messages.',
-  '🔄 Family Sync: get told when your partner adds an event. Person 2 can also be told when the Owner changes a shift in the next few days (you choose 1–7 days).',
-  '⏰ Reminders for swap emails (when you can send one, and the day before it\'s due) and claims (on your hand-in day, and the day before the cut-off).',
-  '📅 New: event reminders. When you add an event, choose a week before, 2 days before, the day before, on the day or 1 hour before, and the time. With Family Sync, pick who gets reminded: you, your partner or both.',
-  '📱 On iPhone, notifications need the app saved to your Home Screen (iOS 16.4 or newer). Android works in Chrome. In Brave, see the note in Settings → Notifications.',
-  '🔒 New Privacy & security in Settings → About explains what\'s stored and where. Your roster and pay stay on your phone.',
+  '📅 New: Calendar → 📅 Add to Calendar puts your upcoming shifts into Google, Samsung or Apple Calendar, or FamilyWall. Add your name if you like (e.g. "Kim 0600-1400"), plus BLP/SLP, leave, spare days (AM1, PM1…) and your events, and an alert before each shift.',
+  '⚠ Your calendar does not update by itself. Every time your shifts change (a swap, overtime, leave or a roster change) you need to make a new file and add it again. If you forget, your calendar will show old shifts, so always check the app or your posted roster.',
+  '🔁 FamilyWall and Samsung add the whole file again, so shifts can show twice. After your first file, turn on Only what\'s changed: the new file has just the changed days, and the app lists the old entries to delete.',
+  '🚆 Family Sync: Person 2 is now told about a shift change straight away, even if you close the app right after changing it.',
+  '🧾 Deferred and brought forward claims no longer ask for a $ amount. The claim shows how it\'s paid: cycle time on a normal day, or the BLP rate (175%) on a BLP/SLP.',
+  '👥 Edit Shift: choose Guard or Driver for who you worked with, e.g. a day with another driver.',
+  '💬 Messages you send me now show "Delivered" once they\'ve arrived.',
   'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
 ];
 // ═══════════════════════════════════════════════════════════
@@ -11700,7 +11869,7 @@ applyOwnerNoteHidden();
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='Notifications only work on myshiftroster.app. If you\'re still on the old address, please move your data from the Dashboard (it takes about a minute).';
+const WHATS_NEW_ATTENTION='Add to Calendar is a snapshot: it doesn\'t change when your shifts change. Make a new file every time, or your calendar will be wrong.';
 function dismissWhatsNew(){
   try{ localStorage.setItem('app_version_seen',APP_VERSION); }catch(e){}
   const el=document.getElementById('whats-new'); if(el) el.innerHTML='';
