@@ -11799,7 +11799,9 @@ function toast(msg){
 // WHAT'S NEW — shown after an update until dismissed (✕ or Got it). Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
 const APP_VERSION='2026-12-13';
-const WHATS_NEW_TITLE='📅 New: put your shifts in your calendar';
+const WHATS_NEW_TITLE='📅 Add your shifts to your personal calendar!';
+// Extra line on the "new version is ready" banner for this release ('' = none)
+const UPDATE_BANNER_NOTE='📅 Add your shifts to your personal calendar!';
 const WHATS_NEW=[
   '📅 New: Calendar → 📅 Add to Calendar puts your upcoming shifts into Google, Samsung or Apple Calendar, or FamilyWall. Add your name if you like (e.g. "Kim 0600-1400"), plus BLP/SLP, leave, spare days (AM1, PM1…) and your events, and an alert before each shift.',
   '⚠ Your calendar does not update by itself. Every time your shifts change (a swap, overtime, leave or a roster change) you need to make a new file and add it again. If you forget, your calendar will show old shifts, so always check the app or your posted roster.',
@@ -11904,7 +11906,7 @@ function showUpdateBanner(){
   if(document.getElementById('update-banner')) return;
   const b=document.createElement('div');
   b.id='update-banner';
-  b.innerHTML='<span>🔄 A new version of Shift Roster is ready</span><button onclick="location.reload()">Refresh</button><button class="ub-x" onclick="this.parentNode.remove()" aria-label="Later">×</button>';
+  b.innerHTML='<span>🔄 A new version of Shift Roster is ready'+(UPDATE_BANNER_NOTE?'<br><b>'+escHtml(UPDATE_BANNER_NOTE)+'</b>':'')+'</span><button onclick="location.reload()">Refresh</button><button class="ub-x" onclick="this.parentNode.remove()" aria-label="Later">×</button>';
   document.body.appendChild(b);
 }
 // Pull down from the top of a tab to refresh (loads the newest version, re-reads Family Sync)
