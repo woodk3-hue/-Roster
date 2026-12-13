@@ -2,7 +2,7 @@
 // (replies, Family Sync events and shift changes, timed reminders, event reminders), one-off test
 // buttons, and tapping a notification. The sender itself is tested in sender.test.js.
 'use strict';
-const {suite,check,session,fakePush,wait}=require('./lib');
+const {suite,check,session,waitFor,waitUntil,fakePush,wait}=require('./lib');
 
 module.exports=async function(){
   suite('Notifications: on/off, switches, reply alert');
@@ -58,6 +58,20 @@ module.exports=async function(){
     const reg=(s.db.DB.roster&&s.db.DB.roster[P]&&s.db.DB.roster[P].push)||{};
     const regs=Object.values(reg);
     check('both phones are listed on the sync PIN with their role and name',regs.length===2&&regs.some(function(r){ return r.role==='owner'; })&&regs.some(function(r){ return r.role==='partner'&&r.name==='Cat'; }),regs);
+
+    const kimId=await kim.evaluate(function(){ return getDeviceId(); }), catId=await cat.evaluate(function(){ return getDeviceId(); });
+    delete s.db.DB.roster[P].push[kimId];
+    await kim.evaluate(function(){ refreshPushSub(); }); await waitUntil(function(){ return !!s.db.DB.roster[P].push[kimId]; });
+    check('a phone the sender dropped signs itself up again when the app opens',!!s.db.DB.roster[P].push[kimId]);
+    await kim.evaluate(function(){ renderPushSettings(); });
+    await waitFor(kim,function(){ const b=document.getElementById('push-sync-who'); return b&&/Cat/.test(b.innerText); });
+    const who=await kim.evaluate(function(){ const b=document.getElementById('push-sync-who'); return b?b.innerText:''; });
+    check('Settings lists the phones that get Family Sync notifications',/This phone/.test(who)&&/Cat \(Person 2\)/.test(who)&&!/isn.t signed up/.test(who),who);
+    const catEntry=s.db.DB.roster[P].push[catId]; delete s.db.DB.roster[P].push[catId];
+    await kim.evaluate(function(){ renderPushSettings(); });
+    await waitFor(kim,function(){ const b=document.getElementById('push-sync-who'); return b&&/signed up/.test(b.innerText); });
+    check('…and warns when the other phone isn\'t signed up',/isn.t signed up/.test(await kim.evaluate(function(){ return document.getElementById('push-sync-who').innerText; })));
+    s.db.DB.roster[P].push[catId]=catEntry;
 
     s.api.length=0;
     await cat.evaluate(function(){ openApptModal(fmtDate(addDays(today(),5))); document.getElementById('appt-title').value='Dentist'; document.getElementById('appt-time').value='11:30'; saveAppt(); });

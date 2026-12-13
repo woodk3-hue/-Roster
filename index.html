@@ -4500,7 +4500,38 @@ function renderPushSettings(){
   const testDone=localStorage.getItem('push_test_done')==='1', remDone=localStorage.getItem('rem_test_done')==='1';
   h+='<div style="display:flex;gap:8px;margin-top:10px;">'+(testDone?'':'<button class="btn btn-sm" style="flex:1;" onclick="sendTestPush()">Send a test</button>')+'<button class="btn btn-sm" style="flex:1;" onclick="disablePush()">Turn off notifications</button></div>'+
     (remDone?'':'<button class="btn btn-sm" style="width:100%;margin-top:8px;" onclick="testTimedReminder()">⏰ Test a timed reminder (arrives within 15 min)</button>');
+  if(syncEnabled&&syncPin) h+='<div id="push-sync-who" style="margin-top:12px;"></div>';
   el.innerHTML=h;
+  if(syncEnabled&&syncPin) renderPushSyncWho();
+}
+// Settings → Notifications: which phones on this Family Sync are signed up for its notifications,
+// so a missing phone is easy to spot (each phone signs itself up when its notifications are on)
+function renderPushSyncWho(){
+  const box=document.getElementById('push-sync-who'); if(!box||!initFirebase()) return;
+  fbDb.ref(syncPath('/push')).once('value').then(function(snap){
+    const list=snap.val()||{}, me=getDeviceId(), ids=Object.keys(list);
+    const tick=function(on){ return on?'<span style="color:#16a34a;">✓</span>':'<span style="color:#ef4444;">✗</span>'; };
+    let h='<div style="font-size:12px;font-weight:700;margin-bottom:4px;">Phones on your Family Sync with notifications on</div>';
+    h+=ids.map(function(id){ const e=list[id]||{}, who=(e.name||'')+(e.role==='partner'?' (Person 2)':e.role==='owner'?' (Owner)':'');
+      return '<div style="font-size:12px;padding:3px 0;">'+(id===me?'📱 <b>This phone</b>':'📱 '+escHtml(who.trim()||'Another phone'))+(id===me&&who.trim()?' · '+escHtml(who.trim()):'')+
+        ' · events '+tick(e.events!==false)+(e.role==='partner'?' · shift changes '+tick(e.shifts!==false):'')+'</div>'; }).join('');
+    if(!ids.some(function(id){ return id!==me; })) h+='<div style="font-size:12px;line-height:1.5;margin-top:4px;padding:8px 10px;border-radius:8px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.45);">⚠ The other phone isn\'t signed up, so it won\'t get Family Sync notifications. On that phone: open the app at <b>myshiftroster.app</b>, check Family Sync is connected, then <b>Settings → 🔔 Notifications → Turn on notifications</b>.</div>';
+    box.innerHTML=h;
+  }).catch(function(){ box.innerHTML=''; });
+}
+// On opening: make sure this phone's notification sign-up is current. Phones sometimes renew it, and the
+// sender drops one that stopped working, so sign up again (with the same or the new one) each time.
+function refreshPushSub(){
+  if(localStorage.getItem('push_on')!=='1'||!pushSupport().ok||!('Notification' in window)||Notification.permission!=='granted') return;
+  navigator.serviceWorker.ready.then(function(reg){
+    return reg.pushManager.getSubscription().then(function(old){ return old||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToUint8(VAPID_PUBLIC_KEY)}); });
+  }).then(function(sub){
+    if(!sub) return;
+    const j=JSON.parse(JSON.stringify(sub)), prev=pushSubJson(), changed=!prev||prev.endpoint!==j.endpoint;
+    localStorage.setItem('push_sub',JSON.stringify({endpoint:j.endpoint,keys:j.keys}));
+    updateSyncPushReg();
+    if(changed){ syncPushToThreads(); syncReminders(true); }
+  }).catch(function(){});
 }
 // Tapping a notification opens the app at the right place (?msgs=<conversation>)
 function openFromNotificationUrl(url){
@@ -4512,6 +4543,7 @@ function openFromNotificationUrl(url){
 if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',function(e){ if(e.data&&e.data.type==='open-url') openFromNotificationUrl(e.data.url); });
 window.addEventListener('load',function(){
   if(localStorage.getItem('push_on')==='1') setTimeout(syncReminders,5000);
+  setTimeout(refreshPushSub,3000);
   if(/[?&](msgs|day|go)=/.test(location.search)) setTimeout(function(){ openFromNotificationUrl(location.href); try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} },1200);
 });
 function sendFeedback(kind,msg,done){
@@ -11806,10 +11838,6 @@ const WHATS_NEW=[
   '📅 Go to Calendar → 📅 Add to Calendar to put your upcoming shifts into Google, Samsung or Apple Calendar, or FamilyWall. Add your name if you like (e.g. "Kim 0600-1400"), plus BLP/SLP, leave, spare days (AM1, PM1…) and your events, and an alert before each shift.',
   '⚠ Your calendar does not update by itself. Every time your shifts change (a swap, overtime, leave or a roster change) you need to make a new file and add it again. If you forget, your calendar will show old shifts, so always check the app or your posted roster.',
   '🔁 FamilyWall and Samsung add the whole file again, so shifts can show twice. After your first file, turn on Only what\'s changed: the new file has just the changed days, and the app lists the old entries to delete.',
-  '🚆 Family Sync: Person 2 is now told about a shift change straight away, even if you close the app right after changing it.',
-  '🧾 Deferred and brought forward claims no longer ask for a $ amount. The claim shows how it\'s paid: cycle time on a normal day, or the BLP rate (175%) on a BLP/SLP.',
-  '👥 Edit Shift: choose Guard or Driver for who you worked with, e.g. a day with another driver.',
-  '💬 Messages you send me now show "Delivered" once they\'ve arrived.',
   'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
 ];
 // ═══════════════════════════════════════════════════════════
