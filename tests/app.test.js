@@ -62,7 +62,7 @@ module.exports=async function(){
   s=await session();
   try{
     const p=await s.phone('Kim',{firebase:false});
-    await p.evaluate(function(){ const d2=fmtDate(addDays(today(),2)); S.days[d2]=Object.assign({},S.days[d2],{start:'07:15',end:'15:45'});
+    await p.evaluate(function(){ let d2=null; for(let i=1;i<7&&!d2;i++){ const ds=fmtDate(addDays(today(),i)); if(/\|/.test(String(rosterRawFor(ds)||''))) d2=ds; } S.days[d2]=Object.assign({},S.days[d2],{start:'07:15',end:'15:45'});
       S.plannedLeave=[{type:'al',start:fmtDate(addDays(today(),10)),end:fmtDate(addDays(today(),10))}];
       S.appointments=[{id:'a1',title:'Dentist, 2nd floor; level 3',date:fmtDate(addDays(today(),3)),time:'11:30'}]; saveState(); });
     const r=await p.evaluate(function(){ return buildCalendarIcs({weeks:4,leave:true,events:true,alert:60,name:'Kim'}); });
@@ -134,6 +134,17 @@ module.exports=async function(){
     check('on a normal day it says the hours go to cycle time',/2h.*credited to your cycle time/.test(r.wk.note),r.wk.note);
     check('on a BLP it shows the BLP rate (175%) and a $ amount',/BLP rate \(175%\).*\$\d+\.\d\d/.test(r.blp.note),r.blp.note);
     check('other claims (e.g. meal) still have the $ box',r.meal);
+    const bf=await p.evaluate(function(){
+      const fn0=fnStartFor(fmtDate(today())); let blp=null;
+      for(let i=1;i<=14;i++){ const ds=fmtDate(addDays(fn0,-i)); if(dayIsLeisureRoster(ds)){ blp=ds; break; } }
+      recordBroughtFwdOntoLeis(fmtDate(addDays(parseDate(blp),1)),'20:00','04:00','04:00',2,0,null,0);
+      const cl=S.claims.find(function(x){ return x.date===blp&&x.type==='brought'; });
+      const before={now:calcPayProjection(0).altLeisHrs,prev:calcPayProjection(-1).altLeisHrs};
+      cl.submitted=true; cl.subDate=fmtDate(today()); cl.payFn=claimPayFor(fmtDate(today())).fn; delete cl.planSub; saveState();
+      return {before:before,now:calcPayProjection(0).altLeisHrs,prev:calcPayProjection(-1).altLeisHrs};
+    });
+    check('brought forward onto a BLP isn\'t paid until its claim is submitted',bf.before.now===0&&bf.before.prev===0,bf);
+    check('…and is paid in the fortnight the claim is submitted for (not the one the BLP was in)',bf.now===2&&bf.prev===0,bf);
     const c=await p.evaluate(function(){
       setMyRole('driver'); const ds=fmtDate(addDays(today(),1)), out={};
       openShiftModal(ds); out.def=document.getElementById('sm-crew-label').textContent;

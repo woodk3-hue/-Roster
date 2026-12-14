@@ -10495,8 +10495,14 @@ function calcPayProjection(offsetFortnights){
   if(fmtDate(cyc.end)===fmtDate(end)) excessHrs=cyc.excess;
   const excessGross=excessHrs*cph*((S.settings.excessRate||170)/100);  // excess time is 170% (EBA 67.1)
   // Alterations on leisure days: paid at 175%, not credited (EBA 91.2/91.13)
-  let altLeisHrs=0;
-  for(let dd=new Date(start);dd<=end;dd=addDays(dd,1)){ const ods=fmtDate(dd), oov=S.days[ods]; if(oov&&oov.alt&&oov.alt.credit&&dayIsLeisureRoster(ods)&&altCreditCounts(ods,oov)) altLeisHrs+=+oov.alt.credit; }
+  // Brought forward / deferred on a BLP/SLP: the extra hours at 175% are paid with the claim (exception sheet),
+  // so in the fortnight the claim is submitted for, not the fortnight the BLP was worked (a late sheet is paid late)
+  let altLeisHrs=0; const altSeen={};
+  (S.claims||[]).forEach(function(c){
+    if(!c||!c.submitted||(c.type!=='brought'&&c.type!=='deferred')||altSeen[c.date+'|'+c.type]) return;
+    if((c.payFn||fmtDate(fnStartFor(c.subDate||c.date)))!==fmtDate(start)) return;
+    const oov=S.days[c.date]; if(!oov||!oov.alt||oov.alt.kind!==c.type||!(+oov.alt.credit>0)||!dayIsLeisureRoster(c.date)) return;
+    altSeen[c.date+'|'+c.type]=1; altLeisHrs+=+oov.alt.credit; });
   const altLeisGross=altLeisHrs*cph*1.75;
   // Claims (exception sheets) with an amount, paid in the fortnight chosen for them
   const fnKey0=fmtDate(start);
