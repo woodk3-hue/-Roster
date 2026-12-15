@@ -39,3 +39,11 @@ the last shift, whichever comes first. Today the app holds one shift per day, so
 
 ---
 Note: "📅 Add to Calendar" (.ics export, with "Only what's changed") was released on 13 Dec 2026.
+
+---
+Waiting on payroll (asked Dec 2026): annual leave on a rostered Saturday/Sunday that is a public holiday
+(e.g. Sat 26 Dec 2026, Boxing Day). The app pays no 67.6 weekend penalty on a public holiday
+(`calcPayProjection`: `if(lt==='al'&&!isPH&&(dow===6||dow===0))`). A payroll person first said "paid as
+per normal annual leave on a Saturday" but wasn't sure. If confirmed: drop `!isPH` there, bump
+`PAY_CALC_V`, and add a test (AL on a rostered weekend PH gets alSat/alSunHrs = master roster hours,
+and calcChargeableDays for that day stays 0). Public holidays are already not charged to the leave balance.
