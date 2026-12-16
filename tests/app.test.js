@@ -158,6 +158,24 @@ module.exports=async function(){
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
+  suite('Swaps: the email box on the Swaps page');
+  s=await session();
+  try{
+    const p=await s.phone('Kim',{firebase:false});
+    const r=await p.evaluate(function(){
+      const wc=fmtDate(addDays(getMonday(today()),14)), out={};
+      S.myName='Kim'; S.swaps.push({id:'swx',scope:'week',wc:wc,linkGiven:'12',linkReceived:'34',driver:'Smith J'}); saveState();
+      showScreen('swaps'); renderSwaps();
+      const box=document.getElementById('blp-email-due-section'); out.shown=getComputedStyle(box).display!=='none'; out.text=box.innerText;
+      const btn=box.querySelector('[data-swapid="swx"]'); window.__lastEmail=''; if(btn) btn.click(); out.email=window.__lastEmail||'';
+      const sent=[...box.querySelectorAll('button')].find(function(b){ return b.textContent==='Sent'; }); if(sent) sent.click();
+      out.after=getComputedStyle(box).display; return out; });
+    check('a recorded week swap shows in "Swap Emails to Send" with Copy email',r.shown&&/W\/C .*Link 12 → 34.*Smith J/s.test(r.text)&&/Copy email/.test(r.text),r.text);
+    check('Copy email makes the swap email',/34/.test(r.email)&&/Kim/.test(r.email),r.email.slice(0,160));
+    check('Sent takes it off the box',r.after==='none',r.after);
+    check('no page errors',!s.errors.length,s.errors);
+  }finally{ await s.close(); }
+
   suite('Admin: button, screen and signing out');
   s=await session();
   try{
