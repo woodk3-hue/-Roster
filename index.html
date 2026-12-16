@@ -759,7 +759,7 @@ body.day-mode #day-panel{background:rgba(240,242,248,0.97);}
 .ser-top{font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ser-who{font-weight:500;color:var(--muted);}
 .ser-sub{font-size:11px;color:var(--muted);}
-.ser-btn{font-size:11px!important;padding:5px 9px!important;white-space:nowrap;flex:0 0 auto;}
+.ser-btn{font-size:13px!important;font-weight:800!important;padding:9px 12px!important;white-space:nowrap;flex:0 0 auto;}
 
 /* ── SETTINGS: sections fold up (tap a heading) ── */
 #screen-settings .settings-section.folded > :not(.settings-section-title){display:none!important;}
@@ -1694,13 +1694,6 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
     </div>
     <button class="btn btn-accent btn-full" style="margin-top:4px;" onclick="saveBlpSwap()">Record BLP Swap</button>
     </div>
-  </div>
-
-  <!-- ── BLP SWAP EMAIL DUE ── -->
-  <div id="blp-email-due-section" style="display:none;">
-    <div class="section-label">BLP Swap Email Due <button type="button" class="hb" onclick="openHelp('swapemail',event)" aria-label="How to use this">?</button></div>
-    <div id="blp-swap-email-cards" style="margin-bottom:12px;"></div>
-    <hr class="divider">
   </div>
 
   <hr class="divider">
@@ -6803,12 +6796,12 @@ function renderDash(){
         const wcDate=parseDate(sw.wc);
         // Email window: from 2 weeks before the week, due 82 hours before the first swapped shift
         const est=swapEmailStatus(sw);
-        // One compact line per swap: tap it to edit, ✉ writes the email, Sent ticks it off
+        // One compact line per swap: tap it to edit, 📋 Email copies the email, Sent ticks it off
         return '<div class="swap-email-card swap-email-row" id="sec-'+sw.id+'" data-swid="'+sw.id+'" onclick="if(!event.target.closest(\'button,input,.swap-edit\'))editSwap(\''+sw.id+'\',this)">'+
           '<div class="ser-main"><div class="ser-top">W/C '+fmtDDMM(wcDate)+' · '+(sw.scope==='blp'?'<span style="color:#6366f1;">BLP swap</span>':sw.linkGiven+' → '+sw.linkReceived)+(sw.driver?' <span class="ser-who">· '+escHtml(sw.driver)+'</span>':'')+'</div>'+
           '<div class="ser-sub">'+est.html+'</div></div>'+
-          '<button class="btn btn-sm ser-btn" title="Write the email" data-swapid="'+sw.id+'" onclick="generateSwapEmailById(this)">✉</button>'+
-          '<button class="btn btn-sm btn-accent ser-btn" data-swapid="'+sw.id+'" onclick="markSwapEmailSentById(this)">Sent</button>'+
+          '<button class="btn btn-sm btn-accent ser-btn" title="Copy the swap email" data-swapid="'+sw.id+'" onclick="generateSwapEmailById(this)">📋 Email</button>'+
+          '<button class="btn btn-sm ser-btn" data-swapid="'+sw.id+'" onclick="markSwapEmailSentById(this)">Sent</button>'+
         '</div>';
       }),3);
   } else {
@@ -7161,7 +7154,7 @@ function markSwapEmailSentById(btn){
 }
 function markSwapEmailSent(id){
   S.swapEmailSent[id]=fmtDate(today());
-  saveState(); renderDash();
+  saveState(); renderDash(); try{ if(currentScreen==='swaps'){ renderSwapLog(); renderShiftFinder(); } }catch(e){}
   toast('Email marked as sent');
 }
 
@@ -8591,6 +8584,11 @@ function generateSwapEmailById(btn){
   if(sw) generateSwapEmail(sw);
 }
 
+// Swap emails all use the owner's wording (Dec 2026): "Hi Roster Team," … "Kind Regards,", with the week
+// commencing (or the date) always in the first sentence
+const SWAP_DAYN=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+function swapEmailDate(d){ return fmtDDMM(d)+'/'+String(d.getFullYear()).slice(2); }
+function swapEmailText(ask,lines,me){ return 'Hi Roster Team,\n\n'+ask+'\n\n'+lines.join('\n')+'\n\nThanks for your help in advance.\n\nKind Regards,\n'+me; }
 function generateSwapEmail(sw){
   // A BLP swap has its own email (days given and received), not the full link swap one
   if(sw&&sw.scope==='blp'){ generateBlpSwapEmail(sw); return; }
@@ -8608,24 +8606,23 @@ function generateSwapEmail(sw){
     const mySh=parseShift(myRaw);
     const theirRaw=getRaw(theirLink,dayIdx,d);
     const theirSh=parseShift(theirRaw);
-    const myTime=mySh.time||'(time)';
-    const myJob=mySh.code||('Link '+myLink);
-    const theirTime=theirSh.time||'(time)';
-    const theirJob=theirSh.code||('Link '+theirLink);
-    const driver=sw.driver||'(driver)';
-    text=
-      'Hi Roster Team\n\n'+'Could I please request a swap for myself and '+driver+' for '+dateStr+'.\n\n'+myName+' to work '+myTime+' ('+myJob+')\n'+driver+' to work '+theirTime+' ('+theirJob+')\n\n'+'Thanks for your help in advance.\n\n'+'Regards,\n'+myName;
+    // Each shift as "05:10 PB034S" (the job number when the roster has one, else the code, e.g. AM1)
+    const shTxt=function(sh,link){ const t=sh.time||'', j=sh.job||(!sh.time&&sh.code&&sh.code!=='--'?sh.code:''); return (t+(t&&j?' ':'')+j)||('link '+link); };
+    const driver=sw.driver||'(driver)', day=addDays(d,dayIdx);
+    text=swapEmailText('Could I please request a shift swap between myself and '+driver+' for '+SWAP_DAYN[dayIdx]+' '+swapEmailDate(day)+'.',
+      [myName+' – from '+shTxt(mySh,myLink)+' (link '+myLink+') to '+shTxt(theirSh,theirLink)+' (link '+theirLink+')',
+       driver+' – from '+shTxt(theirSh,theirLink)+' (link '+theirLink+') to '+shTxt(mySh,myLink)+' (link '+myLink+')'],myName);
   } else if(SWAP_PART[sw.scope]){
     // Part-week link swap: Monday to Friday / Saturday
     const driver=sw.driver||'(driver)', part=SWAP_PART[sw.scope], d0=parseDate(sw.wc), d1=addDays(d0,part.to);
     const ds=function(d){ return fmtDDMM(d)+'/'+String(d.getFullYear()).slice(2); };
-    text=
-      'Hi ROSTER\n\n'+'Could I please request a link swap between myself and '+driver+' for '+part.long+' only, '+ds(d0)+' to '+ds(d1)+'. We each keep our own '+part.keep+'.\n\n'+myName+' from link '+sw.linkGiven+' to link '+sw.linkReceived+'\n'+driver+' from link '+sw.linkReceived+' to link '+sw.linkGiven+'\n\n'+'Thanks for your help in advance.\n\n'+'Regards,\n'+myName;
+    text=swapEmailText('Could I please request a link swap between myself and '+driver+' for the week commencing Monday '+ds(d0)+', '+part.long+' only ('+ds(d0)+' to '+ds(d1)+'). We each keep our own '+part.keep+'.',
+      [myName+' – from link '+sw.linkGiven+' to link '+sw.linkReceived, driver+' – from link '+sw.linkReceived+' to link '+sw.linkGiven],myName);
   } else {
     // Link swap email (Fix 5)
     const driver=sw.driver||'(driver)';
-    text=
-      'Hi ROSTER\n\n'+'Could I please request a link swap between myself and '+driver+'\n\n'+myName+' from link '+sw.linkGiven+' to link '+sw.linkReceived+'\n'+driver+' from link '+sw.linkReceived+' to link '+sw.linkGiven+'\n\n'+'Thanks for your help in advance.\n\n'+'Regards,\n'+myName;
+    text=swapEmailText('Could I please request a link swap between myself and '+driver+' for the week commencing Monday '+swapEmailDate(parseDate(sw.wc))+'.',
+      [myName+' – from link '+sw.linkGiven+' to link '+sw.linkReceived, driver+' – from link '+sw.linkReceived+' to link '+sw.linkGiven],myName);
   }
   // Copy to clipboard using reliable method
   const ta=document.createElement('textarea');
@@ -8820,40 +8817,25 @@ function saveBlpSwap(){
 
   renderSwaps(); renderCal();
   toast('BLP swap recorded ✓ · Gave: '+gaveStr+' · Got: '+gotStr);
+  showSwapEmailBox(swapRec.id);
 }
 
 // ═══════════════════════════════════════════════════════════
 // BLP SWAP EMAIL CARDS
 // ═══════════════════════════════════════════════════════════
-function renderBlpEmailCards(){
-  try{
-  const section=document.getElementById('blp-email-due-section');
-  const el=document.getElementById('blp-swap-email-cards');
-  if(!section||!el) return;  const now=today();
-  const DAY3N=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-  const pending=S.swaps.filter(function(sw){
-    return sw.scope==='blp'&&parseDate(sw.wc)>now&&!(S.swapEmailSent&&S.swapEmailSent[sw.id]);
-  });
-  section.style.display=pending.length?'block':'none';
-  el.innerHTML='';
-  pending.forEach(function(sw){
-    const card=document.createElement('div');
-    card.className='swap-email-card';
-    const gaveStr=(sw.blpGiveIdxs||[]).map(function(i){ return DAY3N[i]; }).join('/');
-    const gotStr=blpRecvList(sw).sort().map(function(i){ return DAY3N[i]; }).join('/')||'—';
-    card.innerHTML=
-      '<div style="font-size:12px;font-weight:800;">W/C '+fmtDDMM(parseDate(sw.wc))+
-        ' &nbsp;<span style="color:#6366f1;font-weight:700;">BLP Swap</span>'+
-        ' &nbsp;<span style="color:var(--muted);font-weight:400;">'+sw.driver+'</span></div>'+
-      '<div style="font-size:11px;color:var(--muted);margin-top:2px;">Gave: '+gaveStr+' &nbsp;·&nbsp; Got: '+gotStr+'</div>'+
-      '<div style="display:flex;gap:6px;margin-top:6px;">'+
-        '<button class="btn btn-sm btn-accent" style="flex:1;" data-blpid="'+sw.id+'" onclick="generateBlpEmail(this)">Generate Email</button>'+
-        '<button class="btn btn-sm" data-swapid="'+sw.id+'" onclick="markSwapEmailSentById(this)">Mark Sent</button>'+
-      '</div>';
-    el.appendChild(card);
-  });
-  } catch(e){ console.error('renderBlpEmailCards error:',e); }
+// Copy email / Sent inside a swap's own card (Shift Finder and Swap History) while its email isn't sent
+function swapEmailBtnsHtml(sw){
+  if(!sw||!sw.id||(S.swapEmailSent&&S.swapEmailSent[sw.id])||addDays(parseDate(sw.wc),6)<today()) return '';
+  let st=''; try{ st=swapEmailStatus(sw).html; }catch(e){}
+  // One line, the same size as the writing around it: when to send on the left, two equal small buttons on the right
+  const b='font-size:11px;font-weight:800;padding:4px 0;width:96px;flex:0 0 96px;min-height:0;line-height:1.3;border-radius:8px;white-space:nowrap;';
+  return '<div class="swap-email-btns" style="display:flex;align-items:center;gap:6px;margin-top:5px;">'+
+    '<div style="flex:1;min-width:0;font-size:11px;color:var(--muted);">'+st+'</div>'+
+    '<button class="btn btn-sm btn-accent" style="'+b+'" data-swapid="'+sw.id+'" onclick="event.stopPropagation();generateSwapEmailById(this)">📋 Copy email</button>'+
+    '<button class="btn btn-sm" style="'+b+'" data-swapid="'+sw.id+'" onclick="event.stopPropagation();markSwapEmailSentById(this)">Sent</button></div>';
 }
+// After recording a swap: bring its card in the Shift Finder into view, if it's listed there
+function showSwapEmailBox(id){ setTimeout(function(){ if(currentScreen!=='swaps') return; const b=document.querySelector('#sff-results [data-swapid="'+id+'"]'); if(b) b.closest('.swap-email-btns').scrollIntoView({behavior:'smooth',block:'center'}); },400); }
 
 // A BLP swap's new rest days: mine = my roster's BLP/SLP days minus those given, plus the day received; theirs = the days I gave
 function generateBlpEmail(btn){
@@ -8868,7 +8850,8 @@ function generateBlpSwapEmail(sw){
   const dayStr=function(i){ return DAYN[i]+' '+fmtDDMM(addDays(d0,i)); };
   const give=(sw.blpGiveIdxs||[]).slice().sort(), recv=blpRecvList(sw).sort();
   const gTxt=give.length?give.map(dayStr).join(' and '):'(day)', rTxt=recv.length?recv.map(dayStr).join(' and '):'(day)';
-  const text='Hi ROSTER\n\nCould I please request a BLP swap between myself and '+driver+' for the week commencing '+wcStr+'.\n\n'+myName+' - BLP '+gTxt+' to '+rTxt+'\n'+driver+' - BLP '+rTxt+' to '+gTxt+'\n\nThanks for your help in advance.\n\nRegards,\n'+myName;
+  const text=swapEmailText('Could I please request a BLP swap between myself and '+driver+' for the week commencing Monday '+wcStr+'.',
+    [myName+' – BLP from '+gTxt+' to '+rTxt, driver+' – BLP from '+rTxt+' to '+gTxt],myName);
   const ta=document.createElement('textarea');
   ta.value=text; ta.setAttribute('readonly','');
   ta.style.cssText='position:fixed;top:0;left:0;width:2em;height:2em;opacity:0;';
@@ -8928,6 +8911,7 @@ function renderSwapLog(){
     emailBadge.textContent=emailSent?'Email Sent ✓':'Email Pending';
     const blpInfo=sw.myBlp!=null?'<div style="font-size:10px;color:var(--muted);margin-top:3px;">BLP/SLP: You '+sw.myBlp+' · Them '+sw.theirBlp+(sw.blpDiff===0?' ✓':' ⚠ diff '+(sw.blpDiff>0?'+':'')+sw.blpDiff)+'</div>':'';
     div.innerHTML+=emailBadge.outerHTML+blpInfo+
+      (swapEmailBtnsHtml(sw)?'<div style="flex-basis:100%;">'+swapEmailBtnsHtml(sw)+'</div>':'')+
       '<button class="del-swap-btn" style="background:none;border:none;color:#ef4444;font-size:18px;cursor:pointer;padding:0 2px;">×</button>';
     div.querySelector('.del-swap-btn').onclick=()=>deleteSwap(sw.id);
     // Tap the swap (or ✏️ Edit) to fix the driver name or link
@@ -9284,6 +9268,7 @@ function saveSwapInline(){
   if(currentScreen==='cal') renderCal();
   renderDash();
   toast((wasEdit?'Swap updated':'Swap recorded')+' · Link '+received+(driver?' · '+driver:''));
+  if(!wasEdit&&S.swaps.length) showSwapEmailBox(S.swaps[S.swaps.length-1].id);
 }
 
 // ── SHIFT FINDER ──────────────────────────────────────────────
@@ -9507,15 +9492,28 @@ function renderShiftFinder(){
       swapDiv.style.cssText='display:flex;align-items:flex-start;gap:8px;';
       const infoDiv=document.createElement('div');
       infoDiv.style.cssText='flex:1;min-width:0;';
+      // Collapsed to the top part (week, swap, who, and the email buttons while it's not sent); tap for the grids
       infoDiv.innerHTML='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'+wcClickable+
           '<span style="font-size:11px;background:#16a34a;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;">🔁 Swapped</span>'+
           '<span style="font-size:10px;padding:2px 7px;border-radius:10px;font-weight:700;'+(sent?'background:#064e3b;color:#6ee7b7;':'background:#78350f;color:#fcd34d;')+'">'+(sent?'Email Sent ✓':'Email Pending')+'</span></div>'+
-        '<div style="font-size:12px;font-weight:700;margin-top:4px;">'+what+(r.swapDriver?' <span style="color:var(--muted);font-weight:600;">· '+escHtml(r.swapDriver)+'</span>':'')+'</div>'+
-        '<div style="margin-top:6px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">My Link — '+r.link+'</div>'+
+        '<div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;"><div style="flex:1;min-width:0;font-size:12px;font-weight:700;">'+what+(r.swapDriver?' <span style="color:var(--muted);font-weight:600;">· '+escHtml(r.swapDriver)+'</span>':'')+'</div>'+
+          '<span class="sw-exp-hint" style="font-size:11px;color:var(--muted);white-space:nowrap;">▸ week</span></div>'+
+        swapEmailBtnsHtml(sw);
+      const swExp=document.createElement('div');
+      swExp.style.display='none';
+      swExp.innerHTML='<div style="margin-top:6px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">My Link — '+r.link+'</div>'+
         buildWeekGridHtml(r.link,r.days,r.wc)+
         (sw.scope==='week'&&sw.linkReceived&&rosterRow(sw.linkReceived,r.wc)
           ? buildSwappedRowHtml(sw.linkReceived,rosterRow(sw.linkReceived,r.wc),r.wc)
           : '<div style="margin-top:6px;font-size:10px;font-weight:700;color:var(--accent2);text-transform:uppercase;letter-spacing:.05em;">What you\'re working (changed days outlined)</div>'+buildWorkingWeekGridHtml(r.wc));
+      infoDiv.appendChild(swExp);
+      row.style.cursor='pointer';
+      row.addEventListener('click',function(e){
+        if(e.target.type==='checkbox'||e.target.closest('button,a,[onclick]')) return;
+        const open=swExp.style.display==='none';
+        swExp.style.display=open?'block':'none';
+        const h=infoDiv.querySelector('.sw-exp-hint'); if(h) h.textContent=open?'▾ week':'▸ week';
+      });
       swapDiv.appendChild(cb); swapDiv.appendChild(infoDiv);
       row.appendChild(swapDiv);
       el.appendChild(row);
@@ -9586,7 +9584,8 @@ function renderShiftFinder(){
       const line1Parts=['WC '+wcDD,'Link '+r.link+' → '+r.swapTo];
       if(r.swapDriver) line1Parts.push(r.swapDriver);
       infoDiv.innerHTML='<div style="font-size:12px;font-weight:700;">'+line1Parts.join(' • ')+'</div>'+
-        '<div style="font-size:11px;margin-top:1px;'+emailStyle+'font-weight:600;">'+emailStatusTxt+' <span style="color:var(--muted);font-weight:400;font-size:10px;">· tap to expand</span></div>';
+        '<div style="font-size:11px;margin-top:1px;'+emailStyle+'font-weight:600;">'+emailStatusTxt+' <span style="color:var(--muted);font-weight:400;font-size:10px;">· tap to expand</span></div>'+
+        swapEmailBtnsHtml(r.swapRec);
       summaryDiv.appendChild(cb); summaryDiv.appendChild(infoDiv);
       const expandDiv=document.createElement('div');
       expandDiv.style.cssText='display:none;margin-top:10px;';
@@ -11836,15 +11835,11 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown after an update until dismissed (✕ or Got it). Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-12-13';
-const WHATS_NEW_TITLE='📅 New feature: Add your shifts to your personal calendar!';
-// Extra line on the "new version is ready" banner for this release ('' = none)
-const UPDATE_BANNER_NOTE='';
+const APP_VERSION='2026-12-16';
+const WHATS_NEW_TITLE='📋 Swap emails are easier to find';
 const WHATS_NEW=[
-  '📅 Go to Calendar → 📅 Add to Calendar to put your upcoming shifts into Google, Samsung or Apple Calendar, or FamilyWall. Add your name if you like (e.g. "Kim 0600-1400"), plus BLP/SLP, leave, spare days (AM1, PM1…) and your events, and an alert before each shift.',
-  '⚠ Your calendar does not update by itself. Every time your shifts change (a swap, overtime, leave or a roster change) you need to make a new file and add it again. If you forget, your calendar will show old shifts, so always check the app or your posted roster.',
-  '🔁 FamilyWall and Samsung add the whole file again, so shifts can show twice. After your first file, turn on Only what\'s changed: the new file has just the changed days, and the app lists the old entries to delete.',
-  'Your payslip always takes precedence: this app is only a guide. If you find any issues with the calculations, please let me know.'
+  '📋 The Copy email button is now on the Swaps page, in each swapped week (Shift Finder and Swap History), with when to send it. Tap Sent once you\'ve emailed it. It\'s also bigger on the Dashboard.',
+  '✉ Swap emails now always say the week commencing (or the date for a day swap), e.g. "Could I please request a link swap between myself and … for the week commencing Monday 28/12/26."'
 ];
 // ═══════════════════════════════════════════════════════════
 // TIME BOXES ON A MAC (Safari): its time fields often don't take a typed time until every part (and
@@ -11905,7 +11900,7 @@ applyOwnerNoteHidden();
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='Add to Calendar is a snapshot: it doesn\'t change when your shifts change. Make a new file every time, or your calendar will be wrong.';
+const WHATS_NEW_ATTENTION='';
 function dismissWhatsNew(){
   try{ localStorage.setItem('app_version_seen',APP_VERSION); }catch(e){}
   const el=document.getElementById('whats-new'); if(el) el.innerHTML='';
