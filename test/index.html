@@ -8824,8 +8824,8 @@ function swapEmailBtnsHtml(sw){
   if(!sw||!sw.id||(S.swapEmailSent&&S.swapEmailSent[sw.id])||addDays(parseDate(sw.wc),6)<today()) return '';
   let st=''; try{ st=swapEmailStatus(sw).html; }catch(e){}
   return '<div class="swap-email-btns" style="margin-top:8px;">'+(st?'<div style="font-size:11px;color:var(--muted);margin-bottom:5px;">'+st+'</div>':'')+
-    '<div style="display:flex;gap:6px;"><button class="btn btn-sm btn-accent" style="flex:1;font-size:13px;font-weight:800;padding:9px 12px;" data-swapid="'+sw.id+'" onclick="event.stopPropagation();generateSwapEmailById(this)">📋 Copy email</button>'+
-    '<button class="btn btn-sm" style="font-size:13px;font-weight:800;padding:9px 12px;" data-swapid="'+sw.id+'" onclick="event.stopPropagation();markSwapEmailSentById(this)">Sent</button></div></div>';
+    '<div style="display:flex;gap:8px;"><button class="btn btn-sm btn-accent" style="flex:0 0 42%;font-size:13px;font-weight:800;padding:9px 8px;" data-swapid="'+sw.id+'" onclick="event.stopPropagation();generateSwapEmailById(this)">📋 Copy email</button>'+
+    '<button class="btn btn-sm" style="flex:0 0 42%;font-size:13px;font-weight:800;padding:9px 8px;" data-swapid="'+sw.id+'" onclick="event.stopPropagation();markSwapEmailSentById(this)">Sent</button></div></div>';
 }
 // After recording a swap: bring its card in the Shift Finder into view, if it's listed there
 function showSwapEmailBox(id){ setTimeout(function(){ if(currentScreen!=='swaps') return; const b=document.querySelector('#sff-results [data-swapid="'+id+'"]'); if(b) b.closest('.swap-email-btns').scrollIntoView({behavior:'smooth',block:'center'}); },400); }
