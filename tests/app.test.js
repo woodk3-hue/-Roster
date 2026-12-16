@@ -175,7 +175,7 @@ module.exports=async function(){
       out.after=!!document.querySelector('#sff-results [data-swapid="swx"]'); return out; });
     check('the swapped week\'s card in the Shift Finder has Copy email and Sent',r.inFinder&&/Copy email/.test(r.card)&&/Sent/.test(r.card),r.card.slice(0,200));
     check('there\'s no separate email box any more',!r.oldBox);
-    check('Copy email makes the swap email',/34/.test(r.email)&&/Kim/.test(r.email),r.email.slice(0,160));
+    check('Copy email makes the swap email in Kim\'s wording, with the week commencing',/^Hi Roster Team,\n\nCould I please request a link swap between myself and Smith J for the week commencing Monday \d\d\/\d\d\/\d\d\./.test(r.email)&&/– from link \d+ to link 34/.test(r.email)&&/Thanks for your help in advance\.\n\nKind Regards,\nKim$/.test(r.email),r.email);
     check('Sent takes the buttons away',!r.after);
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
