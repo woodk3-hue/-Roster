@@ -8827,9 +8827,12 @@ function saveBlpSwap(){
 function swapEmailBtnsHtml(sw){
   if(!sw||!sw.id||(S.swapEmailSent&&S.swapEmailSent[sw.id])||addDays(parseDate(sw.wc),6)<today()) return '';
   let st=''; try{ st=swapEmailStatus(sw).html; }catch(e){}
-  return '<div class="swap-email-btns" style="margin-top:8px;">'+(st?'<div style="font-size:11px;color:var(--muted);margin-bottom:5px;">'+st+'</div>':'')+
-    '<div style="display:flex;gap:8px;"><button class="btn btn-sm btn-accent" style="flex:0 0 42%;font-size:13px;font-weight:800;padding:9px 8px;" data-swapid="'+sw.id+'" onclick="event.stopPropagation();generateSwapEmailById(this)">📋 Copy email</button>'+
-    '<button class="btn btn-sm" style="flex:0 0 42%;font-size:13px;font-weight:800;padding:9px 8px;" data-swapid="'+sw.id+'" onclick="event.stopPropagation();markSwapEmailSentById(this)">Sent</button></div></div>';
+  // One line, the same size as the writing around it: when to send on the left, two equal small buttons on the right
+  const b='font-size:11px;font-weight:800;padding:4px 0;width:96px;flex:0 0 96px;min-height:0;line-height:1.3;border-radius:8px;white-space:nowrap;';
+  return '<div class="swap-email-btns" style="display:flex;align-items:center;gap:6px;margin-top:5px;">'+
+    '<div style="flex:1;min-width:0;font-size:11px;color:var(--muted);">'+st+'</div>'+
+    '<button class="btn btn-sm btn-accent" style="'+b+'" data-swapid="'+sw.id+'" onclick="event.stopPropagation();generateSwapEmailById(this)">📋 Copy email</button>'+
+    '<button class="btn btn-sm" style="'+b+'" data-swapid="'+sw.id+'" onclick="event.stopPropagation();markSwapEmailSentById(this)">Sent</button></div>';
 }
 // After recording a swap: bring its card in the Shift Finder into view, if it's listed there
 function showSwapEmailBox(id){ setTimeout(function(){ if(currentScreen!=='swaps') return; const b=document.querySelector('#sff-results [data-swapid="'+id+'"]'); if(b) b.closest('.swap-email-btns').scrollIntoView({behavior:'smooth',block:'center'}); },400); }
@@ -9493,9 +9496,9 @@ function renderShiftFinder(){
       infoDiv.innerHTML='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'+wcClickable+
           '<span style="font-size:11px;background:#16a34a;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;">🔁 Swapped</span>'+
           '<span style="font-size:10px;padding:2px 7px;border-radius:10px;font-weight:700;'+(sent?'background:#064e3b;color:#6ee7b7;':'background:#78350f;color:#fcd34d;')+'">'+(sent?'Email Sent ✓':'Email Pending')+'</span></div>'+
-        '<div style="font-size:12px;font-weight:700;margin-top:4px;">'+what+(r.swapDriver?' <span style="color:var(--muted);font-weight:600;">· '+escHtml(r.swapDriver)+'</span>':'')+'</div>'+
-        swapEmailBtnsHtml(sw)+
-        '<div class="sw-exp-hint" style="font-size:11px;color:var(--muted);margin-top:6px;">▸ Tap to see the week</div>';
+        '<div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;"><div style="flex:1;min-width:0;font-size:12px;font-weight:700;">'+what+(r.swapDriver?' <span style="color:var(--muted);font-weight:600;">· '+escHtml(r.swapDriver)+'</span>':'')+'</div>'+
+          '<span class="sw-exp-hint" style="font-size:11px;color:var(--muted);white-space:nowrap;">▸ week</span></div>'+
+        swapEmailBtnsHtml(sw);
       const swExp=document.createElement('div');
       swExp.style.display='none';
       swExp.innerHTML='<div style="margin-top:6px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">My Link — '+r.link+'</div>'+
@@ -9509,7 +9512,7 @@ function renderShiftFinder(){
         if(e.target.type==='checkbox'||e.target.closest('button,a,[onclick]')) return;
         const open=swExp.style.display==='none';
         swExp.style.display=open?'block':'none';
-        const h=infoDiv.querySelector('.sw-exp-hint'); if(h) h.textContent=open?'▾ Tap to hide the week':'▸ Tap to see the week';
+        const h=infoDiv.querySelector('.sw-exp-hint'); if(h) h.textContent=open?'▾ week':'▸ week';
       });
       swapDiv.appendChild(cb); swapDiv.appendChild(infoDiv);
       row.appendChild(swapDiv);

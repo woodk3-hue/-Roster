@@ -170,7 +170,7 @@ module.exports=async function(){
       const res=document.getElementById('sff-results'), btn=res.querySelector('[data-swapid="swx"]');
       out.inFinder=!!btn; out.card=btn?btn.closest('.swap-email-btns').parentNode.innerText:'';
       out.oldBox=!!document.getElementById('blp-email-due-section');
-      const card=btn.closest('.swap-email-btns').parentNode, exp=card.querySelector('.sw-exp-hint').nextElementSibling;
+      const card=btn.closest('.swap-email-btns').parentNode, exp=card.lastElementChild;
       out.collapsed=getComputedStyle(exp).display==='none'; card.querySelector('.sw-exp-hint').click(); out.opened=getComputedStyle(exp).display!=='none';
       window.__lastEmail=''; if(btn) btn.click(); out.email=window.__lastEmail||'';
       const sent=[...res.querySelectorAll('[data-swapid="swx"]')].find(function(b){ return b.textContent==='Sent'; }); if(sent) sent.click();
