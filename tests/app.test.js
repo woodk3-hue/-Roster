@@ -170,11 +170,14 @@ module.exports=async function(){
       const res=document.getElementById('sff-results'), btn=res.querySelector('[data-swapid="swx"]');
       out.inFinder=!!btn; out.card=btn?btn.closest('.swap-email-btns').parentNode.innerText:'';
       out.oldBox=!!document.getElementById('blp-email-due-section');
+      const card=btn.closest('.swap-email-btns').parentNode, exp=card.lastElementChild;
+      out.collapsed=getComputedStyle(exp).display==='none'; card.querySelector('.sw-exp-hint').click(); out.opened=getComputedStyle(exp).display!=='none';
       window.__lastEmail=''; if(btn) btn.click(); out.email=window.__lastEmail||'';
       const sent=[...res.querySelectorAll('[data-swapid="swx"]')].find(function(b){ return b.textContent==='Sent'; }); if(sent) sent.click();
       out.after=!!document.querySelector('#sff-results [data-swapid="swx"]'); return out; });
     check('the swapped week\'s card in the Shift Finder has Copy email and Sent',r.inFinder&&/Copy email/.test(r.card)&&/Sent/.test(r.card),r.card.slice(0,200));
     check('there\'s no separate email box any more',!r.oldBox);
+    check('the swapped week starts folded up, and tapping shows the week',r.collapsed&&r.opened,r);
     check('Copy email makes the swap email in Kim\'s wording, with the week commencing',/^Hi Roster Team,\n\nCould I please request a link swap between myself and Smith J for the week commencing Monday \d\d\/\d\d\/\d\d\./.test(r.email)&&/– from link \d+ to link 34/.test(r.email)&&/Thanks for your help in advance\.\n\nKind Regards,\nKim$/.test(r.email),r.email);
     check('Sent takes the buttons away',!r.after);
     check('no page errors',!s.errors.length,s.errors);
