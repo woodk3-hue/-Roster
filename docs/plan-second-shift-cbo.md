@@ -39,3 +39,26 @@ the last shift, whichever comes first. Today the app holds one shift per day, so
 
 ---
 Note: "📅 Add to Calendar" (.ics export, with "Only what's changed") was released on 13 Dec 2026.
+
+---
+Waiting on payroll (asked Dec 2026): annual leave on a rostered Saturday/Sunday that is a public holiday
+(e.g. Sat 26 Dec 2026, Boxing Day). The app pays no 67.6 weekend penalty on a public holiday
+(`calcPayProjection`: `if(lt==='al'&&!isPH&&(dow===6||dow===0))`). A payroll person first said "paid as
+per normal annual leave on a Saturday" but wasn't sure. If confirmed: drop `!isPH` there, bump
+`PAY_CALC_V`, and add a test (AL on a rostered weekend PH gets alSat/alSunHrs = master roster hours,
+and calcChargeableDays for that day stays 0). Public holidays are already not charged to the leave balance.
+
+---
+Planned (after the split): automatic Google Calendar sync, owner only to start with.
+- Owner's phone (the Admin / owner Google sign-in) gets "Connect Google Calendar" in the Add to Calendar
+  window. Uses Google Identity Services (token client, browser only, no server, no secret) and the Google
+  Calendar API with the calendar.app.created scope: the app creates its own "Shifts" calendar and only
+  touches that one.
+- Each change (shift edit, swap, leave, event, Family Sync update) re-syncs the next 2-4 weeks into that
+  calendar: one event per day (id from the date), updated or deleted in place, so no doubles. Runs when
+  the app is open; catches up on the next open.
+- The Samsung Calendar widget then shows the week (Samsung Calendar shows Google calendars).
+- Owner setup: a Google Cloud project, Calendar API on, OAuth consent screen in Testing with the owner
+  as test user, a Web client ID for myshiftroster.app (and /test/). Client ID is public (fine in code).
+- Privacy & security: say shifts go to your own Google Calendar when you connect it.
+- Later, for everyone: Google verification of the scope, or keep the .ics file for others.
