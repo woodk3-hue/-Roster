@@ -8584,6 +8584,11 @@ function generateSwapEmailById(btn){
   if(sw) generateSwapEmail(sw);
 }
 
+// Swap emails all use the owner's wording (Dec 2026): "Hi Roster Team," … "Kind Regards,", with the week
+// commencing (or the date) always in the first sentence
+const SWAP_DAYN=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+function swapEmailDate(d){ return fmtDDMM(d)+'/'+String(d.getFullYear()).slice(2); }
+function swapEmailText(ask,lines,me){ return 'Hi Roster Team,\n\n'+ask+'\n\n'+lines.join('\n')+'\n\nThanks for your help in advance.\n\nKind Regards,\n'+me; }
 function generateSwapEmail(sw){
   // A BLP swap has its own email (days given and received), not the full link swap one
   if(sw&&sw.scope==='blp'){ generateBlpSwapEmail(sw); return; }
@@ -8601,24 +8606,23 @@ function generateSwapEmail(sw){
     const mySh=parseShift(myRaw);
     const theirRaw=getRaw(theirLink,dayIdx,d);
     const theirSh=parseShift(theirRaw);
-    const myTime=mySh.time||'(time)';
-    const myJob=mySh.code||('Link '+myLink);
-    const theirTime=theirSh.time||'(time)';
-    const theirJob=theirSh.code||('Link '+theirLink);
-    const driver=sw.driver||'(driver)';
-    text=
-      'Hi Roster Team\n\n'+'Could I please request a swap for myself and '+driver+' for '+dateStr+'.\n\n'+myName+' to work '+myTime+' ('+myJob+')\n'+driver+' to work '+theirTime+' ('+theirJob+')\n\n'+'Thanks for your help in advance.\n\n'+'Regards,\n'+myName;
+    // Each shift as "05:10 PB034S" (the job number when the roster has one, else the code, e.g. AM1)
+    const shTxt=function(sh,link){ const t=sh.time||'', j=sh.job||(!sh.time&&sh.code&&sh.code!=='--'?sh.code:''); return (t+(t&&j?' ':'')+j)||('link '+link); };
+    const driver=sw.driver||'(driver)', day=addDays(d,dayIdx);
+    text=swapEmailText('Could I please request a shift swap between myself and '+driver+' for '+SWAP_DAYN[dayIdx]+' '+swapEmailDate(day)+'.',
+      [myName+' – from '+shTxt(mySh,myLink)+' (link '+myLink+') to '+shTxt(theirSh,theirLink)+' (link '+theirLink+')',
+       driver+' – from '+shTxt(theirSh,theirLink)+' (link '+theirLink+') to '+shTxt(mySh,myLink)+' (link '+myLink+')'],myName);
   } else if(SWAP_PART[sw.scope]){
     // Part-week link swap: Monday to Friday / Saturday
     const driver=sw.driver||'(driver)', part=SWAP_PART[sw.scope], d0=parseDate(sw.wc), d1=addDays(d0,part.to);
     const ds=function(d){ return fmtDDMM(d)+'/'+String(d.getFullYear()).slice(2); };
-    text=
-      'Hi ROSTER\n\n'+'Could I please request a link swap between myself and '+driver+' for '+part.long+' only, '+ds(d0)+' to '+ds(d1)+'. We each keep our own '+part.keep+'.\n\n'+myName+' from link '+sw.linkGiven+' to link '+sw.linkReceived+'\n'+driver+' from link '+sw.linkReceived+' to link '+sw.linkGiven+'\n\n'+'Thanks for your help in advance.\n\n'+'Regards,\n'+myName;
+    text=swapEmailText('Could I please request a link swap between myself and '+driver+' for the week commencing Monday '+ds(d0)+', '+part.long+' only ('+ds(d0)+' to '+ds(d1)+'). We each keep our own '+part.keep+'.',
+      [myName+' – from link '+sw.linkGiven+' to link '+sw.linkReceived, driver+' – from link '+sw.linkReceived+' to link '+sw.linkGiven],myName);
   } else {
     // Link swap email (Fix 5)
     const driver=sw.driver||'(driver)';
-    text=
-      'Hi ROSTER\n\n'+'Could I please request a link swap between myself and '+driver+'\n\n'+myName+' from link '+sw.linkGiven+' to link '+sw.linkReceived+'\n'+driver+' from link '+sw.linkReceived+' to link '+sw.linkGiven+'\n\n'+'Thanks for your help in advance.\n\n'+'Regards,\n'+myName;
+    text=swapEmailText('Could I please request a link swap between myself and '+driver+' for the week commencing Monday '+swapEmailDate(parseDate(sw.wc))+'.',
+      [myName+' – from link '+sw.linkGiven+' to link '+sw.linkReceived, driver+' – from link '+sw.linkReceived+' to link '+sw.linkGiven],myName);
   }
   // Copy to clipboard using reliable method
   const ta=document.createElement('textarea');
@@ -8843,7 +8847,8 @@ function generateBlpSwapEmail(sw){
   const dayStr=function(i){ return DAYN[i]+' '+fmtDDMM(addDays(d0,i)); };
   const give=(sw.blpGiveIdxs||[]).slice().sort(), recv=blpRecvList(sw).sort();
   const gTxt=give.length?give.map(dayStr).join(' and '):'(day)', rTxt=recv.length?recv.map(dayStr).join(' and '):'(day)';
-  const text='Hi ROSTER\n\nCould I please request a BLP swap between myself and '+driver+' for the week commencing '+wcStr+'.\n\n'+myName+' - BLP '+gTxt+' to '+rTxt+'\n'+driver+' - BLP '+rTxt+' to '+gTxt+'\n\nThanks for your help in advance.\n\nRegards,\n'+myName;
+  const text=swapEmailText('Could I please request a BLP swap between myself and '+driver+' for the week commencing Monday '+wcStr+'.',
+    [myName+' – BLP from '+gTxt+' to '+rTxt, driver+' – BLP from '+rTxt+' to '+gTxt],myName);
   const ta=document.createElement('textarea');
   ta.value=text; ta.setAttribute('readonly','');
   ta.style.cssText='position:fixed;top:0;left:0;width:2em;height:2em;opacity:0;';
