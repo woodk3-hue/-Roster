@@ -9489,16 +9489,28 @@ function renderShiftFinder(){
       swapDiv.style.cssText='display:flex;align-items:flex-start;gap:8px;';
       const infoDiv=document.createElement('div');
       infoDiv.style.cssText='flex:1;min-width:0;';
+      // Collapsed to the top part (week, swap, who, and the email buttons while it's not sent); tap for the grids
       infoDiv.innerHTML='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'+wcClickable+
           '<span style="font-size:11px;background:#16a34a;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;">🔁 Swapped</span>'+
           '<span style="font-size:10px;padding:2px 7px;border-radius:10px;font-weight:700;'+(sent?'background:#064e3b;color:#6ee7b7;':'background:#78350f;color:#fcd34d;')+'">'+(sent?'Email Sent ✓':'Email Pending')+'</span></div>'+
         '<div style="font-size:12px;font-weight:700;margin-top:4px;">'+what+(r.swapDriver?' <span style="color:var(--muted);font-weight:600;">· '+escHtml(r.swapDriver)+'</span>':'')+'</div>'+
-        '<div style="margin-top:6px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">My Link — '+r.link+'</div>'+
+        swapEmailBtnsHtml(sw)+
+        '<div class="sw-exp-hint" style="font-size:11px;color:var(--muted);margin-top:6px;">▸ Tap to see the week</div>';
+      const swExp=document.createElement('div');
+      swExp.style.display='none';
+      swExp.innerHTML='<div style="margin-top:6px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">My Link — '+r.link+'</div>'+
         buildWeekGridHtml(r.link,r.days,r.wc)+
         (sw.scope==='week'&&sw.linkReceived&&rosterRow(sw.linkReceived,r.wc)
           ? buildSwappedRowHtml(sw.linkReceived,rosterRow(sw.linkReceived,r.wc),r.wc)
-          : '<div style="margin-top:6px;font-size:10px;font-weight:700;color:var(--accent2);text-transform:uppercase;letter-spacing:.05em;">What you\'re working (changed days outlined)</div>'+buildWorkingWeekGridHtml(r.wc))+
-        swapEmailBtnsHtml(sw);
+          : '<div style="margin-top:6px;font-size:10px;font-weight:700;color:var(--accent2);text-transform:uppercase;letter-spacing:.05em;">What you\'re working (changed days outlined)</div>'+buildWorkingWeekGridHtml(r.wc));
+      infoDiv.appendChild(swExp);
+      row.style.cursor='pointer';
+      row.addEventListener('click',function(e){
+        if(e.target.type==='checkbox'||e.target.closest('button,a,[onclick]')) return;
+        const open=swExp.style.display==='none';
+        swExp.style.display=open?'block':'none';
+        const h=infoDiv.querySelector('.sw-exp-hint'); if(h) h.textContent=open?'▾ Tap to hide the week':'▸ Tap to see the week';
+      });
       swapDiv.appendChild(cb); swapDiv.appendChild(infoDiv);
       row.appendChild(swapDiv);
       el.appendChild(row);
