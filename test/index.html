@@ -759,7 +759,7 @@ body.day-mode #day-panel{background:rgba(240,242,248,0.97);}
 .ser-top{font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ser-who{font-weight:500;color:var(--muted);}
 .ser-sub{font-size:11px;color:var(--muted);}
-.ser-btn{font-size:11px!important;padding:5px 9px!important;white-space:nowrap;flex:0 0 auto;}
+.ser-btn{font-size:13px!important;font-weight:800!important;padding:9px 12px!important;white-space:nowrap;flex:0 0 auto;}
 
 /* ── SETTINGS: sections fold up (tap a heading) ── */
 #screen-settings .settings-section.folded > :not(.settings-section-title){display:none!important;}
@@ -1700,7 +1700,6 @@ body.day-mode .pmf-not-swapped{background:#1e3a8a;color:#bfdbfe;}
   <div id="blp-email-due-section" style="display:none;">
     <div class="section-label">Swap Emails to Send <button type="button" class="hb" onclick="openHelp('swapemail',event)" aria-label="How to use this">?</button></div>
     <div id="blp-swap-email-cards" style="margin-bottom:12px;"></div>
-    <hr class="divider">
   </div>
 
   <hr class="divider">
@@ -6803,12 +6802,12 @@ function renderDash(){
         const wcDate=parseDate(sw.wc);
         // Email window: from 2 weeks before the week, due 82 hours before the first swapped shift
         const est=swapEmailStatus(sw);
-        // One compact line per swap: tap it to edit, ✉ writes the email, Sent ticks it off
+        // One compact line per swap: tap it to edit, 📋 Email copies the email, Sent ticks it off
         return '<div class="swap-email-card swap-email-row" id="sec-'+sw.id+'" data-swid="'+sw.id+'" onclick="if(!event.target.closest(\'button,input,.swap-edit\'))editSwap(\''+sw.id+'\',this)">'+
           '<div class="ser-main"><div class="ser-top">W/C '+fmtDDMM(wcDate)+' · '+(sw.scope==='blp'?'<span style="color:#6366f1;">BLP swap</span>':sw.linkGiven+' → '+sw.linkReceived)+(sw.driver?' <span class="ser-who">· '+escHtml(sw.driver)+'</span>':'')+'</div>'+
           '<div class="ser-sub">'+est.html+'</div></div>'+
-          '<button class="btn btn-sm ser-btn" title="Write the email" data-swapid="'+sw.id+'" onclick="generateSwapEmailById(this)">✉</button>'+
-          '<button class="btn btn-sm btn-accent ser-btn" data-swapid="'+sw.id+'" onclick="markSwapEmailSentById(this)">Sent</button>'+
+          '<button class="btn btn-sm btn-accent ser-btn" title="Copy the swap email" data-swapid="'+sw.id+'" onclick="generateSwapEmailById(this)">📋 Email</button>'+
+          '<button class="btn btn-sm ser-btn" data-swapid="'+sw.id+'" onclick="markSwapEmailSentById(this)">Sent</button>'+
         '</div>';
       }),3);
   } else {
