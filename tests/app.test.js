@@ -158,21 +158,25 @@ module.exports=async function(){
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
-  suite('Swaps: the email box on the Swaps page');
+  suite('Swaps: Copy email in the swap\'s own card');
   s=await session();
   try{
     const p=await s.phone('Kim',{firebase:false});
     const r=await p.evaluate(function(){
-      const wc=fmtDate(addDays(getMonday(today()),14)), out={};
-      S.myName='Kim'; S.swaps.push({id:'swx',scope:'week',wc:wc,linkGiven:'12',linkReceived:'34',driver:'Smith J'}); saveState();
-      showScreen('swaps'); renderSwaps();
-      const box=document.getElementById('blp-email-due-section'); out.shown=getComputedStyle(box).display!=='none'; out.text=box.innerText;
-      const btn=box.querySelector('[data-swapid="swx"]'); window.__lastEmail=''; if(btn) btn.click(); out.email=window.__lastEmail||'';
-      const sent=[...box.querySelectorAll('button')].find(function(b){ return b.textContent==='Sent'; }); if(sent) sent.click();
-      out.after=getComputedStyle(box).display; return out; });
-    check('a recorded week swap shows in "Swap Emails to Send" with Copy email',r.shown&&/W\/C .*Link 12 → 34.*Smith J/s.test(r.text)&&/Copy email/.test(r.text),r.text);
+      const mon=addDays(getMonday(today()),14), wc=fmtDate(mon), out={};
+      S.myName='Kim'; const link=getLinkForWeek(mon);
+      S.swaps.push({id:'swx',scope:'week',wc:wc,linkGiven:String(link),linkReceived:'34',driver:'Smith J'}); saveState();
+      showScreen('swaps'); document.getElementById('sff-type').value='am'; renderSwaps(); renderShiftFinder();
+      const res=document.getElementById('sff-results'), btn=res.querySelector('[data-swapid="swx"]');
+      out.inFinder=!!btn; out.card=btn?btn.closest('.swap-email-btns').parentNode.innerText:'';
+      out.oldBox=!!document.getElementById('blp-email-due-section');
+      window.__lastEmail=''; if(btn) btn.click(); out.email=window.__lastEmail||'';
+      const sent=[...res.querySelectorAll('[data-swapid="swx"]')].find(function(b){ return b.textContent==='Sent'; }); if(sent) sent.click();
+      out.after=!!document.querySelector('#sff-results [data-swapid="swx"]'); return out; });
+    check('the swapped week\'s card in the Shift Finder has Copy email and Sent',r.inFinder&&/Copy email/.test(r.card)&&/Sent/.test(r.card),r.card.slice(0,200));
+    check('there\'s no separate email box any more',!r.oldBox);
     check('Copy email makes the swap email',/34/.test(r.email)&&/Kim/.test(r.email),r.email.slice(0,160));
-    check('Sent takes it off the box',r.after==='none',r.after);
+    check('Sent takes the buttons away',!r.after);
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
