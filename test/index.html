@@ -8616,8 +8616,28 @@ function generateSwapEmail(sw){
     // Part-week link swap: Monday to Friday / Saturday
     const driver=sw.driver||'(driver)', part=SWAP_PART[sw.scope], d0=parseDate(sw.wc), d1=addDays(d0,part.to);
     const ds=function(d){ return fmtDDMM(d)+'/'+String(d.getFullYear()).slice(2); };
-    text=swapEmailText('Could I please request a link swap between myself and '+driver+' for the week commencing Monday '+ds(d0)+', '+part.long+' only ('+ds(d0)+' to '+ds(d1)+'). We each keep our own '+part.keep+'.',
-      [myName+' – from link '+sw.linkGiven+' to link '+sw.linkReceived, driver+' – from link '+sw.linkReceived+' to link '+sw.linkGiven],myName);
+    // Owner's layout (Dec 2026): the part of the week, a PM sign-on asked for where the day after the swap
+    // would break the 12-hour rest (82.1), each link change, then each person's week ("(…)" = the day after)
+    const mine=rosterRow(sw.linkGiven,d0)||[], theirs=rosterRow(sw.linkReceived,d0)||[], to=part.to, nx=to+1;
+    const tok=function(raw){ const sh=parseShift(raw||''); return sh.time||(sh.code&&sh.code!=='--'?sh.code:'OFF'); };
+    // Less than 12 hours between the last swapped day and the day after? Unknown finishes count as the
+    // average shift length; AM/PM codes use the latest sign-on in their window (AM1 05:00, AM2 09:00 …)
+    const CODE_ON={am1:300,am2:540,am3:720,afa:720,pm1:840,pm2:960,pm3:1439,afp:960};
+    const span=function(di,raw){ const ds=fmtDate(addDays(d0,di)), sh=parseShift(raw||''), base=parseDate(ds).getTime();
+      let st=null, en=null;
+      if(sh.time){ const f=ruleRawFacts(ds,raw); st=f.start; en=f.end!=null?f.end:null; }
+      else if(CODE_ON[sh.typeKey]!=null) st=base+CODE_ON[sh.typeKey]*60000;
+      if(st==null) return null; if(en==null) en=st+(avgShiftHours()||8)*3600000; return {st:st,en:en}; };
+    const shortRest=function(lastRaw,nextRaw){ try{ const a=span(to,lastRaw), b=span(nx,nextRaw); return !!(a&&b&&b.st-a.en<12*3600000); }catch(e){ return false; } };
+    const mePM=shortRest(theirs[to],mine[nx]), themPM=shortRest(mine[to],theirs[nx]);
+    const dayAfter=SWAP_DAYN[nx];
+    const weekOf=function(swappedIn,own,pm){ const t=[]; for(let i=0;i<7;i++){ let x=tok(i<=to?swappedIn[i]:own[i]); if(i===nx) x='('+(pm?'PM':x)+')'; t.push(x); } return t.join(' '); };
+    const pmFor=[themPM?driver:'',mePM?myName:''].filter(Boolean);
+    const ask='Could I please request a link swap between myself and '+driver+' for the week commencing Monday '+ds(d0)+'.\n\n'+
+      'This will be a '+part.long+' swap only.'+(pmFor.length?' And a PM sign on for '+pmFor.join(' and ')+' on the '+dayAfter+' to make the swap work please 🙏':'');
+    text=swapEmailText(ask,
+      [myName+' – from link '+sw.linkGiven+' to link '+sw.linkReceived, driver+' – from link '+sw.linkReceived+' to link '+sw.linkGiven, '',
+       myName+'\'s week would be:', weekOf(theirs,mine,mePM), '', driver+'\'s week would be:', weekOf(mine,theirs,themPM)],myName);
   } else {
     // Link swap email (Fix 5)
     const driver=sw.driver||'(driver)';
