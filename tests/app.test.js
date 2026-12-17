@@ -180,6 +180,14 @@ module.exports=async function(){
     check('the swapped week starts folded up, and tapping shows the week',r.collapsed&&r.opened,r);
     check('Copy email makes the swap email in Kim\'s wording, with the week commencing',/^Hi Roster Team,\n\nCould I please request a link swap between myself and Smith J for the week commencing Monday \d\d\/\d\d\/\d\d\./.test(r.email)&&/– from link \d+ to link 34/.test(r.email)&&/Thanks for your help in advance\.\n\nKind Regards,\nKim$/.test(r.email),r.email);
     check('Sent takes the buttons away',!r.after);
+    const pw=await p.evaluate(function(){
+      const mon=addDays(getMonday(today()),21), wc=fmtDate(mon), R=rosterFor(mon); S.myName='Kim';
+      R['278']=['PM1','SLP','PM1','14:02|PB278A','13:52|PB278B','BLP','BLP']; R['195']=['BLP','05:33|PB195A','AM2','05:11|PB195B','AM2','04:30|PB195C','SLP'];
+      const mk=function(){ window.__lastEmail=''; generateSwapEmail({id:'p',scope:'monfri',wc:wc,linkGiven:'278',linkReceived:'195',driver:'Corina Rolston'}); return window.__lastEmail; };
+      const a=mk(); R['195'][5]='PM2'; const b=mk(); return {a:a,b:b}; });
+    check('Mon–Fri email: week commencing, "Monday to Friday swap only" and both weeks',/week commencing Monday \d\d\/\d\d\/\d\d\./.test(pw.a)&&/This will be a Monday to Friday swap only\./.test(pw.a)&&/Kim's week would be:\nBLP 05:33 AM2 05:11 AM2 \(BLP\) BLP/.test(pw.a)&&/Corina Rolston's week would be:\nPM1 SLP PM1 14:02 13:52 \(PM\) SLP/.test(pw.a),pw.a);
+    check('…asks for a PM sign on on the Saturday when the rest would be under 12 hours',/And a PM sign on for Corina Rolston on the Saturday to make the swap work please/.test(pw.a),pw.a);
+    check('…and doesn\'t when it isn\'t needed',!/PM sign on/.test(pw.b)&&/13:52 \(PM2\) SLP/.test(pw.b),pw.b);
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
