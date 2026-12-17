@@ -1291,8 +1291,20 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
       <datalist id="ded-names"></datalist>
     </div>
     <div class="form-group">
-      <label class="form-label">Amount each pay ($)</label>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+        <label class="form-label" id="ded-amount-label" style="margin:0;flex:1;">Amount each pay ($)</label>
+        <button type="button" class="btn btn-sm" id="ded-kind-amt" style="padding:4px 12px;" onclick="setDedKind('amt')">$</button>
+        <button type="button" class="btn btn-sm" id="ded-kind-pct" style="padding:4px 12px;" onclick="setDedKind('pct')">%</button>
+      </div>
       <input type="number" class="form-input" id="ded-amount" step="0.01" min="0" inputmode="decimal" placeholder="0.00" style="font-size:20px;font-weight:700;">
+      <div id="ded-pct-of" style="display:none;margin-top:8px;">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Percentage of</div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-sm" id="ded-of-ote" style="flex:1;" onclick="setDedOf('ote')">Ordinary time earnings</button>
+          <button type="button" class="btn btn-sm" id="ded-of-gross" style="flex:1;" onclick="setDedOf('gross')">Gross pay</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">Ordinary time earnings: your guaranteed hours plus weekend and public holiday penalties, the same pay your employer super is worked out on. Gross pay: everything, including BLP/SLP worked, excess time and claims.</div>
+      </div>
     </div>
     <div class="form-group">
       <label class="form-label">Taken out</label>
@@ -9174,7 +9186,17 @@ function runLeaveAuto(){
 // ── PAY CALCULATION ─────────────────────────────────────
 
 // Deductions are added and edited in a pop-up (the inline boxes were too small to tap)
-let dedEditId=null, dedType='pre';
+let dedEditId=null, dedType='pre', dedKind='amt', dedOf='ote';
+// A deduction can be a set $ amount, or a % of ordinary time earnings (like employer super) or of gross pay;
+// the % ones are worked out for each fortnight in calcPayProjection (p.deds)
+function setDedKind(k){ dedKind=k==='pct'?'pct':'amt';
+  ['amt','pct'].forEach(function(x){ const b=document.getElementById('ded-kind-'+x); if(b) b.classList.toggle('btn-accent',x===dedKind); });
+  const l=document.getElementById('ded-amount-label'); if(l) l.textContent=dedKind==='pct'?'Percentage each pay (%)':'Amount each pay ($)';
+  const a=document.getElementById('ded-amount'); if(a){ a.placeholder=dedKind==='pct'?'e.g. 5':'0.00'; a.step=dedKind==='pct'?'0.1':'0.01'; }
+  const o=document.getElementById('ded-pct-of'); if(o) o.style.display=dedKind==='pct'?'':'none'; }
+function setDedOf(o){ dedOf=o==='gross'?'gross':'ote'; ['ote','gross'].forEach(function(x){ const b=document.getElementById('ded-of-'+x); if(b) b.classList.toggle('btn-accent',x===dedOf); }); }
+function dedAmountFor(d,ote,gross){ return d&&d.pct!=null?Math.round((d.pctOf==='gross'?gross:ote)*(+d.pct)/100*100)/100:(+d.amount||0); }
+function dedPctLabel(d){ return d&&d.pct!=null?(+d.pct)+'% of '+(d.pctOf==='gross'?'gross pay':'ordinary time earnings'):''; }
 function setDedType(t){ dedType=t; ['pre','post'].forEach(function(k){ const b=document.getElementById('ded-type-'+k); if(b) b.classList.toggle('btn-accent',k===t); }); }
 function openDedModal(id,taxType){
   if(syncRole==='partner'){ toast('Partner view — view only'); return; }
@@ -9183,7 +9205,8 @@ function openDedModal(id,taxType){
   document.getElementById('ded-modal-title').textContent=d?'Edit deduction':'Add deduction';
   document.getElementById('ded-modal-hint').textContent='Taken out of every pay estimate. Use the amount on your payslip.';
   document.getElementById('ded-name').value=d?d.name:'';
-  document.getElementById('ded-amount').value=d&&d.amount?(+d.amount).toFixed(2):'';
+  document.getElementById('ded-amount').value=d?(d.pct!=null?String(+d.pct):(d.amount?(+d.amount).toFixed(2):'')):'';
+  setDedKind(d&&d.pct!=null?'pct':'amt'); setDedOf(d&&d.pctOf==='gross'?'gross':'ote');
   setDedType(d?d.taxType:(taxType||'pre'));
   document.getElementById('ded-delete').style.display=d?'':'none';
   const names={'Union fees':1,'Salary sacrifice (super)':1,'Health insurance':1,'Child support':1,'Social club':1};
@@ -9194,11 +9217,14 @@ function openDedModal(id,taxType){
 }
 function closeDedModal(){ const m=document.getElementById('ded-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
 function saveDedModal(){
-  const name=document.getElementById('ded-name').value.trim(), amount=Math.round((parseFloat(document.getElementById('ded-amount').value)||0)*100)/100;
-  if(!name&&!amount){ toast('Enter a name and amount'); return; }
+  const name=document.getElementById('ded-name').value.trim(), v=parseFloat(document.getElementById('ded-amount').value)||0;
+  const isPct=dedKind==='pct', amount=isPct?0:Math.round(v*100)/100, pct=isPct?Math.round(v*100)/100:null;
+  if(!name&&!v){ toast('Enter a name and amount'); return; }
+  if(isPct&&(v<=0||v>100)){ toast('Enter a percentage between 0 and 100'); return; }
   if(!S.customDeductions) S.customDeductions=[];
-  if(dedEditId){ const d=S.customDeductions.find(function(x){ return x.id===dedEditId; }); if(d){ d.name=name; d.amount=amount; d.taxType=dedType; } }
-  else S.customDeductions.push({id:uid(),name:name,amount:amount,taxType:dedType});
+  const fill=function(d){ d.name=name; d.amount=amount; d.taxType=dedType; if(isPct){ d.pct=pct; d.pctOf=dedOf; } else { delete d.pct; delete d.pctOf; } return d; };
+  if(dedEditId){ const d=S.customDeductions.find(function(x){ return x.id===dedEditId; }); if(d) fill(d); }
+  else S.customDeductions.push(fill({id:uid()}));
   saveState(); closeDedModal(); payDetailsKeepOpen=true; renderPayProjection(); toast('Deduction saved');
 }
 function deleteDedFromModal(){
@@ -9405,8 +9431,12 @@ function calcPayProjection(offsetFortnights){
   const totalGross=baseGross+blpGross+satGross+sunGross+phGross+phLabGross+phLabLeisGross+alWkndGross+excessGross+altLeisGross+altPaidGross+claimsGross+blpSatGross+blpSunGross+blpOrdGross;
 
   // ── PRE-TAX DEDUCTIONS — from customDeductions ──
-  const preDeds=(S.customDeductions||[]).filter(function(d){ return d.taxType==='pre'; });
-  const postDeds=(S.customDeductions||[]).filter(function(d){ return d.taxType==='post'; });
+  // Each deduction's amount for this fortnight (a % one from this fortnight's pay); kept on p.deds for the
+  // breakdown and Pay History
+  const oteForDeds=baseGross+satGross+sunGross+alWkndGross+phGross+phLabGross;
+  const deds=(S.customDeductions||[]).map(function(d){ return Object.assign({},d,{amount:dedAmountFor(d,oteForDeds,totalGross)}); });
+  const preDeds=deds.filter(function(d){ return d.taxType==='pre'; });
+  const postDeds=deds.filter(function(d){ return d.taxType==='post'; });
   const totalPreTax=preDeds.reduce(function(s,d){ return s+d.amount; },0);
   const totalPostTax=postDeds.reduce(function(s,d){ return s+d.amount; },0);
   const fleetPre=0;const salarySac=0;const volSuper=S.settings.voluntarySuper||200;const qri=totalPostTax;
@@ -9432,7 +9462,7 @@ function calcPayProjection(offsetFortnights){
   return {
     baseGross,missing,blpHrs,blpGross,blpSatHrs,blpSatGross,blpSunHrs,blpSunGross,blpOrdHrs,blpOrdGross,satHrs,satGross,sunHrs,sunGross,
     phHrs,phGross,phLabHrs,phLabGross,phLabLeisHrs,phLabLeisGross,alWkndHrs,alWkndGross,lslHrs,lslGross,alSatHrs,alSunHrs,alSatGross,alSunGross,totalGross,
-    cyc,excessHrs,excessGross,altLeisHrs,altLeisGross,altPaidHrs,altPaidGross,claimsGross,claimsN:fnClaims.length,claimLines,claimsPendingN,claimsPendingGross,claimsNoAmtN,calcV:PAY_CALC_V,
+    deds,cyc,excessHrs,excessGross,altLeisHrs,altLeisGross,altPaidHrs,altPaidGross,claimsGross,claimsN:fnClaims.length,claimLines,claimsPendingN,claimsPendingGross,claimsNoAmtN,calcV:PAY_CALC_V,
     fleetPre,salarySac,volSuper,qri,totalPreTax,
     fnTax,mediLevy,totalTax,
     sgSuper,oteGross,superRate,resc,totalSuper,
@@ -9477,7 +9507,7 @@ function saveActualPay(){
     fnStart:fnKey,fnEnd:fmtDate(p.fn.end),
     actualPay:val,
     projection:p,
-    customDeductions:[...(S.customDeductions||[])],
+    customDeductions:(p.deds||[...(S.customDeductions||[])]),
     savedAt:new Date().toISOString()
   };
   if(idx>-1) S.payHistory[idx]=record;
@@ -9502,7 +9532,7 @@ function autoSavePreviousFortnight(currentP){
     fnEnd:fmtDate(prevFn.end),
     actualPay:already?already.actualPay:null, // preserve any actual pay already entered
     projection:prevP,
-    customDeductions:[...(S.customDeductions||[])],
+    customDeductions:(prevP.deds||[...(S.customDeductions||[])]),
     savedAt:new Date().toISOString()
   };
   if(idx>-1) S.payHistory[idx]=prevRecord;
@@ -9586,12 +9616,12 @@ function renderPayProjection(){
 
   // Pre-tax deductions — inline editable
   // Custom deductions — pre-tax then post-tax
-  const preTaxDeds=(S.customDeductions||[]).filter(function(d){ return d.taxType==='pre'; });
-  const postTaxDeds=(S.customDeductions||[]).filter(function(d){ return d.taxType==='post'; });
+  const preTaxDeds=(p.deds||S.customDeductions||[]).filter(function(d){ return d.taxType==='pre'; });
+  const postTaxDeds=(p.deds||S.customDeductions||[]).filter(function(d){ return d.taxType==='post'; });
 
   function dedRow(d){
     return '<div data-dedid="'+d.id+'" onclick="openDedModal(this.getAttribute(\'data-dedid\'))" style="display:flex;align-items:center;justify-content:space-between;padding:12px 4px;border-bottom:1px solid var(--border);cursor:pointer;">'+
-      '<div style="flex:1;font-size:14px;">'+(d.name?escHtml(d.name):'<span style="color:var(--muted);">(no name)</span>')+' <span style="font-size:11px;color:var(--accent);">✏ edit</span></div>'+
+      '<div style="flex:1;font-size:14px;">'+(d.name?escHtml(d.name):'<span style="color:var(--muted);">(no name)</span>')+' <span style="font-size:11px;color:var(--accent);">✏ edit</span>'+(d.pct!=null?'<div style="font-size:11px;color:var(--muted);">'+escHtml(dedPctLabel(d))+'</div>':'')+'</div>'+
       '<div style="font-size:14px;font-weight:700;color:#ef4444;">-'+fmt$(+d.amount||0)+'</div>'+
     '</div>';
   }
@@ -10213,7 +10243,7 @@ function renderPayHistory(){
 
     if(ph.projection){
       const p=ph.projection;
-      const deds=ph.customDeductions||[];
+      const deds=(p&&p.deds)||ph.customDeductions||[];
       const preDeds=deds.filter(function(d){ return d.taxType==='pre'; });
       const postDeds=deds.filter(function(d){ return d.taxType==='post'; });
 
@@ -10797,6 +10827,9 @@ function showWhatsNew(){
 // SERVICE WORKER (offline)
 // ═══════════════════════════════════════════════════════════
 let deferredPrompt=null;
+// true = this release's new sw.js takes over quietly, with no "new version is ready — Refresh" banner (the app
+// already loads the newest code, network-first). Set it back to false for a release that should show the banner.
+const QUIET_UPDATE=true;
 function showUpdateBanner(){
   if(document.getElementById('update-banner')) return;
   const b=document.createElement('div');
@@ -10869,7 +10902,7 @@ if('serviceWorker' in navigator){
     setInterval(check,30*60*1000);
   }).catch(function(e){ console.warn('Offline support unavailable:',e); });
   // A release changes sw.js; when the new one takes over, offer a refresh (not on the very first install)
-  navigator.serviceWorker.addEventListener('controllerchange',function(){ if(hadController) showUpdateBanner(); });
+  navigator.serviceWorker.addEventListener('controllerchange',function(){ if(hadController&&!QUIET_UPDATE) showUpdateBanner(); });
 
   // Prompt user to install if not already installed
   window.addEventListener('beforeinstallprompt',e=>{
