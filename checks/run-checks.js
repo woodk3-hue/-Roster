@@ -1,7 +1,10 @@
 // Release checks for Shift Roster.
 // Loads the app in headless Chromium with fixed, made-up data and compares the important maths
 // (pay estimate, cycle hours, CBO count, leave hours, claim amounts, rule checks) with the answers
-// saved in checks/expected.json. Run before every release (see CLAUDE.md):
+// saved in checks/expected.json. Also checks the app's files (every local css/js file the page loads
+// exists and carries ?v=APP_VERSION; when checking the live copy, it matches test/ byte for byte) and
+// that the app still opens with no signal once the service worker has cached it.
+// Run before every release (see CLAUDE.md):
 //
 //   node checks/run-checks.js              check test/index.html (the copy you're about to release)
 //   node checks/run-checks.js index.html   check the live copy
@@ -17,7 +20,7 @@ const args=process.argv.slice(2);
 const UPDATE=args.includes('--update');
 const PAGE=args.find(a=>!a.startsWith('--'))||'test/index.html';
 const EXPECTED=path.join(__dirname,'expected.json');
-const TYPES={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png'};
+const TYPES={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.png':'image/png'};
 
 function serve(){
   return new Promise(res=>{
@@ -105,7 +108,45 @@ const SCENARIOS={
   })()`
 };
 
+// The app's files: what the page loads must exist and carry ?v=APP_VERSION (so a browser can't mix
+// releases), and a release must copy every file from test/ (manifest.json stays different)
+function checkFiles(){
+  const errs=[], dir=path.dirname(path.join(ROOT,PAGE)), html=fs.readFileSync(path.join(ROOT,PAGE),'utf8');
+  const ver=(html.match(/const APP_VERSION='([^']+)'/)||[])[1];
+  const local=[...html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="([^"]+\.(?:js|css)(?:\?[^"]*)?)"/g)].map(m=>m[1]).filter(u=>!/^(https?:)?\/\//.test(u));
+  for(const u of local){
+    const [f,q]=u.split('?');
+    if(f.startsWith('/')) errs.push(u+' starts with / (breaks the GitHub address under /-Roster/)');
+    if(!fs.existsSync(path.join(dir,f))) errs.push(u+' is missing');
+    if(q!=='v='+ver) errs.push(u+' should end ?v='+ver);
+  }
+  const sw=fs.readFileSync(path.join(dir,'sw.js'),'utf8'), core=((sw.match(/const CORE=\[([^\]]*)\]/)||[])[1]||'');
+  for(const u of local) if(core.indexOf("'./"+u.split('?')[0]+"'")<0) errs.push(u.split('?')[0]+' is not in sw.js CORE (needed offline)');
+  if(path.resolve(dir)===ROOT){
+    const T=path.join(ROOT,'test'), walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)).map(x=>e.name+'/'+x):[e.name]);
+    for(const f of walk(T)){ if(f==='manifest.json') continue;
+      const live=path.join(ROOT,f);
+      if(!fs.existsSync(live)) errs.push(f+' is in test/ but not copied to the live app');
+      else if(!fs.readFileSync(live).equals(fs.readFileSync(path.join(T,f)))) errs.push(f+' differs from test/'+f); }
+  }
+  return errs;
+}
+
+// No signal: load once with the service worker on, then reload offline; the app must open and be styled
+async function checkOffline(b,port){
+  const ctx=await b.newContext({timezoneId:'Australia/Brisbane'}), errs=[];
+  await ctx.route(/gstatic|firebase|cdnjs|jsdelivr|supabase|ko-fi|ntfy/,r=>r.abort());
+  const p=await ctx.newPage(); p.on('pageerror',e=>errs.push(e.message));
+  await p.goto('http://127.0.0.1:'+port+'/'+PAGE);
+  await p.evaluate(()=>navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(900);
+  await ctx.setOffline(true); await p.reload(); await p.waitForTimeout(900);
+  const ok=await p.evaluate(()=>!!document.querySelector('nav')&&document.styleSheets.length>0&&getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()!=='');
+  await ctx.close();
+  return ok?errs:errs.concat(['the app did not open styled with no signal']);
+}
+
 (async()=>{
+  const fileErrs=UPDATE?[]:checkFiles();
   const srv=await serve(), port=srv.address().port;
   const b=await chromium.launch();
   const ctx=await b.newContext({serviceWorkers:'block',timezoneId:'Australia/Brisbane'});
@@ -119,6 +160,7 @@ const SCENARIOS={
   await p.evaluate(SCENARIOS.setup); await p.reload(); await p.waitForTimeout(900);
   const got={};
   for(const k of Object.keys(SCENARIOS)){ if(k==='setup') continue; await p.evaluate(SCENARIOS.setup); got[k]=await p.evaluate(SCENARIOS[k]); }
+  const offlineErrs=UPDATE?[]:await checkOffline(b,port);
   await b.close(); srv.close();
 
   if(UPDATE){ fs.writeFileSync(EXPECTED,JSON.stringify(got,null,2)+'\n'); console.log('Saved the current answers to checks/expected.json'); process.exit(pageErrors.length?1:0); }
@@ -129,6 +171,8 @@ const SCENARIOS={
     if(JSON.stringify(a)!==JSON.stringify(b)){ fails++; console.log('✗ '+where+': expected '+JSON.stringify(a)+', got '+JSON.stringify(b)); }
   };
   for(const k of Object.keys(want)) cmp(want[k],got[k],k);
+  for(const e of fileErrs){ fails++; console.log('✗ files: '+e); }
+  for(const e of offlineErrs){ fails++; console.log('✗ no signal: '+e); }
   if(pageErrors.length){ fails++; console.log('✗ page errors: '+pageErrors.join(' | ')); }
   console.log(fails?('\n'+fails+' check(s) FAILED for '+PAGE):('✓ All release checks passed for '+PAGE+' ('+Object.keys(want).length+' groups)'));
   process.exit(fails?1:0);
