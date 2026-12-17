@@ -158,6 +158,29 @@ module.exports=async function(){
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
+  suite('Pay: a pre-tax deduction as a percentage');
+  s=await session();
+  try{
+    const p=await s.phone('Kim',{firebase:false});
+    const r=await p.evaluate(function(){
+      S.customDeductions=[]; saveState();
+      const before=calcPayProjection(0);
+      openDedModal(null,'pre'); document.getElementById('ded-name').value='Salary sacrifice (super)';
+      setDedKind('pct'); document.getElementById('ded-amount').value='5'; saveDedModal();
+      const d=S.customDeductions[0], after=calcPayProjection(0), ote=after.baseGross+after.satGross+after.sunGross+(after.alWkndGross||0)+after.phGross+after.phLabGross;
+      openDedModal(d.id); const reopened={kind:document.getElementById('ded-kind-pct').classList.contains('btn-accent'),val:document.getElementById('ded-amount').value}; closeDedModal();
+      setDedOf('gross'); 
+      renderPayProjection(); const shown=document.getElementById('pay-projection-card').innerText;
+      return {saved:d,amt:after.deds[0].amount,ote:ote,taxBefore:before.taxableIncome,taxAfter:after.taxableIncome,reopened:reopened,shown:shown};
+    });
+    check('a deduction can be saved as a % (of ordinary time earnings)',r.saved.pct===5&&r.saved.pctOf==='ote',r.saved);
+    check('its amount is that % of this fortnight\'s ordinary time earnings',Math.abs(r.amt-Math.round(r.ote*5)/100)<0.011,{amt:r.amt,ote:r.ote});
+    check('it lowers the taxable income by that amount (pre-tax)',Math.abs((r.taxBefore-r.taxAfter)-r.amt)<0.011,r);
+    check('editing it opens on % with 5 filled in',r.reopened.kind&&r.reopened.val==='5',r.reopened);
+    check('the pay breakdown says "5% of ordinary time earnings"',/5% of ordinary time earnings/.test(r.shown));
+    check('no page errors',!s.errors.length,s.errors);
+  }finally{ await s.close(); }
+
   suite('Swaps: Copy email in the swap\'s own card');
   s=await session();
   try{
