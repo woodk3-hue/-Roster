@@ -13,11 +13,16 @@ https://woodk3-hue.github.io/-Roster/ . Real people use the root copy every day.
   device backup, offline cache and Family Sync area (`roster/TEST-<PIN>`) separate from the real
   app, skips usage check-ins and shows a red TEST VERSION label. Keep it that way: never add
   code that only works in one copy.
-- **Release** (only when the owner says the test version works): copy `test/index.html` →
-  `index.html` and `test/sw.js` → `sw.js` byte for byte. Bump the cache number in `sw.js`
-  (`PREFIX+'3'` → `'4'`, …) when cached files change. `test/manifest.json` stays different
-  (test name).
-- With each release, set `APP_VERSION` (the release date) and the `WHATS_NEW` list in `index.html` to
+- **Release** (only when the owner says the test version works): copy **every file in `test/`**
+  to the same place at the root, byte for byte: today `test/index.html`, `test/sw.js` and
+  `test/css/app.css` (the app is being split into files; the file list grows). Only
+  `test/manifest.json` stays different (test name). Bump the cache number in `sw.js`
+  (`PREFIX+'3'` → `'4'`, …) when cached files change.
+- **Split files** (`css/`, later `js/`): load them with relative paths (`css/app.css`, never `/css/…`)
+  and `?v=<APP_VERSION>`, list them in `CORE` in `sw.js`, and use plain `<script src>` (no modules: the
+  `onclick=` handlers need globals). The release checks enforce the paths, `?v=`, `CORE`, the copy to
+  root (when run on `index.html`) and that the app opens with no signal.
+- With each release, set `APP_VERSION` (the release date), the `?v=` on every split file to match, and the `WHATS_NEW` list in `index.html` to
   what changed, in plain words. Users see an "update ready — Refresh" banner (the new `sw.js` triggers
   it) and then the What's new card once.
 - Validate before pushing: `node --check sw.js`, load the page in headless Chromium
