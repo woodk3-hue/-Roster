@@ -24,7 +24,8 @@ https://woodk3-hue.github.io/-Roster/ . Real people use the root copy every day.
   root (when run on `index.html`) and that the app opens with no signal.
 - With each release, set `APP_VERSION` (the release date), the `?v=` on every split file to match, and the `WHATS_NEW` list in `index.html` to
   what changed, in plain words. Users see an "update ready — Refresh" banner (the new `sw.js` triggers
-  it) and then the What's new card once.
+  it) and then the What's new card once. For a release without the banner, set `QUIET_UPDATE=true` in
+  `index.html` (set it back to `false` for the next release that should show it).
 - Validate before pushing: `node --check sw.js`, load the page in headless Chromium
   (`/opt/pw-browsers/chromium`) and check there are no page errors.
 - **Run the automatic tests** before every release and after any change:
