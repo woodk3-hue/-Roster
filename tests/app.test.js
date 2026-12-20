@@ -178,6 +178,14 @@ module.exports=async function(){
     check('it lowers the taxable income by that amount (pre-tax)',Math.abs((r.taxBefore-r.taxAfter)-r.amt)<0.011,r);
     check('editing it opens on % with 5 filled in',r.reopened.kind&&r.reopened.val==='5',r.reopened);
     check('the pay breakdown says "5% of ordinary time earnings"',/5% of ordinary time earnings/.test(r.shown));
+    const q=await p.evaluate(function(){
+      const out={};
+      [['5','post'],['5','pre'],['7','pre']].forEach(function(x){ openDedModal(null,'pre'); toggleQsuper(); document.getElementById('ded-qs-rate').value=x[0]; applyQsuper(x[1]);
+        out[x[0]+x[1]]={name:document.getElementById('ded-name').value,val:document.getElementById('ded-amount').value,type:dedType,kind:dedKind,of:dedOf}; closeDedModal(); });
+      return out; });
+    check('QSuper shortcut: 5% after tax fills "QSuper (member)" 5% of OTE, after tax',q['5post'].name==='QSuper (member)'&&q['5post'].val==='5'&&q['5post'].type==='post'&&q['5post'].kind==='pct'&&q['5post'].of==='ote',q['5post']);
+    check('…5% salary sacrificed becomes QSuper\'s 5.88% before tax',q['5pre'].val==='5.88'&&q['5pre'].type==='pre',q['5pre']);
+    check('…and a higher rate works too (7% → 8.24% before tax)',q['7pre'].val==='8.24',q['7pre']);
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 

@@ -1285,6 +1285,17 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
     <div class="modal-handle"></div>
     <div class="modal-title" id="ded-modal-title" style="margin-bottom:6px;">Add deduction</div>
     <div id="ded-modal-hint" style="font-size:12px;color:var(--muted);margin-bottom:14px;"></div>
+    <button type="button" class="btn btn-sm" id="ded-qsuper-btn" style="width:100%;margin-bottom:10px;padding:10px;" onclick="toggleQsuper()">🏦 QSuper member contribution</button>
+    <div id="ded-qsuper" style="display:none;margin:-4px 0 14px;padding:10px 12px;border-radius:10px;border:1px solid var(--accent);background:rgba(245,158,11,.08);">
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px;">Your contribution rate
+        <input type="number" class="form-input" id="ded-qs-rate" value="5" min="1" max="20" step="0.5" inputmode="decimal" style="width:80px;padding:6px 8px;" oninput="qsuperPreview()"> %</div>
+      <div style="font-size:11px;color:var(--muted);margin:6px 0 8px;">Usually 5%. You can choose more, e.g. 7%. How does it come out of your pay?</div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-sm" style="flex:1;" onclick="applyQsuper('post')">After tax<br><span style="font-size:10px;font-weight:400;">(standard)</span></button>
+        <button type="button" class="btn btn-sm" style="flex:1;" onclick="applyQsuper('pre')">Before tax<br><span style="font-size:10px;font-weight:400;">(salary sacrifice)</span></button>
+      </div>
+      <div id="ded-qs-note" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
+    </div>
     <div class="form-group">
       <label class="form-label">What is it?</label>
       <input type="text" class="form-input" id="ded-name" list="ded-names" placeholder="e.g. Union fees" autocomplete="off">
@@ -9196,6 +9207,21 @@ function setDedKind(k){ dedKind=k==='pct'?'pct':'amt';
   const o=document.getElementById('ded-pct-of'); if(o) o.style.display=dedKind==='pct'?'':'none'; }
 function setDedOf(o){ dedOf=o==='gross'?'gross':'ote'; ['ote','gross'].forEach(function(x){ const b=document.getElementById('ded-of-'+x); if(b) b.classList.toggle('btn-accent',x===dedOf); }); }
 function dedAmountFor(d,ote,gross){ return d&&d.pct!=null?Math.round((d.pctOf==='gross'?gross:ote)*(+d.pct)/100*100)/100:(+d.amount||0); }
+// QSuper member contribution: a % of ordinary time earnings. Salary sacrificed (before tax) QSuper uses an
+// adjusted rate so the same amount reaches your account after the 15% contributions tax: rate ÷ 0.85 (5% → 5.88%)
+function qsuperSacRate(r){ return Math.round(r/0.85*100)/100; }
+function toggleQsuper(){ const b=document.getElementById('ded-qsuper'); if(!b) return; b.style.display=b.style.display==='none'?'':'none'; qsuperPreview(); }
+function qsuperPreview(){ const r=parseFloat((document.getElementById('ded-qs-rate')||{}).value)||0, n=document.getElementById('ded-qs-note');
+  if(n) n.textContent=r>0?'After tax: '+r+'% · Before tax: '+qsuperSacRate(r)+'% (QSuper\'s adjusted rate), of ordinary time earnings.':'Enter your rate, e.g. 5.'; }
+function applyQsuper(how){
+  const r=parseFloat(document.getElementById('ded-qs-rate').value)||0;
+  if(!(r>0&&r<=20)){ toast('Enter a rate between 1 and 20%'); return; }
+  document.getElementById('ded-name').value=how==='pre'?'QSuper (salary sacrifice)':'QSuper (member)';
+  setDedKind('pct'); setDedOf('ote'); setDedType(how);
+  document.getElementById('ded-amount').value=String(how==='pre'?qsuperSacRate(r):r);
+  document.getElementById('ded-qsuper').style.display='none';
+  toast('Filled in: '+(how==='pre'?qsuperSacRate(r)+'% before tax':r+'% after tax')+'. Check it matches your payslip, then Save');
+}
 function dedPctLabel(d){ return d&&d.pct!=null?(+d.pct)+'% of '+(d.pctOf==='gross'?'gross pay':'ordinary time earnings'):''; }
 function setDedType(t){ dedType=t; ['pre','post'].forEach(function(k){ const b=document.getElementById('ded-type-'+k); if(b) b.classList.toggle('btn-accent',k===t); }); }
 function openDedModal(id,taxType){
@@ -9207,6 +9233,7 @@ function openDedModal(id,taxType){
   document.getElementById('ded-name').value=d?d.name:'';
   document.getElementById('ded-amount').value=d?(d.pct!=null?String(+d.pct):(d.amount?(+d.amount).toFixed(2):'')):'';
   setDedKind(d&&d.pct!=null?'pct':'amt'); setDedOf(d&&d.pctOf==='gross'?'gross':'ote');
+  { const q=document.getElementById('ded-qsuper'); if(q) q.style.display='none'; }
   setDedType(d?d.taxType:(taxType||'pre'));
   document.getElementById('ded-delete').style.display=d?'':'none';
   const names={'Union fees':1,'Salary sacrifice (super)':1,'Health insurance':1,'Child support':1,'Social club':1};
