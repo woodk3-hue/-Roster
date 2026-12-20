@@ -1285,7 +1285,7 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
     <div class="modal-handle"></div>
     <div class="modal-title" id="ded-modal-title" style="margin-bottom:6px;">Add deduction</div>
     <div id="ded-modal-hint" style="font-size:12px;color:var(--muted);margin-bottom:14px;"></div>
-    <button type="button" class="btn btn-sm" id="ded-qsuper-btn" style="width:100%;margin-bottom:10px;padding:10px;" onclick="toggleQsuper()">🏦 QSuper member contribution</button>
+    <button type="button" class="btn btn-sm" id="ded-qsuper-btn" style="width:100%;margin-bottom:10px;padding:10px;" onclick="toggleQsuper()">🏦 QSuper member contribution <span style="display:inline-block;font-size:9px;font-weight:800;letter-spacing:.06em;padding:1px 6px;border-radius:6px;border:1px solid #f59e0b;color:#f59e0b;vertical-align:1px;">TRIAL</span></button>
     <div id="ded-qsuper" style="display:none;margin:-4px 0 14px;padding:10px 12px;border-radius:10px;border:1px solid var(--accent);background:rgba(245,158,11,.08);">
       <div style="display:flex;align-items:center;gap:8px;font-size:13px;">Your contribution rate
         <input type="number" class="form-input" id="ded-qs-rate" value="5" min="1" max="20" step="0.5" inputmode="decimal" style="width:80px;padding:6px 8px;" oninput="qsuperPreview()"> %</div>
@@ -1295,6 +1295,7 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
         <button type="button" class="btn btn-sm" style="flex:1;" onclick="applyQsuper('pre')">Before tax<br><span style="font-size:10px;font-weight:400;">(salary sacrifice)</span></button>
       </div>
       <div id="ded-qs-note" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
+      <div style="font-size:11px;line-height:1.45;color:var(--muted);margin-top:8px;"><span style="display:inline-block;font-size:9px;font-weight:800;letter-spacing:.06em;padding:1px 6px;border-radius:6px;border:1px solid #f59e0b;color:#f59e0b;vertical-align:1px;">TRIAL</span> New and still being checked. Compare it with your payslip. Something not right? <a href="#" style="color:var(--accent);font-weight:700;" onclick="closeDedModal();openFeedback();return false;">Let me know</a> and I'll fix it.</div>
     </div>
     <div class="form-group">
       <label class="form-label">What is it?</label>
@@ -1314,6 +1315,7 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
           <button type="button" class="btn btn-sm" id="ded-of-ote" style="flex:1;" onclick="setDedOf('ote')">Ordinary time earnings</button>
           <button type="button" class="btn btn-sm" id="ded-of-gross" style="flex:1;" onclick="setDedOf('gross')">Gross pay</button>
         </div>
+        <div style="font-size:11px;line-height:1.45;color:var(--muted);margin-top:8px;"><span style="display:inline-block;font-size:9px;font-weight:800;letter-spacing:.06em;padding:1px 6px;border-radius:6px;border:1px solid #f59e0b;color:#f59e0b;vertical-align:1px;">TRIAL</span> Percentage deductions are new and still being checked. Compare the amount with your payslip. Something not right? <a href="#" style="color:var(--accent);font-weight:700;" onclick="closeDedModal();openFeedback();return false;">Let me know</a> and I'll fix it.</div>
         <div style="font-size:11px;color:var(--muted);margin-top:4px;">Ordinary time earnings: your guaranteed hours plus weekend and public holiday penalties, the same pay your employer super is worked out on. Gross pay: everything, including BLP/SLP worked, excess time and claims.</div>
       </div>
     </div>
@@ -9648,7 +9650,7 @@ function renderPayProjection(){
 
   function dedRow(d){
     return '<div data-dedid="'+d.id+'" onclick="openDedModal(this.getAttribute(\'data-dedid\'))" style="display:flex;align-items:center;justify-content:space-between;padding:12px 4px;border-bottom:1px solid var(--border);cursor:pointer;">'+
-      '<div style="flex:1;font-size:14px;">'+(d.name?escHtml(d.name):'<span style="color:var(--muted);">(no name)</span>')+' <span style="font-size:11px;color:var(--accent);">✏ edit</span>'+(d.pct!=null?'<div style="font-size:11px;color:var(--muted);">'+escHtml(dedPctLabel(d))+'</div>':'')+'</div>'+
+      '<div style="flex:1;font-size:14px;">'+(d.name?escHtml(d.name):'<span style="color:var(--muted);">(no name)</span>')+' <span style="font-size:11px;color:var(--accent);">✏ edit</span>'+(d.pct!=null?'<div style="font-size:11px;color:var(--muted);">'+escHtml(dedPctLabel(d))+' <span style="display:inline-block;font-size:9px;font-weight:800;letter-spacing:.06em;padding:1px 6px;border-radius:6px;border:1px solid #f59e0b;color:#f59e0b;vertical-align:1px;">TRIAL</span></div>':'')+'</div>'+
       '<div style="font-size:14px;font-weight:700;color:#ef4444;">-'+fmt$(+d.amount||0)+'</div>'+
     '</div>';
   }

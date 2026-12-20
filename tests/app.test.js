@@ -177,7 +177,7 @@ module.exports=async function(){
     check('its amount is that % of this fortnight\'s ordinary time earnings',Math.abs(r.amt-Math.round(r.ote*5)/100)<0.011,{amt:r.amt,ote:r.ote});
     check('it lowers the taxable income by that amount (pre-tax)',Math.abs((r.taxBefore-r.taxAfter)-r.amt)<0.011,r);
     check('editing it opens on % with 5 filled in',r.reopened.kind&&r.reopened.val==='5',r.reopened);
-    check('the pay breakdown says "5% of ordinary time earnings"',/5% of ordinary time earnings/.test(r.shown));
+    check('the pay breakdown says "5% of ordinary time earnings" with a TRIAL badge',/5% of ordinary time earnings TRIAL/.test(r.shown),r.shown.slice(0,0));
     const q=await p.evaluate(function(){
       const out={};
       [['5','post'],['5','pre'],['7','pre']].forEach(function(x){ openDedModal(null,'pre'); toggleQsuper(); document.getElementById('ded-qs-rate').value=x[0]; applyQsuper(x[1]);
