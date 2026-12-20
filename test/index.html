@@ -102,7 +102,7 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
 <!-- Firebase -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<link rel="stylesheet" href="css/app.css?v=2026-12-16">
+<link rel="stylesheet" href="css/app.css?v=2026-12-20">
 
 </head>
 <body>
@@ -10771,11 +10771,11 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown after an update until dismissed (✕ or Got it). Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-12-16';
-const WHATS_NEW_TITLE='📋 Swap emails are easier to find';
+const APP_VERSION='2026-12-20';
+const WHATS_NEW_TITLE='🏦 Super deductions as a percentage (trial)';
 const WHATS_NEW=[
-  '📋 The Copy email button is now on the Swaps page, in each swapped week (Shift Finder and Swap History), with when to send it. Tap Sent once you\'ve emailed it. It\'s also bigger on the Dashboard.',
-  '✉ Swap emails now always say the week commencing (or the date for a day swap), e.g. "Could I please request a link swap between myself and … for the week commencing Monday 28/12/26."'
+  '🏦 New: a deduction can now be a percentage of your pay. In Pay → Details → + Add Pre-Tax Deduction (or ✏ edit), tap %, type it, and choose Ordinary time earnings (what super is worked out on) or Gross pay. The pop-up shows what it comes to this fortnight.',
+  '🏦 QSuper shortcut: tap QSuper member contribution, enter your rate (usually 5%, higher works too) and choose after tax (standard) or before tax (salary sacrifice, QSuper\'s adjusted rate, e.g. 5% becomes 5.88%).'
 ];
 // ═══════════════════════════════════════════════════════════
 // TIME BOXES ON A MAC (Safari): its time fields often don't take a typed time until every part (and
@@ -10836,7 +10836,7 @@ applyOwnerNoteHidden();
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='';
+const WHATS_NEW_ATTENTION='This is a trial. Compare it with your payslip, and if anything looks wrong, please let me know through Help so I can fix it.';
 function dismissWhatsNew(){
   try{ localStorage.setItem('app_version_seen',APP_VERSION); }catch(e){}
   const el=document.getElementById('whats-new'); if(el) el.innerHTML='';
@@ -10869,7 +10869,7 @@ function showWhatsNew(){
 let deferredPrompt=null;
 // true = this release's new sw.js takes over quietly, with no "new version is ready — Refresh" banner (the app
 // already loads the newest code, network-first). Set it back to false for a release that should show the banner.
-const QUIET_UPDATE=true;
+const QUIET_UPDATE=false;
 function showUpdateBanner(){
   if(document.getElementById('update-banner')) return;
   const b=document.createElement('div');
