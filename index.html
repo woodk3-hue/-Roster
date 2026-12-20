@@ -102,7 +102,7 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
 <!-- Firebase -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<link rel="stylesheet" href="css/app.css?v=2026-12-16">
+<link rel="stylesheet" href="css/app.css?v=2026-12-20">
 
 </head>
 <body>
@@ -1285,6 +1285,18 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
     <div class="modal-handle"></div>
     <div class="modal-title" id="ded-modal-title" style="margin-bottom:6px;">Add deduction</div>
     <div id="ded-modal-hint" style="font-size:12px;color:var(--muted);margin-bottom:14px;"></div>
+    <button type="button" class="btn btn-sm" id="ded-qsuper-btn" style="width:100%;margin-bottom:10px;padding:10px;" onclick="toggleQsuper()">🏦 QSuper member contribution <span style="display:inline-block;font-size:9px;font-weight:800;letter-spacing:.06em;padding:1px 6px;border-radius:6px;border:1px solid #f59e0b;color:#f59e0b;vertical-align:1px;">TRIAL</span></button>
+    <div id="ded-qsuper" style="display:none;margin:-4px 0 14px;padding:10px 12px;border-radius:10px;border:1px solid var(--accent);background:rgba(245,158,11,.08);">
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px;">Your contribution rate
+        <input type="number" class="form-input" id="ded-qs-rate" value="5" min="1" max="20" step="0.5" inputmode="decimal" style="width:80px;padding:6px 8px;" oninput="qsuperPreview()"> %</div>
+      <div style="font-size:11px;color:var(--muted);margin:6px 0 8px;">Usually 5%. You can choose more, e.g. 7%. How does it come out of your pay?</div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-sm" style="flex:1;" onclick="applyQsuper('post')">After tax<br><span style="font-size:10px;font-weight:400;">(standard)</span></button>
+        <button type="button" class="btn btn-sm" style="flex:1;" onclick="applyQsuper('pre')">Before tax<br><span style="font-size:10px;font-weight:400;">(salary sacrifice)</span></button>
+      </div>
+      <div id="ded-qs-note" style="font-size:11px;color:var(--muted);margin-top:6px;"></div>
+      <div style="font-size:11px;line-height:1.45;color:var(--muted);margin-top:8px;"><span style="display:inline-block;font-size:9px;font-weight:800;letter-spacing:.06em;padding:1px 6px;border-radius:6px;border:1px solid #f59e0b;color:#f59e0b;vertical-align:1px;">TRIAL</span> New and still being checked. Compare it with your payslip. Something not right? <a href="#" style="color:var(--accent);font-weight:700;" onclick="closeDedModal();openFeedback();return false;">Let me know</a> and I'll fix it.</div>
+    </div>
     <div class="form-group">
       <label class="form-label">What is it?</label>
       <input type="text" class="form-input" id="ded-name" list="ded-names" placeholder="e.g. Union fees" autocomplete="off">
@@ -1296,13 +1308,15 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
         <button type="button" class="btn btn-sm" id="ded-kind-amt" style="padding:4px 12px;" onclick="setDedKind('amt')">$</button>
         <button type="button" class="btn btn-sm" id="ded-kind-pct" style="padding:4px 12px;" onclick="setDedKind('pct')">%</button>
       </div>
-      <input type="number" class="form-input" id="ded-amount" step="0.01" min="0" inputmode="decimal" placeholder="0.00" style="font-size:20px;font-weight:700;">
+      <input type="number" class="form-input" id="ded-amount" step="0.01" min="0" inputmode="decimal" placeholder="0.00" style="font-size:20px;font-weight:700;" oninput="dedPctPreview()">
+      <div id="ded-pct-amt" style="display:none;font-size:13px;font-weight:700;color:var(--accent);margin-top:6px;"></div>
       <div id="ded-pct-of" style="display:none;margin-top:8px;">
         <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Percentage of</div>
         <div style="display:flex;gap:8px;">
           <button type="button" class="btn btn-sm" id="ded-of-ote" style="flex:1;" onclick="setDedOf('ote')">Ordinary time earnings</button>
           <button type="button" class="btn btn-sm" id="ded-of-gross" style="flex:1;" onclick="setDedOf('gross')">Gross pay</button>
         </div>
+        <div style="font-size:11px;line-height:1.45;color:var(--muted);margin-top:8px;"><span style="display:inline-block;font-size:9px;font-weight:800;letter-spacing:.06em;padding:1px 6px;border-radius:6px;border:1px solid #f59e0b;color:#f59e0b;vertical-align:1px;">TRIAL</span> Percentage deductions are new and still being checked. Compare the amount with your payslip. Something not right? <a href="#" style="color:var(--accent);font-weight:700;" onclick="closeDedModal();openFeedback();return false;">Let me know</a> and I'll fix it.</div>
         <div style="font-size:11px;color:var(--muted);margin-top:4px;">Ordinary time earnings: your guaranteed hours plus weekend and public holiday penalties, the same pay your employer super is worked out on. Gross pay: everything, including BLP/SLP worked, excess time and claims.</div>
       </div>
     </div>
@@ -9193,9 +9207,34 @@ function setDedKind(k){ dedKind=k==='pct'?'pct':'amt';
   ['amt','pct'].forEach(function(x){ const b=document.getElementById('ded-kind-'+x); if(b) b.classList.toggle('btn-accent',x===dedKind); });
   const l=document.getElementById('ded-amount-label'); if(l) l.textContent=dedKind==='pct'?'Percentage each pay (%)':'Amount each pay ($)';
   const a=document.getElementById('ded-amount'); if(a){ a.placeholder=dedKind==='pct'?'e.g. 5':'0.00'; a.step=dedKind==='pct'?'0.1':'0.01'; }
-  const o=document.getElementById('ded-pct-of'); if(o) o.style.display=dedKind==='pct'?'':'none'; }
-function setDedOf(o){ dedOf=o==='gross'?'gross':'ote'; ['ote','gross'].forEach(function(x){ const b=document.getElementById('ded-of-'+x); if(b) b.classList.toggle('btn-accent',x===dedOf); }); }
+  const o=document.getElementById('ded-pct-of'); if(o) o.style.display=dedKind==='pct'?'':'none'; dedPctPreview(); }
+function setDedOf(o){ dedOf=o==='gross'?'gross':'ote'; ['ote','gross'].forEach(function(x){ const b=document.getElementById('ded-of-'+x); if(b) b.classList.toggle('btn-accent',x===dedOf); }); dedPctPreview(); }
+// With %, show what it comes to in this fortnight's pay estimate (it changes with your pay each fortnight)
+function dedPctPreview(){
+  const el=document.getElementById('ded-pct-amt'); if(!el) return;
+  const v=parseFloat((document.getElementById('ded-amount')||{}).value)||0;
+  if(dedKind!=='pct'||!(v>0)){ el.style.display='none'; return; }
+  let amt=null; try{ const p=calcPayProjection(0), ote=p.baseGross+p.satGross+p.sunGross+(p.alWkndGross||0)+p.phGross+p.phLabGross;
+    amt=dedAmountFor({pct:v,pctOf:dedOf},ote,p.totalGross); }catch(e){}
+  el.textContent=amt!=null?'≈ '+fmt$(amt)+' this fortnight (changes with your pay)':'';
+  el.style.display=amt!=null?'':'none';
+}
 function dedAmountFor(d,ote,gross){ return d&&d.pct!=null?Math.round((d.pctOf==='gross'?gross:ote)*(+d.pct)/100*100)/100:(+d.amount||0); }
+// QSuper member contribution: a % of ordinary time earnings. Salary sacrificed (before tax) QSuper uses an
+// adjusted rate so the same amount reaches your account after the 15% contributions tax: rate ÷ 0.85 (5% → 5.88%)
+function qsuperSacRate(r){ return Math.round(r/0.85*100)/100; }
+function toggleQsuper(){ const b=document.getElementById('ded-qsuper'); if(!b) return; b.style.display=b.style.display==='none'?'':'none'; qsuperPreview(); }
+function qsuperPreview(){ const r=parseFloat((document.getElementById('ded-qs-rate')||{}).value)||0, n=document.getElementById('ded-qs-note');
+  if(n) n.textContent=r>0?'After tax: '+r+'% · Before tax: '+qsuperSacRate(r)+'% (QSuper\'s adjusted rate), of ordinary time earnings.':'Enter your rate, e.g. 5.'; }
+function applyQsuper(how){
+  const r=parseFloat(document.getElementById('ded-qs-rate').value)||0;
+  if(!(r>0&&r<=20)){ toast('Enter a rate between 1 and 20%'); return; }
+  document.getElementById('ded-name').value=how==='pre'?'QSuper (salary sacrifice)':'QSuper (member)';
+  setDedKind('pct'); setDedOf('ote'); setDedType(how);
+  document.getElementById('ded-amount').value=String(how==='pre'?qsuperSacRate(r):r); dedPctPreview();
+  document.getElementById('ded-qsuper').style.display='none';
+  toast('Filled in: '+(how==='pre'?qsuperSacRate(r)+'% before tax':r+'% after tax')+'. Check it matches your payslip, then Save');
+}
 function dedPctLabel(d){ return d&&d.pct!=null?(+d.pct)+'% of '+(d.pctOf==='gross'?'gross pay':'ordinary time earnings'):''; }
 function setDedType(t){ dedType=t; ['pre','post'].forEach(function(k){ const b=document.getElementById('ded-type-'+k); if(b) b.classList.toggle('btn-accent',k===t); }); }
 function openDedModal(id,taxType){
@@ -9207,6 +9246,7 @@ function openDedModal(id,taxType){
   document.getElementById('ded-name').value=d?d.name:'';
   document.getElementById('ded-amount').value=d?(d.pct!=null?String(+d.pct):(d.amount?(+d.amount).toFixed(2):'')):'';
   setDedKind(d&&d.pct!=null?'pct':'amt'); setDedOf(d&&d.pctOf==='gross'?'gross':'ote');
+  { const q=document.getElementById('ded-qsuper'); if(q) q.style.display='none'; }
   setDedType(d?d.taxType:(taxType||'pre'));
   document.getElementById('ded-delete').style.display=d?'':'none';
   const names={'Union fees':1,'Salary sacrifice (super)':1,'Health insurance':1,'Child support':1,'Social club':1};
@@ -9621,7 +9661,7 @@ function renderPayProjection(){
 
   function dedRow(d){
     return '<div data-dedid="'+d.id+'" onclick="openDedModal(this.getAttribute(\'data-dedid\'))" style="display:flex;align-items:center;justify-content:space-between;padding:12px 4px;border-bottom:1px solid var(--border);cursor:pointer;">'+
-      '<div style="flex:1;font-size:14px;">'+(d.name?escHtml(d.name):'<span style="color:var(--muted);">(no name)</span>')+' <span style="font-size:11px;color:var(--accent);">✏ edit</span>'+(d.pct!=null?'<div style="font-size:11px;color:var(--muted);">'+escHtml(dedPctLabel(d))+'</div>':'')+'</div>'+
+      '<div style="flex:1;font-size:14px;">'+(d.name?escHtml(d.name):'<span style="color:var(--muted);">(no name)</span>')+' <span style="font-size:11px;color:var(--accent);">✏ edit</span>'+(d.pct!=null?'<div style="font-size:11px;color:var(--muted);">'+escHtml(dedPctLabel(d))+' <span style="display:inline-block;font-size:9px;font-weight:800;letter-spacing:.06em;padding:1px 6px;border-radius:6px;border:1px solid #f59e0b;color:#f59e0b;vertical-align:1px;">TRIAL</span></div>':'')+'</div>'+
       '<div style="font-size:14px;font-weight:700;color:#ef4444;">-'+fmt$(+d.amount||0)+'</div>'+
     '</div>';
   }
@@ -10731,11 +10771,11 @@ function toast(msg){
 // ═══════════════════════════════════════════════════════════
 // WHAT'S NEW — shown after an update until dismissed (✕ or Got it). Update APP_VERSION and the list with each release.
 // ═══════════════════════════════════════════════════════════
-const APP_VERSION='2026-12-16';
-const WHATS_NEW_TITLE='📋 Swap emails are easier to find';
+const APP_VERSION='2026-12-20';
+const WHATS_NEW_TITLE='🏦 Super deductions as a percentage (trial)';
 const WHATS_NEW=[
-  '📋 The Copy email button is now on the Swaps page, in each swapped week (Shift Finder and Swap History), with when to send it. Tap Sent once you\'ve emailed it. It\'s also bigger on the Dashboard.',
-  '✉ Swap emails now always say the week commencing (or the date for a day swap), e.g. "Could I please request a link swap between myself and … for the week commencing Monday 28/12/26."'
+  '🏦 New: a deduction can now be a percentage of your pay. In Pay → Details → + Add Pre-Tax Deduction (or ✏ edit), tap %, type it, and choose Ordinary time earnings (what super is worked out on) or Gross pay. The pop-up shows what it comes to this fortnight.',
+  '🏦 QSuper shortcut: tap QSuper member contribution, enter your rate (usually 5%, higher works too) and choose after tax (standard) or before tax (salary sacrifice, QSuper\'s adjusted rate, e.g. 5% becomes 5.88%).'
 ];
 // ═══════════════════════════════════════════════════════════
 // TIME BOXES ON A MAC (Safari): its time fields often don't take a typed time until every part (and
@@ -10796,7 +10836,7 @@ applyOwnerNoteHidden();
 // Optional note at the top of the What's new card for this update ('' = none)
 const WHATS_NEW_NOTE='';
 // Optional attention line at the very top of the What's new card ('' = none)
-const WHATS_NEW_ATTENTION='';
+const WHATS_NEW_ATTENTION='This is a trial. Compare it with your payslip, and if anything looks wrong, please let me know through Help so I can fix it.';
 function dismissWhatsNew(){
   try{ localStorage.setItem('app_version_seen',APP_VERSION); }catch(e){}
   const el=document.getElementById('whats-new'); if(el) el.innerHTML='';
@@ -10829,7 +10869,7 @@ function showWhatsNew(){
 let deferredPrompt=null;
 // true = this release's new sw.js takes over quietly, with no "new version is ready — Refresh" banner (the app
 // already loads the newest code, network-first). Set it back to false for a release that should show the banner.
-const QUIET_UPDATE=true;
+const QUIET_UPDATE=false;
 function showUpdateBanner(){
   if(document.getElementById('update-banner')) return;
   const b=document.createElement('div');
