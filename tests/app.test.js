@@ -3,6 +3,7 @@
 'use strict';
 const {suite,check,session,wait,waitFor}=require('./lib');
 
+const fmtMoney=function(n){ return '$'+n.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2}); };
 module.exports=async function(){
   suite('Pay: Pay History and Guaranteed Hours');
   let s=await session();
@@ -166,16 +167,17 @@ module.exports=async function(){
       S.customDeductions=[]; saveState();
       const before=calcPayProjection(0);
       openDedModal(null,'pre'); document.getElementById('ded-name').value='Salary sacrifice (super)';
-      setDedKind('pct'); document.getElementById('ded-amount').value='5'; saveDedModal();
+      setDedKind('pct'); document.getElementById('ded-amount').value='5'; dedPctPreview(); window.__prev=document.getElementById('ded-pct-amt').textContent; saveDedModal();
       const d=S.customDeductions[0], after=calcPayProjection(0), ote=after.baseGross+after.satGross+after.sunGross+(after.alWkndGross||0)+after.phGross+after.phLabGross;
       openDedModal(d.id); const reopened={kind:document.getElementById('ded-kind-pct').classList.contains('btn-accent'),val:document.getElementById('ded-amount').value}; closeDedModal();
       setDedOf('gross'); 
       renderPayProjection(); const shown=document.getElementById('pay-projection-card').innerText;
-      return {saved:d,amt:after.deds[0].amount,ote:ote,taxBefore:before.taxableIncome,taxAfter:after.taxableIncome,reopened:reopened,shown:shown};
+      return {preview:window.__prev,saved:d,amt:after.deds[0].amount,ote:ote,taxBefore:before.taxableIncome,taxAfter:after.taxableIncome,reopened:reopened,shown:shown};
     });
     check('a deduction can be saved as a % (of ordinary time earnings)',r.saved.pct===5&&r.saved.pctOf==='ote',r.saved);
     check('its amount is that % of this fortnight\'s ordinary time earnings',Math.abs(r.amt-Math.round(r.ote*5)/100)<0.011,{amt:r.amt,ote:r.ote});
     check('it lowers the taxable income by that amount (pre-tax)',Math.abs((r.taxBefore-r.taxAfter)-r.amt)<0.011,r);
+    check('while typing the %, the pop-up shows the $ it comes to this fortnight',r.preview.indexOf(fmtMoney(r.amt))>-1&&/this fortnight/.test(r.preview),{preview:r.preview,amt:r.amt});
     check('editing it opens on % with 5 filled in',r.reopened.kind&&r.reopened.val==='5',r.reopened);
     check('the pay breakdown says "5% of ordinary time earnings" with a TRIAL badge',/5% of ordinary time earnings TRIAL/.test(r.shown),r.shown.slice(0,0));
     const q=await p.evaluate(function(){

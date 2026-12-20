@@ -1308,7 +1308,8 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
         <button type="button" class="btn btn-sm" id="ded-kind-amt" style="padding:4px 12px;" onclick="setDedKind('amt')">$</button>
         <button type="button" class="btn btn-sm" id="ded-kind-pct" style="padding:4px 12px;" onclick="setDedKind('pct')">%</button>
       </div>
-      <input type="number" class="form-input" id="ded-amount" step="0.01" min="0" inputmode="decimal" placeholder="0.00" style="font-size:20px;font-weight:700;">
+      <input type="number" class="form-input" id="ded-amount" step="0.01" min="0" inputmode="decimal" placeholder="0.00" style="font-size:20px;font-weight:700;" oninput="dedPctPreview()">
+      <div id="ded-pct-amt" style="display:none;font-size:13px;font-weight:700;color:var(--accent);margin-top:6px;"></div>
       <div id="ded-pct-of" style="display:none;margin-top:8px;">
         <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Percentage of</div>
         <div style="display:flex;gap:8px;">
@@ -9206,8 +9207,18 @@ function setDedKind(k){ dedKind=k==='pct'?'pct':'amt';
   ['amt','pct'].forEach(function(x){ const b=document.getElementById('ded-kind-'+x); if(b) b.classList.toggle('btn-accent',x===dedKind); });
   const l=document.getElementById('ded-amount-label'); if(l) l.textContent=dedKind==='pct'?'Percentage each pay (%)':'Amount each pay ($)';
   const a=document.getElementById('ded-amount'); if(a){ a.placeholder=dedKind==='pct'?'e.g. 5':'0.00'; a.step=dedKind==='pct'?'0.1':'0.01'; }
-  const o=document.getElementById('ded-pct-of'); if(o) o.style.display=dedKind==='pct'?'':'none'; }
-function setDedOf(o){ dedOf=o==='gross'?'gross':'ote'; ['ote','gross'].forEach(function(x){ const b=document.getElementById('ded-of-'+x); if(b) b.classList.toggle('btn-accent',x===dedOf); }); }
+  const o=document.getElementById('ded-pct-of'); if(o) o.style.display=dedKind==='pct'?'':'none'; dedPctPreview(); }
+function setDedOf(o){ dedOf=o==='gross'?'gross':'ote'; ['ote','gross'].forEach(function(x){ const b=document.getElementById('ded-of-'+x); if(b) b.classList.toggle('btn-accent',x===dedOf); }); dedPctPreview(); }
+// With %, show what it comes to in this fortnight's pay estimate (it changes with your pay each fortnight)
+function dedPctPreview(){
+  const el=document.getElementById('ded-pct-amt'); if(!el) return;
+  const v=parseFloat((document.getElementById('ded-amount')||{}).value)||0;
+  if(dedKind!=='pct'||!(v>0)){ el.style.display='none'; return; }
+  let amt=null; try{ const p=calcPayProjection(0), ote=p.baseGross+p.satGross+p.sunGross+(p.alWkndGross||0)+p.phGross+p.phLabGross;
+    amt=dedAmountFor({pct:v,pctOf:dedOf},ote,p.totalGross); }catch(e){}
+  el.textContent=amt!=null?'≈ '+fmt$(amt)+' this fortnight (changes with your pay)':'';
+  el.style.display=amt!=null?'':'none';
+}
 function dedAmountFor(d,ote,gross){ return d&&d.pct!=null?Math.round((d.pctOf==='gross'?gross:ote)*(+d.pct)/100*100)/100:(+d.amount||0); }
 // QSuper member contribution: a % of ordinary time earnings. Salary sacrificed (before tax) QSuper uses an
 // adjusted rate so the same amount reaches your account after the 15% contributions tax: rate ÷ 0.85 (5% → 5.88%)
@@ -9220,7 +9231,7 @@ function applyQsuper(how){
   if(!(r>0&&r<=20)){ toast('Enter a rate between 1 and 20%'); return; }
   document.getElementById('ded-name').value=how==='pre'?'QSuper (salary sacrifice)':'QSuper (member)';
   setDedKind('pct'); setDedOf('ote'); setDedType(how);
-  document.getElementById('ded-amount').value=String(how==='pre'?qsuperSacRate(r):r);
+  document.getElementById('ded-amount').value=String(how==='pre'?qsuperSacRate(r):r); dedPctPreview();
   document.getElementById('ded-qsuper').style.display='none';
   toast('Filled in: '+(how==='pre'?qsuperSacRate(r)+'% before tax':r+'% after tax')+'. Check it matches your payslip, then Save');
 }
