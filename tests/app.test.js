@@ -159,6 +159,41 @@ module.exports=async function(){
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
+  suite('Events: several days and repeating');
+  s=await session();
+  try{
+    const p=await s.phone('Kim',{firebase:false});
+    const r=await p.evaluate(function(){
+      // kids every second weekend: Fri to Sun, every 2 weeks, starting the next Friday
+      let fri=addDays(today(),1); while(fri.getDay()!==5) fri=addDays(fri,1);
+      const F=fmtDate(fri), Sun=fmtDate(addDays(fri,2));
+      openApptModal(F); document.getElementById('appt-title').value='Kids'; document.getElementById('appt-end').value=Sun;
+      document.getElementById('appt-every').value='2'; apptRepeatUI(); saveAppt();
+      const a=S.appointments.find(function(x){ return x.title==='Kids'; }), on=function(n){ return apptOn(a,fmtDate(addDays(fri,n))); };
+      const out={saved:{end:a.end,every:a.every},days:[on(-1),on(0),on(1),on(2),on(3),on(7),on(14),on(15),on(16),on(17),on(28)]};
+      // a 14-day block every 4 weeks (one fortnight on, one off)
+      const b={id:'b',title:'Fortnight',date:F,end:fmtDate(addDays(fri,13)),every:4}; out.block=[apptOn(b,F),apptOn(b,fmtDate(addDays(fri,13))),apptOn(b,fmtDate(addDays(fri,14))),apptOn(b,fmtDate(addDays(fri,27))),apptOn(b,fmtDate(addDays(fri,28)))];
+      const u={id:'u',title:'Stop',date:F,every:1,until:fmtDate(addDays(fri,7))}; out.until=[apptOn(u,F),apptOn(u,fmtDate(addDays(fri,7))),apptOn(u,fmtDate(addDays(fri,14)))];
+      out.bad=(function(){ openApptModal(F); document.getElementById('appt-title').value='Too long'; document.getElementById('appt-end').value=fmtDate(addDays(fri,10)); document.getElementById('appt-every').value='1'; saveAppt(); return !S.appointments.some(function(x){ return x.title==='Too long'; }); })(); closeApptModal();
+      const ics=buildCalendarIcs({weeks:8,leave:false,events:true,alert:0,name:''}).text;
+      out.ics=(ics.match(/SUMMARY:📅 Kids/g)||[]).length; out.icsSpan=new RegExp('DTSTART;VALUE=DATE:'+F.replace(/-/g,'')+'\\r\\nDTEND;VALUE=DATE:'+fmtDate(addDays(fri,3)).replace(/-/g,'')).test(ics);
+      renderDayPanel(fmtDate(addDays(fri,15))); out.panel=(document.getElementById('day-panel')||document.body).innerText;
+      a.rem={days:[1],hour:false,extra:null,at:'08:00',who:'me',by:'owner'}; localStorage.setItem('push_prefs',JSON.stringify({eventrem:true}));
+      localStorage.setItem('push_on','1'); localStorage.setItem('push_sub','{"endpoint":"https://x.invalid/","keys":{}}');
+      out.rems=buildReminders().filter(function(x){ return /Kids tomorrow/.test(x.title); }).map(function(x){ return x.url.slice(-10); });
+      localStorage.removeItem('push_on'); localStorage.removeItem('push_sub'); localStorage.removeItem('push_prefs');
+      return out; });
+    check('an event can last several days and repeat every 2 weeks',r.saved.end&&r.saved.every===2,r.saved);
+    check('it shows on each of its days, every second weekend, and not in between',JSON.stringify(r.days)==='[false,true,true,true,false,false,true,true,true,false,true]',r.days);
+    check('a 14-day block every 4 weeks covers one fortnight on, one off',JSON.stringify(r.block)==='[true,true,false,false,true]',r.block);
+    check('"Stop repeating after" stops it',JSON.stringify(r.until)==='[true,true,false]',r.until);
+    check('an event longer than its repeat is refused',r.bad);
+    check('a reminder comes before each weekend (next 60 days)',r.rems.length>=4&&new Set(r.rems).size===r.rems.length,r.rems);
+    check('Add to Calendar has each weekend as one all-day item (Fri–Sun)',r.ics===4&&r.icsSpan,{n:r.ics,span:r.icsSpan});
+    check('the day panel shows it with "3 days (Fri–Sun), every 2 weeks"',/Kids/.test(r.panel)&&/3 days \(Fri–Sun\), every 2 weeks/.test(r.panel),r.panel.slice(0,300));
+    check('no page errors',!s.errors.length,s.errors);
+  }finally{ await s.close(); }
+
   suite('Pay: a pre-tax deduction as a percentage');
   s=await session();
   try{
@@ -199,7 +234,7 @@ module.exports=async function(){
       const mon=addDays(getMonday(today()),14), wc=fmtDate(mon), out={};
       S.myName='Kim'; const link=getLinkForWeek(mon);
       S.swaps.push({id:'swx',scope:'week',wc:wc,linkGiven:String(link),linkReceived:'34',driver:'Smith J'}); saveState();
-      showScreen('swaps'); document.getElementById('sff-type').value='am'; renderSwaps(); renderShiftFinder();
+      showScreen('swaps'); document.getElementById('sff-type').value='am'; renderSwaps(); setSFFYear(mon.getFullYear());  /* the swap can fall in next year's tab */
       const res=document.getElementById('sff-results'), btn=res.querySelector('[data-swapid="swx"]');
       out.inFinder=!!btn; out.card=btn?btn.closest('.swap-email-btns').parentNode.innerText:'';
       out.oldBox=!!document.getElementById('blp-email-due-section');

@@ -1533,6 +1533,24 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
         <input type="time" class="form-input" id="appt-time">
       </div>
     </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Until (more than one day)</label>
+        <input type="date" class="form-input" id="appt-end">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Repeats</label>
+        <select class="form-input" id="appt-every" onchange="apptRepeatUI()">
+          <option value="0">Doesn't repeat</option><option value="1">Every week</option><option value="2">Every 2 weeks</option>
+          <option value="3">Every 3 weeks</option><option value="4">Every 4 weeks</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group" id="appt-until-row" style="display:none;">
+      <label class="form-label">Stop repeating after (optional)</label>
+      <input type="date" class="form-input" id="appt-until">
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">E.g. kids every second weekend: Date Fri, Until Sun, Every 2 weeks. One fortnight on, one off: a 14-day event, Every 4 weeks.</div>
+    </div>
     <div class="form-group">
       <label class="form-label">Notes (optional)</label>
       <textarea class="form-textarea" id="appt-notes" placeholder="Any extra details…" style="min-height:56px;"></textarea>
@@ -3223,18 +3241,23 @@ function buildReminders(){
       const r=a.rem; if(!r||!a.date) return;
       const by=r.by||'owner', who=syncEnabled?(r.who||'me'):'me';
       if(!(who==='both'||(who==='me'&&me===by)||(who==='other'&&me!==by))) return;
-      const tm=/^(\d{1,2}):(\d{2})$/.exec(a.time||''), evAt=tm?atLocal(a.date,+tm[1],+tm[2]):null;
-      const when=DAY3[dayIdx(parseDate(a.date))]+' '+fmtDDMM(parseDate(a.date))+(tm?' at '+((+tm[1]%12)||12)+':'+tm[2]+' '+(+tm[1]<12?'am':'pm'):'');
+      // a repeating event: remind before each time it starts in the next 60 days
+      const starts=+a.every>0?apptStarts(a,fmtDate(today()),fmtDate(addDays(today(),60))):[a.date];
+      starts.forEach(function(sd){
+      const key=a.id+(sd!==a.date?'-'+sd.replace(/-/g,''):'');
+      const tm=/^(\d{1,2}):(\d{2})$/.exec(a.time||''), evAt=tm?atLocal(sd,+tm[1],+tm[2]):null;
+      const when=DAY3[dayIdx(parseDate(sd))]+' '+fmtDDMM(parseDate(sd))+(tm?' at '+((+tm[1]%12)||12)+':'+tm[2]+' '+(+tm[1]<12?'am':'pm'):'');
       const hm=/^(\d{1,2}):(\d{2})$/.exec(r.at||'08:00')||[0,8,0];
       const days=(r.days||[]).slice(); if(r.extra&&days.indexOf(r.extra)<0) days.push(r.extra);
       // Event reminders include the event's title (Privacy & security says so)
       const what=String(a.title||'Event').trim().slice(0,40)||'Event';
       days.forEach(function(d){
-        const at=atLocal(fmtDate(addDays(parseDate(a.date),-d)),+hm[1],+hm[2]);
+        const at=atLocal(fmtDate(addDays(parseDate(sd),-d)),+hm[1],+hm[2]);
         if(at<=now||(evAt&&at>=evAt)) return;
-        out.push({at:at,title:'📅 '+what+' '+(d===0?'today':d===1?'tomorrow':d===7?'in a week':'in '+d+' days'),body:when+'. Tap to see it.',tag:'evrem-'+a.id+'-'+d,url:home+'?day='+a.date});
+        out.push({at:at,title:'📅 '+what+' '+(d===0?'today':d===1?'tomorrow':d===7?'in a week':'in '+d+' days'),body:when+'. Tap to see it.',tag:'evrem-'+key+'-'+d,url:home+'?day='+sd});
       });
-      if(r.hour&&evAt&&evAt-3600000>now) out.push({at:evAt-3600000,title:'📅 '+what+' in 1 hour',body:when+'. Tap to see it.',tag:'evrem-'+a.id+'-h',url:home+'?day='+a.date});
+      if(r.hour&&evAt&&evAt-3600000>now) out.push({at:evAt-3600000,title:'📅 '+what+' in 1 hour',body:when+'. Tap to see it.',tag:'evrem-'+key+'-h',url:home+'?day='+sd});
+      });
     });
   }
   const tt=+localStorage.getItem('rem_test_at')||0;
@@ -4141,8 +4164,37 @@ function fridgeDayInfo(ds){
 // Appointments ⇄ fridge events, both ways. The fridge list is shared; each roster appointment
 // remembers its fridge event (fid) and what it looked like at the last sync (fsig).
 // Holiday trips run over a date range (endDate) and birthdays/anniversaries repeat every year (yearly)
+// Events made in the app can last several days (a.end) and repeat every 1–4 weeks (a.every), optionally
+// stopping after a date (a.until); kept apart from the fridge's own endDate / yearly
+function apptSpanDays(a){ return a&&a.end&&a.end>a.date?Math.round((parseDate(a.end)-parseDate(a.date))/86400000):0; }
+// The start date of the time the event is on ds (null if it isn't)
+function apptStartFor(a,ds){
+  if(!a||!a.date||ds<a.date) return null;
+  const span=apptSpanDays(a), diff=Math.round((parseDate(ds)-parseDate(a.date))/86400000);
+  if(!(+a.every>0)) return diff<=span?a.date:null;
+  const per=+a.every*7, k=Math.floor(diff/per), start=fmtDate(addDays(parseDate(a.date),k*per));
+  if(a.until&&start>a.until) return null;
+  return diff-k*per<=span?start:null;
+}
+// Start dates of each time the event happens between two dates (inclusive)
+function apptStarts(a,from,to){
+  if(!a||!a.date) return [];
+  if(!(+a.every>0)) return a.date<=to&&(a.end||a.date)>=from?[a.date]:[];
+  const per=+a.every*7, out=[], span=apptSpanDays(a);
+  let k=Math.max(0,Math.floor((parseDate(from)-parseDate(a.date))/86400000/per)-1);
+  for(let n=0;n<400;n++,k++){ const st=fmtDate(addDays(parseDate(a.date),k*per)); if(st>to||(a.until&&st>a.until)) break;
+    if(fmtDate(addDays(parseDate(st),span))>=from) out.push(st); }
+  return out;
+}
+function apptRepeatText(a){
+  const span=apptSpanDays(a), d=function(x){ return DAY3[dayIdx(parseDate(x))]+' '+fmtDDMM(parseDate(x)); };
+  let t=span?(span+1)+' days ('+DAY3[dayIdx(parseDate(a.date))]+'–'+DAY3[dayIdx(parseDate(a.end))]+')':'';
+  if(+a.every>0) t+=(t?', ':'')+'every '+(+a.every===1?'week':a.every+' weeks')+(a.until?' until '+d(a.until):'');
+  return t;
+}
 function apptOn(a,ds){
   if(!a||!a.date) return false;
+  if(a.end||a.every) return apptStartFor(a,ds)!==null;
   if(a.yearly) return a.date.slice(5)===ds.slice(5)&&ds>=a.date;
   if(a.endDate&&a.endDate>a.date) return ds>=a.date&&ds<=a.endDate;
   return a.date===ds;
@@ -4171,6 +4223,7 @@ async function fridgeSyncEvents(sb,hid){
   // 1. local appointments
   for(const a of S.appointments){
     if(!a||!a.date||!a.title){ keepLocal.push(a); continue; }
+    if(a.end||a.every){ keepLocal.push(a); continue; }          // multi-day / repeating: not on the fridge (yet)
     if(!a.fid){
       // a fridge event the first test sync created from this appointment: link instead of duplicating
       const link=(q.data||[]).find(function(e){ return e.source==='roster'&&e.ext_id===String(a.id); });
@@ -6838,6 +6891,7 @@ function renderDayPanel(ds){
             '<div>'+
               '<div class="appt-item-title">'+a.title+'</div>'+
               (a.time?'<div class="appt-item-meta">'+a.time+'</div>':'')+
+              ((a.end||a.every)?'<div class="appt-item-meta">🔁 '+escHtml(apptRepeatText(a))+'</div>':'')+
               (a.notes?'<div class="appt-item-notes">'+a.notes+'</div>':'')+
             '</div>'+
             '<button class="btn btn-sm" data-ds="'+ds+'" data-apptid="'+a.id+'" onclick="openApptModal(this.getAttribute('+"'data-ds'"+'\),this.getAttribute('+"'data-apptid'"+'\))">Edit</button>'+
@@ -6924,12 +6978,17 @@ function buildCalendarIcs(opts){
   const lastDs=fmtDate(addDays(t0,weeks*7));
   if(opts.events){
     (S.appointments||[]).forEach(function(a){
-      if(!a||!a.date||a.date<fmtDate(t0)||a.date>=lastDs) return;
-      const tm=/^(\d{1,2}):(\d{2})$/.exec(a.time||'');
-      const p=tm?['DTSTART;TZID=Australia/Brisbane:'+icsLocal(atLocal(a.date,+tm[1],+tm[2])),'DTEND;TZID=Australia/Brisbane:'+icsLocal(atLocal(a.date,+tm[1],+tm[2])+3600000)]:allDay(a.date);
-      p.push('SUMMARY:'+icsEsc('📅 '+(a.title||'Event')));
-      if(a.notes) p.push('DESCRIPTION:'+icsEsc(a.notes));
-      ev('sr-event-'+String(a.id||a.date).replace(/[^\w-]/g,''),p,a.date,'event','📅 '+(a.title||'Event'));
+      if(!a||!a.date) return;
+      // each time a repeating / multi-day event happens in the span: its own item (all-day across its days)
+      const span=apptSpanDays(a), starts=(a.end||a.every)?apptStarts(a,fmtDate(t0),fmtDate(addDays(t0,weeks*7-1))):(a.date<fmtDate(t0)||a.date>=lastDs?[]:[a.date]);
+      starts.forEach(function(sd){
+        const tm=/^(\d{1,2}):(\d{2})$/.exec(a.time||'');
+        const p=span?['DTSTART;VALUE=DATE:'+icsDay(sd),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(sd),span+1)))]
+          :tm?['DTSTART;TZID=Australia/Brisbane:'+icsLocal(atLocal(sd,+tm[1],+tm[2])),'DTEND;TZID=Australia/Brisbane:'+icsLocal(atLocal(sd,+tm[1],+tm[2])+3600000)]:allDay(sd);
+        p.push('SUMMARY:'+icsEsc('📅 '+(a.title||'Event')));
+        if(a.notes) p.push('DESCRIPTION:'+icsEsc(a.notes));
+        ev('sr-event-'+String(a.id||a.date).replace(/[^\w-]/g,'')+(sd!==a.date?'-'+sd.replace(/-/g,''):''),p,sd,'event','📅 '+(a.title||'Event'));
+      });
     });
   }
   // Only what's changed: skip items the last file already had as they are; list old entries to delete
@@ -7039,12 +7098,17 @@ function openApptModal(ds, editId){
   document.getElementById('appt-date').value=existing?existing.date:(ds||fmtDate(today()));
   document.getElementById('appt-time').value=existing?existing.time||'':'';
   document.getElementById('appt-notes').value=existing?existing.notes||'':'';
+  document.getElementById('appt-end').value=existing&&existing.end?existing.end:'';
+  document.getElementById('appt-every').value=String(existing&&+existing.every>0?+existing.every:0);
+  document.getElementById('appt-until').value=existing&&existing.until?existing.until:'';
+  apptRepeatUI();
   apptRemDraft=existing&&existing.rem?JSON.parse(JSON.stringify(existing.rem)):{days:[],hour:false,extra:null,at:'08:00',who:'me',by:apptMyRole()};
   renderApptRem();
   (function(){const _ge=document.getElementById('appt-delete-btn');if(_ge)_ge.style.display=editId?'':'none';})();
   (function(){const _m=document.getElementById('appt-modal');if(_m){_m.style.display='flex';_m.classList.add('open');}})();
 }
 
+function apptRepeatUI(){ const r=document.getElementById('appt-until-row'); if(r) r.style.display=+document.getElementById('appt-every').value>0?'':'none'; }
 function closeApptModal(){
   (function(){const _m=document.getElementById('appt-modal');if(_m){_m.style.display='none';_m.classList.remove('open');}})();
 }
@@ -7056,13 +7120,18 @@ function saveAppt(){
   const notes=document.getElementById('appt-notes').value.trim();
   if(!title){ toast('Enter a title'); return; }
   if(!date){ toast('Enter a date'); return; }
+  const end=document.getElementById('appt-end').value, every=+document.getElementById('appt-every').value||0, until=every?document.getElementById('appt-until').value:'';
+  if(end&&end<date){ toast('"Until" is before the start date'); return; }
+  if(every&&end&&Math.round((parseDate(end)-parseDate(date))/86400000)>=every*7){ toast('It lasts longer than it takes to repeat. Pick a longer repeat or a shorter event'); return; }
+  if(until&&until<date){ toast('"Stop repeating after" is before the start date'); return; }
+  const span=function(o){ if(end&&end>date) o.end=end; else delete o.end; if(every){ o.every=every; if(until) o.until=until; else delete o.until; } else { delete o.every; delete o.until; } return o; };
   if(!S.appointments) S.appointments=[];
   const rem=readApptRem();
   if(apptEditId){
     const idx=S.appointments.findIndex(function(a){ return a.id===apptEditId; });
-    if(idx>-1){ S.appointments[idx]={...S.appointments[idx],title,date,time,notes}; if(rem) S.appointments[idx].rem=rem; else delete S.appointments[idx].rem; }
+    if(idx>-1){ S.appointments[idx]=span({...S.appointments[idx],title,date,time,notes}); if(rem) S.appointments[idx].rem=rem; else delete S.appointments[idx].rem; }
   } else {
-    const a={id:uid(),title,date,time,notes}; if(rem) a.rem=rem;
+    const a=span({id:uid(),title,date,time,notes}); if(rem) a.rem=rem;
     S.appointments.push(a);
     notifySyncEvent({title,date,time});
   }
