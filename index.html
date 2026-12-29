@@ -1526,7 +1526,7 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">Date</label>
-        <input type="date" class="form-input" id="appt-date">
+        <input type="date" class="form-input" id="appt-date" onchange="apptRepeatOptions()">
       </div>
       <div class="form-group">
         <label class="form-label">Time (optional)</label>
@@ -1540,11 +1540,13 @@ window.IS_TEST_BUILD=/\/test\//.test(location.pathname);
       </div>
       <div class="form-group">
         <label class="form-label">Repeats</label>
-        <select class="form-input" id="appt-every" onchange="apptRepeatUI()">
-          <option value="0">Doesn't repeat</option><option value="1">Every week</option><option value="2">Every 2 weeks</option>
-          <option value="3">Every 3 weeks</option><option value="4">Every 4 weeks</option>
-        </select>
+        <select class="form-input" id="appt-every" onchange="apptRepeatUI()"></select>
       </div>
+    </div>
+    <div class="form-group" id="appt-custom-row" style="display:none;">
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px;">Every
+        <input type="number" class="form-input" id="appt-cust-n" min="1" max="99" value="2" inputmode="numeric" style="width:72px;padding:6px 8px;">
+        <select class="form-input" id="appt-cust-u" style="width:auto;padding:6px 10px;"><option value="day">days</option><option value="week" selected>weeks</option><option value="month">months</option></select></div>
     </div>
     <div class="form-group" id="appt-until-row" style="display:none;">
       <label class="form-label">Stop repeating after (optional)</label>
@@ -3242,7 +3244,7 @@ function buildReminders(){
       const by=r.by||'owner', who=syncEnabled?(r.who||'me'):'me';
       if(!(who==='both'||(who==='me'&&me===by)||(who==='other'&&me!==by))) return;
       // a repeating event: remind before each time it starts in the next 60 days
-      const starts=+a.every>0?apptStarts(a,fmtDate(today()),fmtDate(addDays(today(),60))):[a.date];
+      const starts=apptRepeats(a)?apptStarts(a,fmtDate(today()),fmtDate(addDays(today(),60))):[a.date];
       starts.forEach(function(sd){
       const key=a.id+(sd!==a.date?'-'+sd.replace(/-/g,''):'');
       const tm=/^(\d{1,2}):(\d{2})$/.exec(a.time||''), evAt=tm?atLocal(sd,+tm[1],+tm[2]):null;
@@ -4164,37 +4166,72 @@ function fridgeDayInfo(ds){
 // Appointments ⇄ fridge events, both ways. The fridge list is shared; each roster appointment
 // remembers its fridge event (fid) and what it looked like at the last sync (fsig).
 // Holiday trips run over a date range (endDate) and birthdays/anniversaries repeat every year (yearly)
-// Events made in the app can last several days (a.end) and repeat every 1–4 weeks (a.every), optionally
-// stopping after a date (a.until); kept apart from the fridge's own endDate / yearly
+// Events made in the app can last several days (a.end) and repeat, optionally stopping after a date (a.until).
+// Repeats: a.every = every N weeks (older events too), or a.rep = {kind:'day',n} every N days,
+// {kind:'monthday',n} the same date every N months (the last day in shorter months), {kind:'monthwk',wk,dow}
+// the 1st–4th or last (wk -1) weekday of every month, {kind:'year'} the same day each year.
+// Kept apart from the fridge's own endDate / yearly.
 function apptSpanDays(a){ return a&&a.end&&a.end>a.date?Math.round((parseDate(a.end)-parseDate(a.date))/86400000):0; }
-// The start date of the time the event is on ds (null if it isn't)
-function apptStartFor(a,ds){
-  if(!a||!a.date||ds<a.date) return null;
-  const span=apptSpanDays(a), diff=Math.round((parseDate(ds)-parseDate(a.date))/86400000);
-  if(!(+a.every>0)) return diff<=span?a.date:null;
-  const per=+a.every*7, k=Math.floor(diff/per), start=fmtDate(addDays(parseDate(a.date),k*per));
-  if(a.until&&start>a.until) return null;
-  return diff-k*per<=span?start:null;
+function apptRule(a){
+  if(a&&a.rep&&a.rep.kind) return a.rep;
+  if(a&&+a.every>0) return {kind:'day',n:+a.every*7};
+  return null;
 }
-// Start dates of each time the event happens between two dates (inclusive)
+function apptRepeats(a){ return !!apptRule(a); }
+function apptDaysIn(y,m){ return new Date(y,m+1,0).getDate(); }
+// The k-th time of a monthly / yearly rule (k=0 is the first month), or null when that month has none
+function apptMonthly(a,r,k){
+  const d0=parseDate(a.date), step=r.kind==='year'?12:Math.max(1,+r.n||1), mi=d0.getMonth()+k*step, y=d0.getFullYear()+Math.floor(mi/12), m=((mi%12)+12)%12;
+  if(r.kind==='monthday'||r.kind==='year') return new Date(y,m,Math.min(d0.getDate(),apptDaysIn(y,m)));
+  if(r.kind==='monthwk'){
+    const dow=r.dow!=null?+r.dow:d0.getDay();
+    if(+r.wk===-1){ const last=new Date(y,m,apptDaysIn(y,m)); return addDays(last,-((last.getDay()-dow+7)%7)); }
+    const first=new Date(y,m,1), day=1+((dow-first.getDay()+7)%7)+7*((+r.wk||1)-1);
+    return day<=apptDaysIn(y,m)?new Date(y,m,day):null;
+  }
+  return null;
+}
+// Start dates of each time the event happens that overlap from..to (inclusive)
 function apptStarts(a,from,to){
   if(!a||!a.date) return [];
-  if(!(+a.every>0)) return a.date<=to&&(a.end||a.date)>=from?[a.date]:[];
-  const per=+a.every*7, out=[], span=apptSpanDays(a);
-  let k=Math.max(0,Math.floor((parseDate(from)-parseDate(a.date))/86400000/per)-1);
-  for(let n=0;n<400;n++,k++){ const st=fmtDate(addDays(parseDate(a.date),k*per)); if(st>to||(a.until&&st>a.until)) break;
-    if(fmtDate(addDays(parseDate(st),span))>=from) out.push(st); }
+  const r=apptRule(a), span=apptSpanDays(a), out=[];
+  const ok=function(st){ return st>=a.date&&st<=to&&!(a.until&&st>a.until)&&fmtDate(addDays(parseDate(st),span))>=from; };
+  if(!r) return a.date<=to&&(a.end||a.date)>=from?[a.date]:[];
+  if(r.kind==='day'){
+    const per=Math.max(1,+r.n||1);
+    let k=Math.max(0,Math.floor((parseDate(from)-parseDate(a.date))/86400000/per)-Math.ceil(span/per)-1);
+    for(let n=0;n<2000;n++,k++){ const st=fmtDate(addDays(parseDate(a.date),k*per)); if(st>to||(a.until&&st>a.until)) break; if(ok(st)) out.push(st); }
+    return out;
+  }
+  const d0=parseDate(a.date), f=parseDate(from), step=r.kind==='year'?12:Math.max(1,+r.n||1);
+  let k=Math.max(0,Math.floor(((f.getFullYear()-d0.getFullYear())*12+f.getMonth()-d0.getMonth())/step)-1-Math.ceil(span/28/step));
+  for(let n=0;n<600;n++,k++){ const dt=apptMonthly(a,r,k); if(!dt) continue; const st=fmtDate(dt); if(st>to||(a.until&&st>a.until)) break; if(ok(st)) out.push(st); }
   return out;
 }
+// The start date of the time the event is on ds (null if it isn't)
+function apptStartFor(a,ds){ const l=apptStarts(a,ds,ds); return l.length?l[l.length-1]:null; }
+// Shortest gap between two starts (an event can't last as long as this)
+function apptMinGap(r){ if(!r) return Infinity; if(r.kind==='day') return Math.max(1,+r.n||1); if(r.kind==='year') return 365; if(r.kind==='monthwk') return 28; return 28*Math.max(1,+r.n||1); }
+const APPT_ORD=['','first','second','third','fourth'], APPT_DAYN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function apptRuleText(r,a){
+  if(!r) return '';
+  const d0=parseDate(a.date);
+  if(r.kind==='day'){ const n=+r.n; return n%7===0?'every '+(n===7?'week':(n/7)+' weeks'):'every '+(n===1?'day':n+' days'); }
+  if(r.kind==='monthday') return (+r.n>1?'every '+r.n+' months':'monthly')+' on the '+ordSuffix(d0.getDate());
+  if(r.kind==='monthwk') return (+r.wk===-1?'the last ':'the '+APPT_ORD[+r.wk||1]+' ')+APPT_DAYN[r.dow!=null?+r.dow:d0.getDay()]+' of every month';
+  if(r.kind==='year') return 'every year on '+d0.getDate()+' '+d0.toLocaleDateString('en-AU',{month:'short'});
+  return '';
+}
+function ordSuffix(n){ const v=n%100; return n+((v>=11&&v<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th')); }
 function apptRepeatText(a){
   const span=apptSpanDays(a), d=function(x){ return DAY3[dayIdx(parseDate(x))]+' '+fmtDDMM(parseDate(x)); };
   let t=span?(span+1)+' days ('+DAY3[dayIdx(parseDate(a.date))]+'–'+DAY3[dayIdx(parseDate(a.end))]+')':'';
-  if(+a.every>0) t+=(t?', ':'')+'every '+(+a.every===1?'week':a.every+' weeks')+(a.until?' until '+d(a.until):'');
+  const r=apptRule(a); if(r) t+=(t?', ':'')+apptRuleText(r,a)+(a.until?' until '+d(a.until):'');
   return t;
 }
 function apptOn(a,ds){
   if(!a||!a.date) return false;
-  if(a.end||a.every) return apptStartFor(a,ds)!==null;
+  if(a.end||apptRepeats(a)) return apptStartFor(a,ds)!==null;
   if(a.yearly) return a.date.slice(5)===ds.slice(5)&&ds>=a.date;
   if(a.endDate&&a.endDate>a.date) return ds>=a.date&&ds<=a.endDate;
   return a.date===ds;
@@ -4223,7 +4260,7 @@ async function fridgeSyncEvents(sb,hid){
   // 1. local appointments
   for(const a of S.appointments){
     if(!a||!a.date||!a.title){ keepLocal.push(a); continue; }
-    if(a.end||a.every){ keepLocal.push(a); continue; }          // multi-day / repeating: not on the fridge (yet)
+    if(a.end||apptRepeats(a)){ keepLocal.push(a); continue; }          // multi-day / repeating: not on the fridge (yet)
     if(!a.fid){
       // a fridge event the first test sync created from this appointment: link instead of duplicating
       const link=(q.data||[]).find(function(e){ return e.source==='roster'&&e.ext_id===String(a.id); });
@@ -6891,7 +6928,7 @@ function renderDayPanel(ds){
             '<div>'+
               '<div class="appt-item-title">'+a.title+'</div>'+
               (a.time?'<div class="appt-item-meta">'+a.time+'</div>':'')+
-              ((a.end||a.every)?'<div class="appt-item-meta">🔁 '+escHtml(apptRepeatText(a))+'</div>':'')+
+              ((a.end||apptRepeats(a))?'<div class="appt-item-meta">🔁 '+escHtml(apptRepeatText(a))+'</div>':'')+
               (a.notes?'<div class="appt-item-notes">'+a.notes+'</div>':'')+
             '</div>'+
             '<button class="btn btn-sm" data-ds="'+ds+'" data-apptid="'+a.id+'" onclick="openApptModal(this.getAttribute('+"'data-ds'"+'\),this.getAttribute('+"'data-apptid'"+'\))">Edit</button>'+
@@ -6980,7 +7017,7 @@ function buildCalendarIcs(opts){
     (S.appointments||[]).forEach(function(a){
       if(!a||!a.date) return;
       // each time a repeating / multi-day event happens in the span: its own item (all-day across its days)
-      const span=apptSpanDays(a), starts=(a.end||a.every)?apptStarts(a,fmtDate(t0),fmtDate(addDays(t0,weeks*7-1))):(a.date<fmtDate(t0)||a.date>=lastDs?[]:[a.date]);
+      const span=apptSpanDays(a), starts=(a.end||apptRepeats(a))?apptStarts(a,fmtDate(t0),fmtDate(addDays(t0,weeks*7-1))):(a.date<fmtDate(t0)||a.date>=lastDs?[]:[a.date]);
       starts.forEach(function(sd){
         const tm=/^(\d{1,2}):(\d{2})$/.exec(a.time||'');
         const p=span?['DTSTART;VALUE=DATE:'+icsDay(sd),'DTEND;VALUE=DATE:'+icsDay(fmtDate(addDays(parseDate(sd),span+1)))]
@@ -7099,16 +7136,54 @@ function openApptModal(ds, editId){
   document.getElementById('appt-time').value=existing?existing.time||'':'';
   document.getElementById('appt-notes').value=existing?existing.notes||'':'';
   document.getElementById('appt-end').value=existing&&existing.end?existing.end:'';
-  document.getElementById('appt-every').value=String(existing&&+existing.every>0?+existing.every:0);
   document.getElementById('appt-until').value=existing&&existing.until?existing.until:'';
-  apptRepeatUI();
+  apptRepeatOptions(existing?apptRepeatKey(existing):'none',existing);
   apptRemDraft=existing&&existing.rem?JSON.parse(JSON.stringify(existing.rem)):{days:[],hour:false,extra:null,at:'08:00',who:'me',by:apptMyRole()};
   renderApptRem();
   (function(){const _ge=document.getElementById('appt-delete-btn');if(_ge)_ge.style.display=editId?'':'none';})();
   (function(){const _m=document.getElementById('appt-modal');if(_m){_m.style.display='flex';_m.classList.add('open');}})();
 }
 
-function apptRepeatUI(){ const r=document.getElementById('appt-until-row'); if(r) r.style.display=+document.getElementById('appt-every').value>0?'':'none'; }
+// The Repeats list, worked out from the event's date (e.g. "Monthly on the first Friday")
+function apptRepeatKey(a){
+  const r=a&&a.rep;
+  if(r&&r.kind==='monthwk') return +r.wk===-1?'mlast':'mwk';
+  if(r&&r.kind==='monthday'&&+r.n===1) return 'mday';
+  if(r&&r.kind==='year') return 'year';
+  if(r&&(r.kind==='day'||r.kind==='monthday')) return 'custom';
+  if(a&&+a.every>0) return +a.every<=4?'w'+(+a.every):'custom';
+  return 'none';
+}
+function apptRepeatOptions(keep,a){
+  const sel=document.getElementById('appt-every'); if(!sel) return;
+  const cur=keep||sel.value||'none', ds=document.getElementById('appt-date').value||fmtDate(today()), d=parseDate(ds);
+  const wk=Math.ceil(d.getDate()/7), last=d.getDate()+7>apptDaysIn(d.getFullYear(),d.getMonth()), dn=APPT_DAYN[d.getDay()];
+  const opts=[['none',"Doesn't repeat"],['w1','Every week'],['w2','Every 2 weeks'],['w3','Every 3 weeks'],['w4','Every 4 weeks']];
+  if(wk<=4) opts.push(['mwk','Monthly on the '+APPT_ORD[wk]+' '+dn]);
+  if(last) opts.push(['mlast','Monthly on the last '+dn]);
+  opts.push(['mday','Monthly on the '+ordSuffix(d.getDate())],['year','Every year on '+d.getDate()+' '+d.toLocaleDateString('en-AU',{month:'short'})],['custom','Custom…']);
+  sel.innerHTML=opts.map(function(o){ return '<option value="'+o[0]+'">'+escHtml(o[1])+'</option>'; }).join('');
+  sel.value=opts.some(function(o){ return o[0]===cur; })?cur:(cur==='mwk'&&last?'mlast':cur==='mlast'&&wk<=4?'mwk':'none');
+  if(a&&sel.value==='custom'){ const r=a.rep; const n=document.getElementById('appt-cust-n'), u=document.getElementById('appt-cust-u');
+    if(r&&r.kind==='day'){ if(+r.n%7===0){ n.value=+r.n/7; u.value='week'; } else { n.value=+r.n; u.value='day'; } }
+    else if(r&&r.kind==='monthday'){ n.value=+r.n; u.value='month'; } else if(+a.every>0){ n.value=+a.every; u.value='week'; } }
+  apptRepeatUI();
+}
+function apptRepeatUI(){ const v=(document.getElementById('appt-every')||{}).value||'none';
+  const r=document.getElementById('appt-until-row'); if(r) r.style.display=v!=='none'?'':'none';
+  const c=document.getElementById('appt-custom-row'); if(c) c.style.display=v==='custom'?'':'none'; }
+// What the Repeats choice saves: {every} for whole weeks (older versions read it too) or {rep}
+function apptRepeatChoice(date){
+  const v=document.getElementById('appt-every').value, d=parseDate(date);
+  if(v==='none') return null;
+  if(/^w\d$/.test(v)) return {every:+v.slice(1)};
+  if(v==='mwk') return {rep:{kind:'monthwk',wk:Math.ceil(d.getDate()/7),dow:d.getDay()}};
+  if(v==='mlast') return {rep:{kind:'monthwk',wk:-1,dow:d.getDay()}};
+  if(v==='mday') return {rep:{kind:'monthday',n:1}};
+  if(v==='year') return {rep:{kind:'year'}};
+  const n=Math.max(1,Math.min(99,parseInt(document.getElementById('appt-cust-n').value,10)||1)), u=document.getElementById('appt-cust-u').value;
+  return u==='week'?{every:n}:u==='month'?{rep:{kind:'monthday',n:n}}:{rep:{kind:'day',n:n}};
+}
 function closeApptModal(){
   (function(){const _m=document.getElementById('appt-modal');if(_m){_m.style.display='none';_m.classList.remove('open');}})();
 }
@@ -7120,11 +7195,13 @@ function saveAppt(){
   const notes=document.getElementById('appt-notes').value.trim();
   if(!title){ toast('Enter a title'); return; }
   if(!date){ toast('Enter a date'); return; }
-  const end=document.getElementById('appt-end').value, every=+document.getElementById('appt-every').value||0, until=every?document.getElementById('appt-until').value:'';
+  const end=document.getElementById('appt-end').value, ch=apptRepeatChoice(date), until=ch?document.getElementById('appt-until').value:'';
   if(end&&end<date){ toast('"Until" is before the start date'); return; }
-  if(every&&end&&Math.round((parseDate(end)-parseDate(date))/86400000)>=every*7){ toast('It lasts longer than it takes to repeat. Pick a longer repeat or a shorter event'); return; }
+  const rule=ch?(ch.rep||{kind:'day',n:ch.every*7}):null;
+  if(rule&&end&&Math.round((parseDate(end)-parseDate(date))/86400000)>=apptMinGap(rule)){ toast('It lasts longer than it takes to repeat. Pick a longer repeat or a shorter event'); return; }
   if(until&&until<date){ toast('"Stop repeating after" is before the start date'); return; }
-  const span=function(o){ if(end&&end>date) o.end=end; else delete o.end; if(every){ o.every=every; if(until) o.until=until; else delete o.until; } else { delete o.every; delete o.until; } return o; };
+  const span=function(o){ if(end&&end>date) o.end=end; else delete o.end; delete o.every; delete o.rep;
+    if(ch){ if(ch.every) o.every=ch.every; else o.rep=ch.rep; if(until) o.until=until; else delete o.until; } else delete o.until; return o; };
   if(!S.appointments) S.appointments=[];
   const rem=readApptRem();
   if(apptEditId){

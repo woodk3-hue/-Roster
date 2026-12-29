@@ -168,13 +168,13 @@ module.exports=async function(){
       let fri=addDays(today(),1); while(fri.getDay()!==5) fri=addDays(fri,1);
       const F=fmtDate(fri), Sun=fmtDate(addDays(fri,2));
       openApptModal(F); document.getElementById('appt-title').value='Kids'; document.getElementById('appt-end').value=Sun;
-      document.getElementById('appt-every').value='2'; apptRepeatUI(); saveAppt();
+      document.getElementById('appt-every').value='w2'; apptRepeatUI(); saveAppt();
       const a=S.appointments.find(function(x){ return x.title==='Kids'; }), on=function(n){ return apptOn(a,fmtDate(addDays(fri,n))); };
       const out={saved:{end:a.end,every:a.every},days:[on(-1),on(0),on(1),on(2),on(3),on(7),on(14),on(15),on(16),on(17),on(28)]};
       // a 14-day block every 4 weeks (one fortnight on, one off)
       const b={id:'b',title:'Fortnight',date:F,end:fmtDate(addDays(fri,13)),every:4}; out.block=[apptOn(b,F),apptOn(b,fmtDate(addDays(fri,13))),apptOn(b,fmtDate(addDays(fri,14))),apptOn(b,fmtDate(addDays(fri,27))),apptOn(b,fmtDate(addDays(fri,28)))];
       const u={id:'u',title:'Stop',date:F,every:1,until:fmtDate(addDays(fri,7))}; out.until=[apptOn(u,F),apptOn(u,fmtDate(addDays(fri,7))),apptOn(u,fmtDate(addDays(fri,14)))];
-      out.bad=(function(){ openApptModal(F); document.getElementById('appt-title').value='Too long'; document.getElementById('appt-end').value=fmtDate(addDays(fri,10)); document.getElementById('appt-every').value='1'; saveAppt(); return !S.appointments.some(function(x){ return x.title==='Too long'; }); })(); closeApptModal();
+      out.bad=(function(){ openApptModal(F); document.getElementById('appt-title').value='Too long'; document.getElementById('appt-end').value=fmtDate(addDays(fri,10)); document.getElementById('appt-every').value='w1'; saveAppt(); return !S.appointments.some(function(x){ return x.title==='Too long'; }); })(); closeApptModal();
       const ics=buildCalendarIcs({weeks:8,leave:false,events:true,alert:0,name:''}).text;
       out.ics=(ics.match(/SUMMARY:📅 Kids/g)||[]).length; out.icsSpan=new RegExp('DTSTART;VALUE=DATE:'+F.replace(/-/g,'')+'\\r\\nDTEND;VALUE=DATE:'+fmtDate(addDays(fri,3)).replace(/-/g,'')).test(ics);
       renderDayPanel(fmtDate(addDays(fri,15))); out.panel=(document.getElementById('day-panel')||document.body).innerText;
@@ -191,6 +191,34 @@ module.exports=async function(){
     check('a reminder comes before each weekend (next 60 days)',r.rems.length>=4&&new Set(r.rems).size===r.rems.length,r.rems);
     check('Add to Calendar has each weekend as one all-day item (Fri–Sun)',r.ics===4&&r.icsSpan,{n:r.ics,span:r.icsSpan});
     check('the day panel shows it with "3 days (Fri–Sun), every 2 weeks"',/Kids/.test(r.panel)&&/3 days \(Fri–Sun\), every 2 weeks/.test(r.panel),r.panel.slice(0,300));
+    const m=await p.evaluate(function(){
+      const out={};
+      const mk=function(date,choice,cust){ openApptModal(date); document.getElementById('appt-title').value='T'+date+choice; document.getElementById('appt-end').value='';
+        apptRepeatOptions(); document.getElementById('appt-every').value=choice; apptRepeatUI();
+        if(cust){ document.getElementById('appt-cust-n').value=cust[0]; document.getElementById('appt-cust-u').value=cust[1]; }
+        out.opts=out.opts||{}; out.opts[date]=[...document.getElementById('appt-every').options].map(function(o){ return o.textContent; });
+        saveAppt(); return S.appointments.find(function(x){ return x.title==='T'+date+choice; }); };
+      const starts=function(a,from,to){ return apptStarts(a,from,to); };
+      const f=mk('2027-01-01','mwk'); out.firstFri=starts(f,'2027-01-01','2027-05-31'); out.firstFriText=apptRepeatText(f);
+      const l=mk('2027-01-29','mlast'); out.lastFri=starts(l,'2027-01-01','2027-04-30');
+      const d31=mk('2027-01-31','mday'); out.d31=starts(d31,'2027-01-01','2027-04-30');
+      const y=mk('2027-02-14','year'); out.year=starts(y,'2027-01-01','2029-12-31'); out.yearText=apptRepeatText(y);
+      const c10=mk('2027-01-04','custom',['10','day']); out.c10=starts(c10,'2027-01-01','2027-02-05'); out.c10Text=apptRepeatText(c10);
+      const c3=mk('2027-01-15','custom',['3','month']); out.c3=starts(c3,'2027-01-01','2027-12-31');
+      const c6=mk('2027-01-05','custom',['6','week']); out.c6=[c6.every,apptRepeatText(c6)];
+      openApptModal(f.date,f.id); out.reopen=document.getElementById('appt-every').value; closeApptModal();
+      out.on=[apptOn(f,'2027-02-05'),apptOn(f,'2027-02-12')];
+      return out; });
+    check('the Repeats list offers the first Friday, the 1st, every year and Custom (from the date)',m.opts['2027-01-01'].indexOf('Monthly on the first Friday')>-1&&m.opts['2027-01-01'].indexOf('Monthly on the 1st')>-1&&m.opts['2027-01-01'].indexOf('Every year on 1 Jan')>-1&&m.opts['2027-01-01'].indexOf('Custom…')>-1,m.opts['2027-01-01']);
+    check('first Friday of every month: 1/1, 5/2, 5/3, 2/4, 7/5',JSON.stringify(m.firstFri)==='["2027-01-01","2027-02-05","2027-03-05","2027-04-02","2027-05-07"]'&&m.firstFriText==='the first Friday of every month',m);
+    check('…on the calendar it\'s on the first Friday only',m.on[0]&&!m.on[1],m.on);
+    check('last Friday of every month',JSON.stringify(m.lastFri)==='["2027-01-29","2027-02-26","2027-03-26","2027-04-30"]',m.lastFri);
+    check('the 31st every month uses the last day in shorter months',JSON.stringify(m.d31)==='["2027-01-31","2027-02-28","2027-03-31","2027-04-30"]',m.d31);
+    check('every year on 14 Feb',JSON.stringify(m.year)==='["2027-02-14","2028-02-14","2029-02-14"]'&&m.yearText==='every year on 14 Feb',m);
+    check('custom: every 10 days',JSON.stringify(m.c10)==='["2027-01-04","2027-01-14","2027-01-24","2027-02-03"]'&&m.c10Text==='every 10 days',m);
+    check('custom: every 3 months',JSON.stringify(m.c3)==='["2027-01-15","2027-04-15","2027-07-15","2027-10-15"]',m.c3);
+    check('custom: every 6 weeks',m.c6[0]===6&&m.c6[1]==='every 6 weeks',m.c6);
+    check('editing a monthly event opens on its choice',m.reopen==='mwk',m.reopen);
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
 
