@@ -1921,11 +1921,11 @@ async function readTableRosterPDF(buffer){
   const doc=await pdfjsLib.getDocument({data:new Uint8Array(buffer),disableFontFace:true}).promise;
   const DAYN=['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'];
   const roster={}, lines=[];
-  let cols=null;
+  let cols=null, mids=null;
   for(let pn=1;pn<=doc.numPages;pn++){
     const tc=await (await doc.getPage(pn)).getTextContent();
     const items=tc.items.filter(function(it){ return it.str&&it.str.trim(); }).map(function(it){
-      return {s:it.str.trim(),x:it.transform[4],y:Math.round(it.transform[5]*2)/2,f:Math.round(Math.hypot(it.transform[0],it.transform[1])*10)/10};
+      return {s:it.str.trim(),x:it.transform[4],w:it.width||0,y:Math.round(it.transform[5]*2)/2,f:Math.round(Math.hypot(it.transform[0],it.transform[1])*10)/10};
     });
     if(!items.length) continue;
     // Body text size: the most common one (ignores the big DRAFT watermark letters)
@@ -1935,18 +1935,25 @@ async function readTableRosterPDF(buffer){
     items.forEach(function(it){ if(Math.abs(it.f-body)<=body*0.3) (rows[it.y]=rows[it.y]||[]).push(it); });
     Object.keys(rows).map(Number).sort(function(a,b){ return b-a; }).forEach(function(y){
       const row=rows[y].sort(function(a,b){ return a.x-b.x; });
-      const heads=DAYN.map(function(d){ const h=row.find(function(it){ return it.s.toUpperCase()===d; }); return h?h.x:null; });
-      if(heads.every(function(x){ return x!=null; })){ cols=heads; return; }
+      // Day headings in full (MONDAY) or short (MON), as in a home-made table
+      const hd=DAYN.map(function(d){ return row.find(function(it){ const u=it.s.toUpperCase(); return u===d||u===d.slice(0,3); })||null; });
+      const heads=hd.map(function(h){ return h?h.x:null; });
+      // Short headings (MON…) are a home-made table with centred cells: place each cell under the nearest heading's middle
+      if(heads.every(function(x){ return x!=null; })){ cols=heads; mids=hd.every(function(h){ return h.s.length===3; })?hd.map(function(h){ return h.x+h.w/2; }):null; return; }
       if(!cols) return;
+      // The link number left of Monday: "1", or a label like "Week 1" / "Link 1" in a home-made table
       const before=row.filter(function(it){ return it.x<cols[0]-2; });
-      const num=before.filter(function(it){ return /^\d{1,3}$/.test(it.s); }).pop();
+      const num=before.filter(function(it){ return /^\d{1,3}$/.test(it.s); }).pop()||
+        before.map(function(it){ const m=/^(?:week|wk|link|line)\s*(\d{1,3})$/i.exec(it.s); return m?{s:m[1]}:null; }).filter(Boolean).pop();
       if(!num) return;
       const link=parseInt(num.s);
       if(link<1||link>999) return;
       const cells=['','','','','','',''];
       row.forEach(function(it){
         if(it.x<cols[0]-2) return;
-        let d=0; for(let k=0;k<7;k++) if(it.x>=cols[k]-2) d=k;
+        let d=0;
+        if(mids){ const c=it.x+it.w/2; for(let k=1;k<7;k++) if(Math.abs(c-mids[k])<Math.abs(c-mids[d])) d=k; }
+        else for(let k=0;k<7;k++) if(it.x>=cols[k]-2) d=k;
         cells[d]=(cells[d]?cells[d]+' ':'')+it.s;
       });
       lines.push(link+'\t'+cells.join('\t'));
@@ -4458,6 +4465,8 @@ function parseShift(raw){
   if(!raw) return {code:'--',time:null,typeKey:'normal',job:''};
   const v=raw.trim(), u=v.toUpperCase();
   if(['BLP','SLP','AFA','AFP'].includes(u)) return {code:u,time:null,typeKey:u.toLowerCase(),job:''};
+  // EX on its own (no shift printed under it): a working day whose times come later (owner: "EX is a working day")
+  if(u==='EX') return {code:'EX',time:null,typeKey:'ex',job:''};
   if(/^(AM1|AM2|AM3|PM1|PM2|PM3)$/.test(u)) return {code:u,time:null,typeKey:u.toLowerCase(),job:''};
   // time|jobcode format from imported roster
   const pipe=v.indexOf('|');
@@ -4603,7 +4612,7 @@ const GUAR_HRS=76;   // the usual guaranteed hours; each person can change their
 function guarHrs(){ const g=+(S&&S.settings&&S.settings.guarHrs); return g>0&&g<=200?g:GUAR_HRS; }
 const RULE_LEAVE_TYPES=['al','lsl','sl','family','repro','lwop','mbo','cbo','ph_booked_off'];
 const RULE_LEISURE_WORKED=['blp_worked','slp_worked','ot'];
-const RULE_AVAILABLE=['afa','afp','am1','am2','am3','pm1','pm2','pm3'];
+const RULE_AVAILABLE=['afa','afp','am1','am2','am3','pm1','pm2','pm3','ex'];
 
 // What a day means for the rules: working (with start/finish times), an attendance, a leisure day
 function ruleFacts(ds,time,endStr,job,typeKey,code){
@@ -6971,8 +6980,8 @@ function calDayCode(ds){
   const oc=String(sh&&sh.origCode||'').toUpperCase(), tk=sh&&sh.typeKey||'';
   if(['blp_worked','blp_kept','blp_given','blp','slp'].includes(tk)||oc==='BLP'||oc==='SLP') return (tk==='slp'||oc==='SLP'||rc==='SLP')?'SLP':'BLP';
   const c=String(sh&&sh.code||'').toUpperCase();
-  if(/^(AM[123]|PM[123]|AFA|AFP)$/.test(c)) return c;
-  if(/^(AM[123]|PM[123]|AFA|AFP)$/.test(rc)) return rc;
+  if(/^(AM[123]|PM[123]|AFA|AFP|EX)$/.test(c)) return c;
+  if(/^(AM[123]|PM[123]|AFA|AFP|EX)$/.test(rc)) return rc;
   return '';
 }
 function closeCalExport(){ const m=document.getElementById('calx-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
@@ -7001,7 +7010,7 @@ function buildCalendarIcs(opts){
       const p=['DTSTART;TZID=Australia/Brisbane:'+icsLocal(f.start),'DTEND;TZID=Australia/Brisbane:'+icsLocal(end),'SUMMARY:'+icsEsc(l)];
       if(+opts.alert>0) p.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Shift at '+f.startStr),'TRIGGER:-PT'+(+opts.alert)+'M','END:VALARM');
       ev('sr-day-'+ds,p,ds,'shift',l);
-    } else if(/^(AM|PM|AF)/.test(cc)&&!(info&&info.kind==='leave')){
+    } else if(/^(AM|PM|AF|EX)/.test(cc)&&!(info&&info.kind==='leave')){
       // spare day with no times yet: an all-day item, e.g. "Kim AM1"
       ev('sr-day-'+ds,allDay(ds).concat(['SUMMARY:'+icsEsc(who+cc)]),ds,'shift',who+cc);
     } else if(opts.leave&&info&&info.kind==='leave'){
