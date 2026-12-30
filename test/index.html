@@ -4465,6 +4465,8 @@ function parseShift(raw){
   if(!raw) return {code:'--',time:null,typeKey:'normal',job:''};
   const v=raw.trim(), u=v.toUpperCase();
   if(['BLP','SLP','AFA','AFP'].includes(u)) return {code:u,time:null,typeKey:u.toLowerCase(),job:''};
+  // EX on its own (no shift printed under it): a working day whose times come later (owner: "EX is a working day")
+  if(u==='EX') return {code:'EX',time:null,typeKey:'ex',job:''};
   if(/^(AM1|AM2|AM3|PM1|PM2|PM3)$/.test(u)) return {code:u,time:null,typeKey:u.toLowerCase(),job:''};
   // time|jobcode format from imported roster
   const pipe=v.indexOf('|');
@@ -4610,7 +4612,7 @@ const GUAR_HRS=76;   // the usual guaranteed hours; each person can change their
 function guarHrs(){ const g=+(S&&S.settings&&S.settings.guarHrs); return g>0&&g<=200?g:GUAR_HRS; }
 const RULE_LEAVE_TYPES=['al','lsl','sl','family','repro','lwop','mbo','cbo','ph_booked_off'];
 const RULE_LEISURE_WORKED=['blp_worked','slp_worked','ot'];
-const RULE_AVAILABLE=['afa','afp','am1','am2','am3','pm1','pm2','pm3'];
+const RULE_AVAILABLE=['afa','afp','am1','am2','am3','pm1','pm2','pm3','ex'];
 
 // What a day means for the rules: working (with start/finish times), an attendance, a leisure day
 function ruleFacts(ds,time,endStr,job,typeKey,code){
@@ -6978,8 +6980,8 @@ function calDayCode(ds){
   const oc=String(sh&&sh.origCode||'').toUpperCase(), tk=sh&&sh.typeKey||'';
   if(['blp_worked','blp_kept','blp_given','blp','slp'].includes(tk)||oc==='BLP'||oc==='SLP') return (tk==='slp'||oc==='SLP'||rc==='SLP')?'SLP':'BLP';
   const c=String(sh&&sh.code||'').toUpperCase();
-  if(/^(AM[123]|PM[123]|AFA|AFP)$/.test(c)) return c;
-  if(/^(AM[123]|PM[123]|AFA|AFP)$/.test(rc)) return rc;
+  if(/^(AM[123]|PM[123]|AFA|AFP|EX)$/.test(c)) return c;
+  if(/^(AM[123]|PM[123]|AFA|AFP|EX)$/.test(rc)) return rc;
   return '';
 }
 function closeCalExport(){ const m=document.getElementById('calx-modal'); if(m){ m.style.display='none'; m.classList.remove('open'); } }
@@ -7008,7 +7010,7 @@ function buildCalendarIcs(opts){
       const p=['DTSTART;TZID=Australia/Brisbane:'+icsLocal(f.start),'DTEND;TZID=Australia/Brisbane:'+icsLocal(end),'SUMMARY:'+icsEsc(l)];
       if(+opts.alert>0) p.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('Shift at '+f.startStr),'TRIGGER:-PT'+(+opts.alert)+'M','END:VALARM');
       ev('sr-day-'+ds,p,ds,'shift',l);
-    } else if(/^(AM|PM|AF)/.test(cc)&&!(info&&info.kind==='leave')){
+    } else if(/^(AM|PM|AF|EX)/.test(cc)&&!(info&&info.kind==='leave')){
       // spare day with no times yet: an all-day item, e.g. "Kim AM1"
       ev('sr-day-'+ds,allDay(ds).concat(['SUMMARY:'+icsEsc(who+cc)]),ds,'shift',who+cc);
     } else if(opts.leave&&info&&info.kind==='leave'){

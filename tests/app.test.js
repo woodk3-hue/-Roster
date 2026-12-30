@@ -232,6 +232,8 @@ module.exports=async function(){
       window.loadPdfJs=function(){ return Promise.resolve({getDocument:function(){ return {promise:Promise.resolve({numPages:1,getPage:function(){ return Promise.resolve({getTextContent:function(){ return Promise.resolve({items:items}); }}); }})}; }}); };
       const tp=await readTableRosterPDF(new ArrayBuffer(8)); return tp.roster; },items);
     check('all 4 weeks are read as links 1–4',Object.keys(r).join()==='1,2,3,4',Object.keys(r));
+    const k=await p.evaluate(function(){ const ds=fmtDate(addDays(getMonday(today()),14)); const f=ruleRawFacts(ds,'EX'), o=ruleRawFacts(ds,'OFF'); return {ex:f.att,off:o.att||o.leisure,exHrs:(function(){ const d=parseDate(ds), l=getLinkForWeek(getMonday(d)); const R=rosterFor(d), keep=R[l][dayIdx(d)]; R[l][dayIdx(d)]='EX'; const h=masterRosterHours(ds); R[l][dayIdx(d)]=keep; return h; })()}; });
+    check('EX counts as a working day, OFF as a day off (not leisure)',k.ex&&!k.off&&k.exHrs>0,k);
     check('each day lands in the right column (centred cells)',JSON.stringify(r[1])==='["BLP","BLP","OFF","OFF","PM3","PM3","PM3"]'&&JSON.stringify(r[2])==='["PM2","EX","OFF","AM2","AM2","BLP","BLP"]'&&JSON.stringify(r[4])==='["AM2","OFF","BLP","BLP","PM3","PM3","EX"]',r);
     check('no page errors',!s.errors.length,s.errors);
   }finally{ await s.close(); }
